@@ -589,7 +589,7 @@ newGameBtn.addEventListener('click', () => {
 createBtn.addEventListener('click', () => {
   const name = nicknameInput.value.trim();
 
-  if (!/^[가-힣a-zA-Z0-9]{2,12}$/.test(name)) {
+  if (!/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]{2,12}$/.test(name)) {
     nicknameError.textContent =
       '한글, 영문, 숫자 2~12자로 입력하세요.';
     return;
@@ -601,7 +601,7 @@ createBtn.addEventListener('click', () => {
   ) {
     return;
   }
-  resetGameProgress();
+  
   const profile = {
   nickname: name,
   day: 1,
@@ -610,6 +610,7 @@ createBtn.addEventListener('click', () => {
 };
 
   try {
+    resetGameProgress();
     localStorage.setItem(
       PROFILE_KEY,
       JSON.stringify(profile)
@@ -617,9 +618,12 @@ createBtn.addEventListener('click', () => {
 
     playerProfile = profile;
     enterOffice();
-  } catch {
-    nicknameError.textContent = '저장에 실패했습니다.';
-  }
+  } catch (error) {
+  console.error('새 게임 생성 실패:', error);
+
+  nicknameError.textContent =
+    '게임 생성 실패: ' + error.message;
+}
 });
 
 // 이어하기
@@ -1837,3 +1841,63 @@ rewardConfirm.addEventListener(
   'click',
   closeReward
 );
+
+// =============================
+// 새 게임 초기화 시스템
+// =============================
+
+function resetGameProgress() {
+  // 기존 업무 및 저장 데이터 초기화
+  localStorage.removeItem('router-academy-v1');
+  localStorage.removeItem(OFFICE_SAVE_KEY);
+
+  resetQuests();
+
+  // 경력 초기화
+  career.xp = 0;
+  career.money = 0;
+
+  loadCareer();
+
+  // 플레이어 초기화
+  Object.assign(player, {
+    x: 394,
+    y: 185,
+    direction: 'down',
+    moving: false,
+    walkTime: 0,
+    walkFrame: 0
+  });
+
+  // 게임 시간 초기화
+  Object.assign(gameTime, {
+    day: 1,
+    hour: 9,
+    minute: 0,
+    elapsed: 0,
+    speed: 3
+  });
+
+  // NPC 초기화
+  for (const npc of npcs) {
+    if (npc.route?.length > 0) {
+      npc.x = npc.route[0].x;
+      npc.y = npc.route[0].y;
+      npc.routeIndex = 1;
+    }
+
+    npc.waitTime = Math.random() * 4;
+    npc.moving = false;
+    npc.walkTime = 0;
+    npc.walkFrame = 0;
+    npc.hasQuest = !!getQuestByNPC(npc.id);
+  }
+
+  pendingPromotion = null;
+  nearbyNPC = null;
+  nearbyComputer = null;
+
+  keys.clear();
+
+  console.log('새 게임 초기화 완료');
+}
