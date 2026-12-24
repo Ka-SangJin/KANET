@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>KANET: Network Engineer Simulator</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #172332;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: min(100vw, 177.7778vh);
+      height: auto;
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    #title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background:
+    radial-gradient(
+      ellipse at center,
+      rgba(14, 39, 61, 0.82),
+      rgba(3, 9, 20, 0.97)
+    );
+  backdrop-filter: blur(3px);
+  color: white;
+  font-family: Consolas, "Malgun Gothic", monospace;
+}
+
+#title-screen[hidden] {
+  display: none;
+}
+
+.title-content {
+  text-align: center;
+  animation: titleFade 0.8s ease-out;
+}
+
+.title-content h1 {
+  margin: 0;
+  font-family: "Courier New", monospace;
+  font-size: clamp(48px, 8vw, 96px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 4px;
+  color: #edf7ff;
+  text-shadow:
+    0 5px #52677e,
+    0 9px #182b42;
+}
+
+.title-content h1 strong {
+  color: #55f4ce;
+  text-shadow:
+    0 5px #218c80,
+    0 9px #113e47,
+    0 0 28px #32d9b844;
+}
+
+.subtitle {
+  color: #92b8cd;
+  font-size: 12px;
+  letter-spacing: 3px;
+  margin: 28px 0 42px;
+}
+
+.signal-icon {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 5px;
+  height: 34px;
+  margin-bottom: 22px;
+}
+
+.signal-icon span {
+  width: 8px;
+  background: #55f4ce;
+  animation: signal 1.6s infinite;
+}
+
+.signal-icon span:nth-child(1) {
+  height: 10px;
+}
+
+.signal-icon span:nth-child(2) {
+  height: 17px;
+  animation-delay: 0.2s;
+}
+
+.signal-icon span:nth-child(3) {
+  height: 24px;
+  animation-delay: 0.4s;
+}
+
+.signal-icon span:nth-child(4) {
+  height: 31px;
+  animation-delay: 0.6s;
+}
+
+#title-screen button {
+  position: relative;
+  display: block;
+  width: 260px;
+  height: 52px;
+  margin: 14px auto;
+  background: #152a40;
+  color: #e4edf5;
+  border: 2px solid #42607d;
+  box-shadow: 0 5px #091422;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+#title-screen button:not(:disabled):hover,
+#title-screen button:focus-visible {
+  color: #55f4ce;
+  border-color: #55f4ce;
+  background: #193e46;
+  transform: translateY(-2px);
+}
+
+#title-screen button:not(:disabled):hover::before {
+  content: "▶";
+  position: absolute;
+  left: 20px;
+}
+
+#title-screen button:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 2px #091422;
+}
+
+#title-screen button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.version {
+  position: absolute;
+  bottom: 18px;
+  right: 24px;
+  color: #68849b;
+  font-size: 12px;
+}
+
+#profile-screen h2 {
+  color: #55f4ce;
+  font-size: 22px;
+}
+
+#profile-screen p {
+  color: #a7bdcf;
+  font-size: 13px;
+}
+
+#nickname {
+  width: 260px;
+  height: 48px;
+  background: #091624;
+  border: 2px solid #42607d;
+  color: white;
+  text-align: center;
+  font-size: 17px;
+  outline: none;
+}
+
+#nickname:focus {
+  border-color: #55f4ce;
+}
+
+#profile-screen #nickname-error {
+  color: #ff8585;
+  min-height: 16px;
+}
+
+@keyframes signal {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px #55f4ce;
+  }
+}
+
+@keyframes titleFade {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-height: 650px) {
+  .title-content {
+    zoom: 0.75;
+  }
+}
+
+.avatar-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 15px;
+}
+
+#avatar-preview {
+  width: 96px;
+  height: 112px;
+  image-rendering: pixelated;
+  background: #102638;
+  border: 2px solid #42607d;
+  box-shadow: inset 0 0 20px #071521;
+}
+
+#title-screen .avatar-selector button {
+  width: 38px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  color: #55f4ce;
+}
+
+#title-screen .avatar-selector button:hover::before {
+  content: none;
+}
+
+#avatar-name {
+  color: #55f4ce;
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 12px;
+}
+
+#title-screen {
+  overflow-y: auto;
+}
+
+.title-content {
+  margin: auto;
+  padding: 24px 0;
+}
+
+body:has(#profile-screen:not([hidden])) .title-content h1 {
+  font-size: 42px;
+}
+
+body:has(#profile-screen:not([hidden])) .subtitle {
+  display: none;
+}
+
+body:has(#profile-screen:not([hidden])) .signal-icon {
+  display: none;
+}
+
+/* 게임 HUD */
+#game-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: white;
+  font-family: "Malgun Gothic", sans-serif;
+}
+
+.hud-left,
+.hud-right {
+  position: absolute;
+  top: 22px;
+  background: rgba(12, 25, 42, 0.95);
+  border: 1px solid #38536b;
+  border-top: 4px solid #55e5c3;
+  border-radius: 8px;
+  box-shadow: 0 5px 15px #00000035;
+}
+
+.hud-left {
+  left: 22px;
+  width: 290px;
+  padding: 15px 20px;
+}
+
+.hud-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#hud-name {
+  font-size: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#hud-rank {
+  color: #55e5c3;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.hud-exp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.exp-track {
+  flex: 1;
+  height: 8px;
+  background: #34495f;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+#exp-fill {
+  width: 0%;
+  height: 100%;
+  background: #55e5c3;
+  transition: width 0.4s;
+}
+
+#hud-xp {
+  color: #c1d6e8;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+#hud-money {
+  color: #ffda75;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.hud-right {
+  right: 22px;
+  width: 180px;
+  padding: 13px 20px;
+  text-align: center;
+}
+
+#hud-day {
+  color: #b9cfe5;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+#hud-time {
+  margin-top: 4px;
+  font-family: Consolas, monospace;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+@media (max-width: 550px) {
+  .hud-left {
+    left: 8px;
+    width: 56%;
+    padding: 10px;
+  }
+
+  .hud-right {
+    right: 8px;
+    width: 36%;
+    padding: 10px;
+  }
+
+  #hud-name {
+    font-size: 15px;
+  }
+
+  #hud-rank,
+  #hud-day {
+    font-size: 11px;
+  }
+
+  #hud-time {
+    font-size: 23px;
+  }
+}
+
+/* NPC 상호작용 */
+#npc-interaction {
+  position: fixed;
+  z-index: 6;
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -100%);
+  font-family: "Malgun Gothic", sans-serif;
+  white-space: nowrap;
+}
+
+#npc-name {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 7px;
+  text-shadow:
+    2px 2px 3px #142534,
+    -1px -1px 2px #142534;
+}
+
+.interaction-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 8px 15px;
+  color: #ffffff;
+  background: #101d2ef2;
+  border: 2px solid #55e5c3;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: bold;
+  box-shadow: 0 4px 10px #00000040;
+  animation: interactionFloat 1.5s ease-in-out infinite;
+}
+
+.interaction-button kbd {
+  background: #55e5c3;
+  color: #102535;
+  font-family: Consolas, monospace;
+  font-size: 16px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  box-shadow: 0 3px #258e7c;
+}
+
+@keyframes interactionFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* RPG 대화창 */
+#dialogue-box {
+  position: fixed;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(900px, 90vw);
+  min-height: 190px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  background: #0d1b2df7;
+  border: 2px solid #54728c;
+  border-top: 4px solid #55e5c3;
+  border-radius: 12px;
+  box-shadow:
+    0 8px 30px #00000070,
+    inset 0 0 30px #142c40;
+  z-index: 20;
+  color: white;
+  font-family: "Malgun Gothic", sans-serif;
+  animation: dialogueOpen 0.2s ease-out;
+}
+
+#dialogue-box[hidden] {
+  display: none;
+}
+
+.dialogue-portrait {
+  width: 130px;
+  height: 145px;
+  flex-shrink: 0;
+  background: #193149;
+  border: 2px solid #3c5972;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#dialogue-avatar {
+  width: 112px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.dialogue-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialogue-header {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+#dialogue-name {
+  color: #55e5c3;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+#dialogue-department {
+  color: #94aabd;
+  font-size: 14px;
+}
+
+#dialogue-text {
+  min-height: 72px;
+  font-size: 18px;
+  line-height: 1.8;
+  color: #edf4fa;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.dialogue-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24px;
+  color: #91a8bd;
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+.dialogue-footer b {
+  color: #55e5c3;
+  animation: dialogueArrow 1s infinite;
+}
+
+@keyframes dialogueArrow {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes dialogueOpen {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 650px) {
+  #dialogue-box {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .dialogue-portrait {
+    width: 76px;
+    height: 100px;
+  }
+
+  #dialogue-avatar {
+    width: 70px;
+  }
+
+  #dialogue-name {
+    font-size: 16px;
+  }
+
+  #dialogue-text {
+    font-size: 14px;
+  }
+
+  .dialogue-footer {
+    font-size: 10px;
+  }
+}
+
+#quest-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#quest-overlay[hidden] {
+  display: none;
+}
+
+#quest-window {
+  width: 420px;
+  max-width: 90vw;
+  padding: 24px;
+  background: #182334;
+  border: 2px solid #d5b46c;
+  border-radius: 12px;
+  color: #ffffff;
+  box-sizing: border-box;
+  box-shadow: 0 12px 40px #0008;
+}
+
+.quest-header {
+  color: #e5c579;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 3px;
+}
+
+#quest-title {
+  margin: 12px 0 20px;
+  font-size: 24px;
+}
+
+.quest-info {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 12px;
+  padding: 16px;
+  background: #101a28;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.quest-info span {
+  color: #9caec4;
+}
+
+#quest-difficulty {
+  color: #e5c579;
+}
+
+#quest-reward {
+  color: #79dca4;
+}
+
+#quest-description {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #cbd5e1;
+  margin: 20px 0;
+}
+
+.quest-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.quest-buttons button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#quest-accept {
+  background: #34865a;
+  color: white;
+}
+
+#quest-decline {
+  background: #36465c;
+  color: white;
+}
+
+.quest-buttons button:hover {
+  filter: brightness(1.2);
+}
+
+/* 현재 진행 중인 업무 HUD */
+
+#quest-hud {
+  position: fixed;
+  top: 110px;
+  right: 20px;
+  width: 240px;
+  padding: 16px;
+  z-index: 20;
+
+  background: rgba(18, 29, 44, 0.94);
+  border: 1px solid #c5a665;
+  border-radius: 8px;
+  color: white;
+
+  box-shadow: 0 4px 16px #0004;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+#quest-hud[hidden] {
+  display: none;
+}
+
+.quest-hud-header {
+  color: #e5c579;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+
+#quest-hud-title {
+  font-size: 17px;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+#quest-hud-requester {
+  color: #9caec4;
+  font-size: 12px;
+}
+
+.quest-hud-divider {
+  height: 1px;
+  background: #ffffff20;
+  margin: 12px 0;
+}
+
+.quest-objective {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #cbd5e1;
+  margin: 8px 0;
+}
+
+.quest-objective.completed {
+  color: #79dca4;
+  text-decoration: line-through;
+}
+
+#quest-hud-reward {
+  color: #79dca4;
+  font-size: 12px;
+  font-weight: bold;
+  margin-top: 14px;
+}
+
+@media (max-width: 700px) {
+  #quest-hud {
+    top: 100px;
+    right: 10px;
+    width: 190px;
+    padding: 12px;
+  }
+}
+
+/* 업무용 컴퓨터 */
+
+#computer-interaction {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+
+  padding: 10px 18px;
+  background: #172332;
+  color: #ffffff;
+
+  border: 1px solid #79dca4;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  pointer-events: none;
+}
+
+#computer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(0, 0, 0, 0.8);
+}
+
+#computer-overlay[hidden],
+#computer-interaction[hidden] {
+  display: none;
+}
+
+#computer-window {
+  width: 96vw;
+  height: 92vh;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #101925;
+  border: 2px solid #506477;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#computer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 12px 18px;
+  background: #1c2b3c;
+  color: #79dca4;
+
+  font-size: 13px;
+  font-weight: bold;
+}
+
+#computer-close {
+  padding: 7px 16px;
+  background: #a54444;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+#computer-close:hover {
+  background: #c25555;
+}
+
+#computer-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: none;
+  background: #101925;
+}
+
+/* 업무 완료 보상 팝업 */
+
+#reward-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(0, 0, 0, 0.75);
+}
+
+#reward-overlay[hidden] {
+  display: none;
+}
+
+#reward-window {
+  width: 420px;
+  max-width: 90vw;
+  box-sizing: border-box;
+  padding: 30px;
+
+  background: #182334;
+  border: 2px solid #e5c579;
+  border-radius: 14px;
+
+  color: white;
+  text-align: center;
+
+  box-shadow: 0 0 40px #e5c57925;
+
+  animation: rewardAppear 0.35s ease-out;
+}
+
+@keyframes rewardAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.reward-trophy {
+  font-size: 54px;
+  margin-bottom: 10px;
+}
+
+.reward-header {
+  color: #e5c579;
+  font-size: 11px;
+  letter-spacing: 3px;
+  font-weight: bold;
+}
+
+#reward-window h2 {
+  font-size: 30px;
+  margin: 14px 0 8px;
+}
+
+#reward-title {
+  color: #b5c3d4;
+  font-size: 15px;
+}
+
+.reward-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.reward-item {
+  background: #101a28;
+  border-radius: 8px;
+  padding: 18px 8px;
+}
+
+.reward-item span {
+  display: block;
+  color: #9caec4;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.reward-item strong {
+  display: block;
+  font-size: 23px;
+}
+
+#reward-xp {
+  color: #e5c579;
+}
+
+#reward-money {
+  color: #79dca4;
+}
+
+#reward-confirm {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 7px;
+
+  background: #34865a;
+  color: white;
+
+  font-weight: bold;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+#reward-confirm:hover {
+  background: #409c6b;
+}
+
+.reward-saved {
+  margin-top: 16px;
+  font-size: 11px;
+  color: #8da4b9;
+}
+
+#promotion-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(5, 10, 20, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#promotion-overlay[hidden] {
+  display: none;
+}
+
+#promotion-window {
+  width: min(420px, 90vw);
+  box-sizing: border-box;
+  padding: 32px;
+  background: linear-gradient(
+    145deg,
+    #1c2d40,
+    #111c2a
+  );
+  border: 2px solid #d5a647;
+  border-radius: 18px;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 0 40px rgba(213, 166, 71, 0.2);
+  animation: promotionAppear 0.4s ease-out;
+}
+
+.promotion-icon {
+  font-size: 64px;
+  margin-bottom: 12px;
+}
+
+.promotion-label {
+  color: #e9c36b;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 5px;
+}
+
+#promotion-window h1 {
+  font-size: 25px;
+  margin: 16px 0 24px;
+}
+
+#promotion-old-rank {
+  color: #929ba6;
+  font-size: 18px;
+}
+
+.promotion-arrow {
+  color: #d5a647;
+  margin: 12px 0;
+}
+
+#promotion-new-rank {
+  font-size: 28px;
+  font-weight: bold;
+}
+
+#promotion-description {
+  margin: 24px 0;
+  color: #aebdce;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+#promotion-confirm {
+  width: 100%;
+  padding: 13px;
+  background: #d5a647;
+  color: #182334;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#promotion-confirm:hover {
+  background: #f0c766;
+}
+
+@keyframes promotionAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+
+  </style>
+</head>
+
+<body>
+    <div id="title-screen">
+  <div class="title-content">
+
+    <div class="signal-icon">
+      <span></span>
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+
+    <h1><strong>KANET</strong></h1>
+
+    <p class="subtitle">NETWORK ENGINEER SIMULATOR</p>
+
+    <div id="main-menu">
+      <button id="new-game">새 게임</button>
+      <button id="continue-game" disabled>이어하기</button>
+      <button id="settings" disabled>설정 · 준비 중</button>
+    </div>
+
+    <div id="profile-screen" hidden>
+      <h2>신입사원 등록</h2>
+      <div class="avatar-selector">
+  <button id="prev-avatar">◀</button>
+
+  <canvas
+    id="avatar-preview"
+    width="96"
+    height="112">
+  </canvas>
+
+  <button id="next-avatar">▶</button>
+</div>
+
+<div id="avatar-name">블루</div>
+
+      <p>게임에서 사용할 이름을 입력하세요.</p>
+
+      <input
+        id="nickname"
+        maxlength="12"
+        placeholder="닉네임"
+        autocomplete="off"
+      >
+
+      <p id="nickname-error"></p>
+
+      <button id="create-profile">입사하기</button>
+      <button id="back-menu">돌아가기</button>
+    </div>
+
+  </div>
+
+  <div class="version">KANET v0.3.0 Alpha</div>
+</div>
+<div id="game-hud" hidden>
+
+  <div class="hud-left">
+    <div class="hud-profile">
+      <strong id="hud-name">Player</strong>
+      <span id="hud-rank">인턴</span>
+    </div>
+
+    <div class="hud-exp">
+      <div class="exp-track">
+        <div id="exp-fill"></div>
+      </div>
+      <span id="hud-xp">0 XP</span>
+    </div>
+
+    <div id="hud-money">₩ 0</div>
+  </div>
+
+  <div class="hud-right">
+    <div id="hud-day">DAY 01 월요일</div>
+    <div id="hud-time">09:00</div>
+  </div>
+
+</div>
+<!-- NPC 상호작용 -->
+<div id="npc-interaction" hidden>
+  <div id="npc-name"></div>
+
+  <div class="interaction-button">
+    <kbd>E</kbd>
+    대화하기
+  </div>
+</div>
+<!-- NPC 대화창 -->
+<div id="dialogue-box" hidden>
+  <div class="dialogue-portrait">
+    <canvas
+      id="dialogue-avatar"
+      width="96"
+      height="112">
+    </canvas>
+  </div>
+
+  <div class="dialogue-content">
+    <div class="dialogue-header">
+      <span id="dialogue-name"></span>
+      <span id="dialogue-department"></span>
+    </div>
+
+    <div id="dialogue-text"></div>
+
+    <div class="dialogue-footer">
+      <span>ESC 종료</span>
+      <span>SPACE 다음 <b>▼</b></span>
+    </div>
+  </div>
+</div>
+  <canvas id="game" width="640" height="360"></canvas>
+
+  <div id="quest-hud" hidden>
+  <div class="quest-hud-header">
+    CURRENT QUEST
+  </div>
+
+  <div id="quest-hud-title"></div>
+  <div id="quest-hud-requester"></div>
+
+  <div class="quest-hud-divider"></div>
+
+  <div class="quest-objective" id="quest-objective-1">
+    □ 업무용 컴퓨터에서 장애 해결하기
+  </div>
+
+  <div class="quest-objective" id="quest-objective-2">
+    □ 의뢰인에게 업무 완료 보고하기
+  </div>
+
+  <div id="quest-hud-reward"></div>
+</div>
+<div id="computer-interaction" hidden>
+  [E] 업무용 컴퓨터 사용
+</div>
+
+<div id="computer-overlay" hidden>
+  <div id="computer-window">
+
+    <div id="computer-header">
+      <span>● OFFICE WORKSTATION</span>
+
+      <button id="computer-close">
+        ✕ 닫기
+      </button>
+    </div>
+
+    <iframe
+      id="computer-frame"
+      title="KANET CLI"
+    ></iframe>
+
+  </div>
+</div>
+<div id="promotion-overlay" hidden>
+  <div id="promotion-window">
+
+    <div class="promotion-icon">🎖️</div>
+
+    <div class="promotion-label">
+      PROMOTION
+    </div>
+
+    <h1>승진을 축하합니다!</h1>
+
+    <div id="promotion-old-rank"></div>
+
+    <div class="promotion-arrow">▼</div>
+
+    <div id="promotion-new-rank"></div>
+
+    <div id="promotion-description"></div>
+
+    <button id="promotion-confirm">
+      확인
+    </button>
+
+  </div>
+</div>
+<div id="reward-overlay" hidden>
+  <div id="reward-window">
+
+    <div class="reward-trophy">🏆</div>
+
+    <div class="reward-header">
+      MISSION COMPLETE
+    </div>
+
+    <h2>업무 완료!</h2>
+
+    <p id="reward-title"></p>
+
+    <div class="reward-grid">
+      <div class="reward-item">
+        <span>획득 경험치</span>
+        <strong id="reward-xp"></strong>
+      </div>
+
+      <div class="reward-item">
+        <span>업무 보상</span>
+        <strong id="reward-money"></strong>
+      </div>
+    </div>
+
+    <button id="reward-confirm">
+      확인
+    </button>
+
+    <div class="reward-saved">
+      ✓ 게임 진행 상황 저장 완료
+    </div>
+
+  </div>
+</div>
+<div id="quest-overlay" hidden>
+  <div id="quest-window">
+    <div class="quest-header">
+      NEW QUEST
+    </div>
+
+    <h2 id="quest-title"></h2>
+
+    <div class="quest-info">
+      <span>의뢰인</span>
+      <strong id="quest-requester"></strong>
+
+      <span>난이도</span>
+      <strong id="quest-difficulty"></strong>
+
+      <span>보상</span>
+      <strong id="quest-reward"></strong>
+    </div>
+
+    <p id="quest-description"></p>
+
+    <div class="quest-buttons">
+      <button id="quest-accept">
+        업무 수락
+      </button>
+
+      <button id="quest-decline">
+        다음에 하기
+      </button>
+    </div>
+  </div>
+</div>
+
+  <script type="module" src="./src/office.mjs"></script>
+</body>
+</html>
