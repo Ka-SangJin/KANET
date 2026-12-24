@@ -2,6 +2,12 @@
 
 **Network Engineer Simulator**
 
+## Play
+
+https://kanet-pied.vercel.app/
+
+현재 v0.3.0 Alpha 버전을 플레이할 수 있습니다.
+
 네트워크 엔지니어의 업무와 직장 생활을 경험할 수 있는 2D RPG 시뮬레이션 게임입니다.
 
 신입 엔지니어로 입사하여 직원들의 업무 요청을 받고, 가상 CLI 환경에서 네트워크 장애를 해결하며 성장할 수 있습니다.
