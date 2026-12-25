@@ -10,6 +10,7 @@ import {
 import { drawCharacter, avatars } from './character.mjs';
 import { npcs, drawNPC, updateNPCs } from './npc.mjs';
 import { getDialogue } from './dialogue.mjs';
+import { prepareDialogue } from './ai-dialogue.mjs';
 import {
   getQuestByNPC,
   acceptQuest,
@@ -987,11 +988,18 @@ let dialogueIndex = 0;
 
 let typingTimer = null;
 let isTyping = false;
+let isDialogueLoading = false;
+let dialogueRequestId = 0;
 
 const typingSpeed = 35;
 
 // 대화 시작
-function startDialogue(npc) {
+async function startDialogue(npc) {
+  if (isTalking || isDialogueLoading) {
+    return;
+  }
+
+  const requestId = ++dialogueRequestId;
   isTalking = true;
   currentNPC = npc;
 
@@ -1022,10 +1030,82 @@ function startDialogue(npc) {
     0
   );
 
-  dialogueLines = getDialogue(
-    npc.id,
-    playerProfile.nickname
-  );
+  isDialogueLoading = true;
+
+  dialogueLines = [];
+  dialogueIndex = 0;
+
+  const nickname = playerProfile.nickname;
+
+  try {
+    const lines = await prepareDialogue(
+      npc.id,
+      nickname,
+      () => {
+        if (
+          requestId !== dialogueRequestId ||
+          !isTalking
+        ) {
+          return;
+        }
+
+        dialogueText.textContent =
+          '업무 요청 내용을 확인하고 있습니다...';
+
+        dialogueBox.setAttribute(
+          'aria-busy',
+          'true'
+        );
+      }
+    );
+
+    if (
+      requestId !== dialogueRequestId ||
+      !isTalking
+    ) {
+      return;
+    }
+
+    dialogueLines = lines;
+
+  } catch (error) {
+    console.error(
+      '[KANET AI] 대화 연결 오류:',
+      error
+    );
+
+    if (
+      requestId !== dialogueRequestId ||
+      !isTalking
+    ) {
+      return;
+    }
+
+    dialogueLines = getDialogue(
+      npc.id,
+      nickname
+    );
+
+  } finally {
+    if (requestId === dialogueRequestId) {
+      isDialogueLoading = false;
+
+      dialogueBox.removeAttribute(
+        'aria-busy'
+      );
+    }
+  }
+
+  if (
+    requestId !== dialogueRequestId ||
+    !isTalking
+  ) {
+    return;
+  }
+
+  if (!dialogueLines.length) {
+    dialogueLines = ['안녕하세요!'];
+  }
 
   dialogueIndex = 0;
 
@@ -1056,6 +1136,9 @@ function typeDialogue() {
 
 // 다음 대사
 function nextDialogue() {
+  if (!isTalking || isDialogueLoading) {
+    return;
+  }
   if (isTyping) {
     clearInterval(typingTimer);
 
@@ -1099,6 +1182,12 @@ function nextDialogue() {
 
 // 대화 종료
 function endDialogue() {
+  dialogueRequestId++;
+  isDialogueLoading = false;
+
+  dialogueBox.removeAttribute(
+    'aria-busy'
+  );
   clearInterval(typingTimer);
 
   isTalking = false;

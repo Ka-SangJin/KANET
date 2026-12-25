@@ -1,1 +1,22 @@
-{"name":"kanet","version":"0.3.0","private":true,"type":"module","scripts":{"start":"node tools/server.mjs","test":"node tools/build.mjs && node --test tests/*.test.mjs","build":"node tools/build.mjs"},"engines":{"node":">=18"},"devDependencies":{"esbuild":"^0.28.2"}}
+{
+  "name": "kanet",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/server.mjs",
+    "start:ai": "node --env-file=.env.local tools/server.mjs",
+    "test": "node tools/build.mjs && node --test tests/*.test.mjs",
+    "build": "node tools/build.mjs",
+    "build:deploy": "node tools/build.mjs --deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1"
+  }
+}

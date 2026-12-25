@@ -1,6 +1,7 @@
+
 {
   "framework": null,
-  "buildCommand": null,
-  "outputDirectory": ".",
+  "buildCommand": "npm run build:deploy",
+  "outputDirectory": "dist",
   "cleanUrls": false
 }

@@ -1,6 +1,11 @@
-import { generateMission } from './mission-generator.mjs';
-import { evaluate } from './engine.mjs';
 
+import {
+  generateMission
+} from './mission-generator.mjs';
+
+import {
+  evaluate
+} from './engine.mjs';
 
 export const MISSION_STORE_KEY =
   'router-academy-dynamic-missions-v1';
@@ -25,7 +30,9 @@ export function createMissionStore(
 
   // 저장 데이터 불러오기
   function load() {
-    const raw = storage.getItem(MISSION_STORE_KEY);
+    const raw = storage.getItem(
+      MISSION_STORE_KEY
+    );
 
     if (!raw) return;
 
@@ -56,6 +63,7 @@ export function createMissionStore(
   // 새로운 미션 생성 및 등록
   function create(xp = 0) {
     refresh();
+
     const lab = generateMission(xp);
 
     const record = {
@@ -71,6 +79,10 @@ export function createMissionStore(
       createdAt: Date.now(),
       updatedAt: Date.now(),
       completedAt: null,
+
+      aiStory: null,
+      aiStoryAttempted: false,
+      aiStoryGeneratedAt: null,
 
       original: clone(lab),
       working: clone(lab)
@@ -88,6 +100,7 @@ export function createMissionStore(
   // 미션 정보 조회
   function get(id) {
     refresh();
+
     const record = store.missions[id];
 
     return record ? clone(record) : null;
@@ -96,17 +109,83 @@ export function createMissionStore(
   // 전체 미션 조회
   function list(status = null) {
     refresh();
+
     return Object.values(store.missions)
       .filter(record =>
-        status === null || record.status === status
+        status === null ||
+        record.status === status
       )
-      .sort((a, b) => b.createdAt - a.createdAt)
+      .sort(
+        (a, b) => b.createdAt - a.createdAt
+      )
       .map(clone);
+  }
+
+  // AI 업무 생성 시도 기록
+  function markAIStoryAttempt(id) {
+    refresh();
+
+    const record = store.missions[id];
+
+    if (
+      !record ||
+      record.status === 'completed' ||
+      record.aiStory ||
+      record.aiStoryAttempted
+    ) {
+      return false;
+    }
+
+    const next = clone(store);
+
+    next.missions[id].aiStoryAttempted = true;
+    next.missions[id].updatedAt = Date.now();
+
+    commit(next);
+
+    return true;
+  }
+
+  // AI 업무 설명 저장
+  function saveAIStory(id, story) {
+    refresh();
+
+    const record = store.missions[id];
+
+    if (
+      !record ||
+      record.status === 'completed' ||
+      record.aiStory ||
+      !record.aiStoryAttempted ||
+      typeof story !== 'string'
+    ) {
+      return false;
+    }
+
+    const text = story.trim();
+
+    if (!text || text.length > 2000) {
+      return false;
+    }
+
+    const next = clone(store);
+
+    next.missions[id].aiStory = text;
+
+    next.missions[id].aiStoryGeneratedAt =
+      Date.now();
+
+    next.missions[id].updatedAt = Date.now();
+
+    commit(next);
+
+    return true;
   }
 
   // 미션 수락
   function accept(id) {
     refresh();
+
     const record = store.missions[id];
 
     if (!record || record.status !== 'available') {
@@ -126,6 +205,7 @@ export function createMissionStore(
   // 작업 중인 네트워크 불러오기
   function getLab(id) {
     refresh();
+
     const record = store.missions[id];
 
     return record
@@ -136,6 +216,7 @@ export function createMissionStore(
   // 작업 중인 네트워크 저장
   function saveLab(id, lab) {
     refresh();
+
     const record = store.missions[id];
 
     if (
@@ -159,6 +240,7 @@ export function createMissionStore(
   // 최초 장애 상태로 초기화
   function resetLab(id) {
     refresh();
+
     const record = store.missions[id];
 
     if (!record || record.status !== 'active') {
@@ -176,57 +258,62 @@ export function createMissionStore(
 
     return true;
   }
-// 최신 저장 데이터 동기화
-function refresh() {
-  store = createEmptyStore();
-  load();
-}
 
-// 미션 해결 여부 확인
-function isSolved(id) {
-  refresh();
-
-  const record = store.missions[id];
-
-  if (!record) {
-    return false;
+  // 최신 저장 데이터 동기화
+  function refresh() {
+    store = createEmptyStore();
+    load();
   }
 
-  return evaluate(record.working).success;
-}
+  // 미션 해결 여부 확인
+  function isSolved(id) {
+    refresh();
 
-// 해결된 미션 완료 처리
-function complete(id) {
-  refresh();
+    const record = store.missions[id];
 
-  const record = store.missions[id];
+    if (!record) {
+      return false;
+    }
 
-  if (
-    !record ||
-    record.status !== 'active'
-  ) {
-    return false;
+    return evaluate(record.working).success;
   }
 
-  if (!evaluate(record.working).success) {
-    return false;
+  // 해결된 미션 완료 처리
+  function complete(id) {
+    refresh();
+
+    const record = store.missions[id];
+
+    if (
+      !record ||
+      record.status !== 'active'
+    ) {
+      return false;
+    }
+
+    if (!evaluate(record.working).success) {
+      return false;
+    }
+
+    const next = clone(store);
+
+    next.missions[id].status = 'completed';
+    next.missions[id].working.completed = true;
+    next.missions[id].completedAt = Date.now();
+    next.missions[id].updatedAt = Date.now();
+
+    commit(next);
+
+    return true;
   }
 
-  const next = clone(store);
-
-  next.missions[id].status = 'completed';
-  next.missions[id].working.completed = true;
-  next.missions[id].completedAt = Date.now();
-  next.missions[id].updatedAt = Date.now();
-
-  commit(next);
-
-  return true;
-}
   // 미션 통계
   function getStats() {
     refresh();
-    const records = Object.values(store.missions);
+
+    const records = Object.values(
+      store.missions
+    );
 
     return {
       total: records.length,
@@ -253,17 +340,19 @@ function complete(id) {
   load();
 
   return {
-  create,
-  get,
-  list,
-  accept,
-  getLab,
-  saveLab,
-  resetLab,
-  getStats,
-  refresh,
-  isSolved,
-  complete,
-  clear
-};
+    create,
+    get,
+    list,
+    markAIStoryAttempt,
+    saveAIStory,
+    accept,
+    getLab,
+    saveLab,
+    resetLab,
+    getStats,
+    refresh,
+    isSolved,
+    complete,
+    clear
+  };
 }

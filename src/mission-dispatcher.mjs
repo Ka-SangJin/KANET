@@ -1,3 +1,4 @@
+
 import {
   createMissionStore
 } from './mission-store.mjs';
@@ -51,7 +52,16 @@ export function createMissionDispatcher(
       department: requester.department,
 
       title: record.title,
-      description: lab.brief,
+
+      description:
+        record.aiStory || lab.brief,
+
+      originalDescription: lab.brief,
+
+      aiGenerated: Boolean(record.aiStory),
+
+      aiStoryAttempted:
+        Boolean(record.aiStoryAttempted),
 
       difficulty: record.difficulty,
       xp: record.xp,
@@ -62,12 +72,12 @@ export function createMissionDispatcher(
 
       status: record.status,
 
-stage: record.status === 'completed'
-  ? 2
-  : record.status === 'active' &&
-    store.isSolved(record.id)
-    ? 1
-    : 0
+      stage: record.status === 'completed'
+        ? 2
+        : record.status === 'active' &&
+          store.isSolved(record.id)
+          ? 1
+          : 0
     };
   }
 
@@ -113,19 +123,21 @@ stage: record.status === 'completed'
 
     return record ? toQuest(record) : null;
   }
-  function completeQuest(id) {
-  return store.complete(id);
-}
 
-function isQuestSolved(id) {
-  return store.isSolved(id);
-}
+  function completeQuest(id) {
+    return store.complete(id);
+  }
+
+  function isQuestSolved(id) {
+    return store.isSolved(id);
+  }
+
   return {
-  dispatch,
-  getQuestByNPC,
-  acceptQuest,
-  getActiveQuest,
-  completeQuest,
-  isQuestSolved
-};
+    dispatch,
+    getQuestByNPC,
+    acceptQuest,
+    getActiveQuest,
+    completeQuest,
+    isQuestSolved
+  };
 }
