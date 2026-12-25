@@ -8,6 +8,14 @@ import {
   getRankProgress
 } from './career.mjs';
 import { MISSIONS, VERSION, initialProgress, makeLab, prompt, execute, evaluate, claim, linkStatus, upgradeLab } from './engine.mjs';
+import {
+  createCommandHistory
+} from './command-history.mjs';
+
+import {
+  createMentorUI
+} from './mentor-ui.mjs';
+
 const $ = id => document.getElementById(id);
 
 const CAREER_KEY = 'router-academy-v1';
@@ -88,6 +96,18 @@ let commandHistory = [];
 let historyIndex = 0;
 let testMessage = null;
 
+const mentorCommandHistory =
+  createCommandHistory();
+
+const mentorUI = createMentorUI({
+  getLab: () => lab,
+
+  getRouterId: () => routerId,
+
+  getCommandHistory: () =>
+    mentorCommandHistory
+});
+
 function save() {
   try {
     if (isDynamicMode) {
@@ -165,12 +185,25 @@ function openMission(id) {
   commandHistory = [];
   historyIndex = 0;
 
+  mentorCommandHistory.clear();
+  mentorUI.reset();
+
   setText('feedback', '');
 
   save();
   render();
 }
-function selectRouter(id){routerId=id;renderTerminal();renderTopology();renderTabs();$('command').focus();}
+function selectRouter(id) {
+  routerId = id;
+
+  renderTerminal();
+  renderTopology();
+  renderTabs();
+
+  mentorUI.refresh();
+
+  $('command').focus();
+}
 function renderHeader() {
   const xp = progress.xp;
 
@@ -509,10 +542,21 @@ function renderObjective() {
       '통신 시험으로 PC-A ↔ FILE-SRV 연결을 확인하세요.';
   }
 }
-function render(){renderHeader();renderObjective();renderTopology();renderTabs();renderTerminal();}
+function render() {
+  renderHeader();
+  renderObjective();
+  renderTopology();
+  renderTabs();
+  renderTerminal();
+
+  mentorUI.refresh();
+}
 function submitCommand(cmd){
  const field=$('command');if(!cmd)return;
- const isAuth = lab.sessions[routerId].mode === 'auth';
+ const modeBefore =
+   lab.sessions[routerId].mode;
+
+ const isAuth = modeBefore === 'auth';
 const isPasswordSetting =
   /^en\w*\s+(p\w*|s\w*)\s+/i.test(cmd) ||
   (lab.sessions[routerId].mode === 'line' &&
@@ -532,7 +576,36 @@ terminalLogs[routerId].push({
         : cmd),
   type: 'cmdline'
 });
- const output=execute(lab,routerId,cmd);for(const text of output)terminalLogs[routerId].push({text,type:text.startsWith('%')&&!text.startsWith('%LINK')?'error':''});
+ const output = execute(
+   lab,
+   routerId,
+   cmd
+ );
+
+ mentorCommandHistory.record({
+   routerId,
+
+   command: cmd,
+
+   modeBefore,
+
+   modeAfter:
+     lab.sessions[routerId].mode,
+
+   output
+ });
+
+ for (const text of output) {
+   terminalLogs[routerId].push({
+     text,
+
+     type:
+       text.startsWith('%') &&
+       !text.startsWith('%LINK')
+         ? 'error'
+         : ''
+   });
+ }
  if(terminalLogs[routerId].length>300)terminalLogs[routerId].splice(0,terminalLogs[routerId].length-300);
  field.value='';testMessage=null;setText('feedback','');save();render();field.focus();
 }

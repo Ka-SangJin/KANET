@@ -64,6 +64,13 @@ const css = read('src/styles.css');
 
 let html = read('lab.html');
 
+const mentorCSS = read('src/mentor.css');
+
+html = html.replace(
+  '<link rel="stylesheet" href="./src/mentor.css">',
+  () => '<style>\n' + mentorCSS + '\n</style>'
+);
+
 html = html.replace(
   '<link rel="stylesheet" href="./src/styles.css">',
   () => '<style>\n' + css + '\n</style>'
@@ -110,13 +117,19 @@ if (isDeploy) {
     'ai-client.mjs',
     'ai-dialogue.mjs',
     'career.mjs',
+    'command-history.mjs',
     'character.mjs',
     'dialogue.mjs',
     'engine.mjs',
+    'mentor-context.mjs',
+    'mentor-store.mjs',
+    'mentor-ui.mjs',
+    'mentor.css',
     'mission-ai.mjs',
     'mission-dispatcher.mjs',
     'mission-generator.mjs',
     'mission-store.mjs',
+    'network-context.mjs',
     'npc.mjs',
     'office.mjs',
     'quest.mjs',
@@ -138,7 +151,7 @@ if (isDeploy) {
     console.log(`Copied dist/src/${file}`);
   }
 
-  // 추후 그래픽 및 사운드 리소스 지원
+  // 그래픽 및 사운드 리소스 지원
   if (existsSync(resolvePath('assets/'))) {
     cpSync(
       resolvePath('assets/'),
