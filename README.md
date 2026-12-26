@@ -77,3 +77,12 @@ or commercial use is prohibited without prior written permission.
 
 See [LICENSE](./LICENSE) for details.
 Third-party components retain their respective licenses.
+## Third-Party Licenses
+
+Third-party software remains subject to its respective licenses.
+
+- [Third-party software notices](./THIRD_PARTY_NOTICES.txt)
+
+The proprietary license of KANET does not override
+the licenses of third-party components.
+
