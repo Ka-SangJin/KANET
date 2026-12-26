@@ -1,0 +1,431 @@
+/* STEP 44-6-6A: Phone-only layout */
+
+html.kanet-mobile {
+  --kanet-hud-height:
+    calc(80px + env(safe-area-inset-top));
+
+  --kanet-control-space: 145px;
+  --kanet-side-space: 8px;
+}
+
+html.kanet-mobile body {
+  height: var(--kanet-vh, 100dvh);
+  overscroll-behavior: none;
+}
+
+html.kanet-mobile.kanet-playing #game {
+  top: calc(
+    (
+      var(--kanet-vh, 100dvh) +
+      var(--kanet-hud-space) -
+      var(--kanet-control-space)
+    ) / 2
+  ) !important;
+
+  width: min(
+    calc(100vw - var(--kanet-side-space) * 2),
+    max(
+      1px,
+      calc(
+        (
+          var(--kanet-vh, 100dvh) -
+          var(--kanet-hud-space) -
+          var(--kanet-control-space)
+        ) * 16 / 9
+      )
+    )
+  ) !important;
+
+  height: auto !important;
+}
+
+/* HUD */
+
+.kanet-mobile #kanet-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "profile actions"
+    "location actions";
+
+  gap: 3px 8px;
+
+  padding:
+    calc(6px + env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    6px
+    max(8px, env(safe-area-inset-left));
+}
+
+.kanet-mobile .kanet-hud-profile {
+  grid-area: profile;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 7px;
+}
+
+.kanet-mobile .kanet-user-info {
+  grid-row: 1 / 3;
+  gap: 2px;
+}
+
+.kanet-mobile #compact-name {
+  font-size: 12px;
+  max-width: 100%;
+}
+
+.kanet-mobile #compact-rank {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanet-mobile .kanet-exp-area {
+  display: flex;
+  width: 44px;
+  gap: 3px;
+}
+
+.kanet-mobile #compact-xp {
+  font-size: 10px;
+}
+
+.kanet-mobile .kanet-money-area {
+  display: block;
+  min-width: 0;
+}
+
+.kanet-mobile #compact-money {
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.kanet-mobile .kanet-location-area {
+  grid-area: location;
+  display: flex;
+
+  justify-content: flex-start;
+  gap: 4px;
+
+  min-width: 0;
+  padding: 2px 5px;
+
+  background: transparent;
+  border: none;
+}
+
+.kanet-mobile .kanet-location-icon svg {
+  width: 12px;
+  height: 14px;
+}
+
+.kanet-mobile #compact-location {
+  font-size: 11px;
+}
+
+.kanet-mobile #compact-location-en {
+  display: none;
+}
+
+.kanet-mobile .kanet-hud-actions {
+  grid-area: actions;
+  gap: 5px;
+}
+
+.kanet-mobile .kanet-time-area {
+  gap: 2px;
+}
+
+.kanet-mobile #compact-time {
+  font-size: 18px;
+}
+
+.kanet-mobile #compact-day {
+  font-size: 9px;
+}
+
+.kanet-mobile #compact-quest-button,
+.kanet-mobile #compact-hud-hide {
+  width: 42px;
+  min-width: 42px;
+  height: 44px;
+  padding: 0;
+}
+
+.kanet-mobile #compact-quest-label,
+.kanet-mobile .kanet-hud-divider,
+.kanet-mobile .kanet-hud-avatar {
+  display: none;
+}
+
+.kanet-mobile #compact-hud-show {
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  min-height: 44px;
+}
+
+.kanet-mobile #compact-hud-show kbd {
+  display: none;
+}
+
+/* Touch controls */
+
+.kanet-mobile #kanet-mobile-controls {
+  top: var(--kanet-vtop, 0px);
+  bottom: auto;
+  height: var(--kanet-vh, 100dvh);
+}
+
+.kanet-mobile #mobile-joystick {
+  --stick-size: clamp(100px, 29vmin, 132px);
+
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.kanet-mobile #mobile-actions {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  gap: 8px;
+}
+
+.kanet-mobile #mobile-interact {
+  width: 64px;
+}
+
+.kanet-mobile #mobile-escape {
+  width: 46px;
+}
+
+/* Dialogue */
+
+.kanet-mobile #dialogue-box {
+  bottom: max(10px, env(safe-area-inset-bottom));
+
+  width: calc(
+    100vw - 24px -
+    env(safe-area-inset-left) -
+    env(safe-area-inset-right)
+  );
+
+  min-height: 0;
+  max-height: calc(var(--kanet-vh, 100dvh) - 24px);
+
+  padding: 12px;
+  gap: 10px;
+
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kanet-mobile .dialogue-portrait {
+  width: 64px;
+  height: 80px;
+}
+
+.kanet-mobile #dialogue-avatar {
+  width: 56px;
+}
+
+.kanet-mobile .dialogue-header {
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.kanet-mobile #dialogue-name {
+  font-size: 15px;
+}
+
+.kanet-mobile #dialogue-text {
+  min-height: 42px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.kanet-mobile .dialogue-footer {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.kanet-mobile .mobile-dialogue-button {
+  min-height: 44px;
+  padding: 8px 16px;
+
+  color: #eaf7ff;
+  background: #1e394e;
+
+  border: 1px solid #54728c;
+  border-radius: 7px;
+
+  font: bold 13px "Malgun Gothic", sans-serif;
+  cursor: pointer;
+}
+
+.kanet-mobile .mobile-dialogue-button:last-child {
+  background: #246d65;
+  border-color: #55e5c3;
+}
+
+/* Quest list */
+
+html.kanet-mobile.kanet-hud-active.kanet-quest-expanded
+#quest-hud:not([hidden]) {
+  top: calc(var(--kanet-hud-height) + 8px) !important;
+  right: max(8px, env(safe-area-inset-right)) !important;
+  width: min(320px, calc(100vw - 24px)) !important;
+
+  max-height: calc(
+    var(--kanet-vh, 100dvh) -
+    var(--kanet-hud-height) - 24px
+  );
+
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+
+/* Popups */
+
+.kanet-mobile #quest-window,
+.kanet-mobile #reward-window,
+.kanet-mobile #promotion-window,
+.kanet-mobile #device-panel {
+  max-height: calc(
+    var(--kanet-vh, 100dvh) -
+    env(safe-area-inset-top) -
+    env(safe-area-inset-bottom) -
+    24px
+  );
+
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kanet-mobile #quest-window,
+.kanet-mobile #reward-window,
+.kanet-mobile #promotion-window {
+  padding: 18px;
+}
+
+.kanet-mobile #quest-title,
+.kanet-mobile #reward-window h2 {
+  font-size: 21px;
+}
+
+.kanet-mobile #quest-accept,
+.kanet-mobile #quest-decline,
+.kanet-mobile #reward-confirm,
+.kanet-mobile #promotion-confirm {
+  min-height: 44px;
+}
+
+/* Workstation outer window */
+
+.kanet-mobile #computer-overlay {
+  top: var(--kanet-vtop, 0px);
+  bottom: auto;
+
+  height: var(--kanet-vh, 100dvh);
+
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.kanet-mobile #computer-window {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border-width: 0;
+}
+
+.kanet-mobile #computer-header {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.kanet-mobile #computer-close {
+  min-height: 44px;
+}
+
+/* Landscape */
+
+@media (orientation: landscape) {
+  html.kanet-mobile {
+    --kanet-hud-height:
+      calc(50px + env(safe-area-inset-top));
+
+    --kanet-control-space: 0px;
+    --kanet-side-space: clamp(90px, 14vw, 130px);
+  }
+
+  .kanet-mobile #kanet-topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr;
+    grid-template-areas: "profile location actions";
+
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .kanet-mobile .kanet-hud-profile {
+    display: flex;
+    gap: 10px;
+  }
+
+  .kanet-mobile .kanet-exp-area {
+    width: 54px;
+  }
+
+  .kanet-mobile .kanet-location-area {
+    justify-content: center;
+  }
+
+  .kanet-mobile #mobile-joystick {
+    --stick-size: clamp(86px, 25vmin, 116px);
+  }
+
+  .kanet-mobile #mobile-interact {
+    width: 56px;
+    font-size: 23px;
+  }
+
+  .kanet-mobile #mobile-escape {
+    width: 44px;
+  }
+
+  .kanet-mobile #dialogue-box {
+    width: min(720px, calc(100vw - 40px));
+    max-height: 70dvh;
+  }
+
+  .kanet-mobile #quest-title {
+    margin: 6px 0 12px;
+  }
+
+  .kanet-mobile .quest-info {
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .kanet-mobile #quest-description {
+    margin: 12px 0;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 360px) {
+  .kanet-mobile .kanet-exp-area {
+    width: 35px;
+  }
+
+  .kanet-mobile #compact-money {
+    font-size: 9px;
+  }
+}

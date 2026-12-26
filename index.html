@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport"
-        content="width=device-width, initial-scale=1">
+        content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>KANET: Network Engineer Simulator</title>
 
   <style>
@@ -155,6 +155,27 @@
 #title-screen button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+
+.kanet-copyright {
+  position: absolute;
+  bottom: 18px;
+  left: 24px;
+  color: #68849b;
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .kanet-copyright {
+    bottom: 38px;
+    left: 12px;
+    right: 12px;
+    text-align: center;
+    font-size: 10px;
+  }
 }
 
 .version {
@@ -1395,10 +1416,958 @@ body:has(#profile-screen:not([hidden])) .signal-icon {
 }
 
 </style>
+<style id="door-system-styles">
+
+#door-interaction[hidden],
+#door-notice[hidden] {
+  display: none !important;
+}
+
+#door-interaction {
+  position: fixed;
+
+  transform: translate(-50%, -100%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 9px;
+
+  padding: 9px 14px;
+
+  background: rgba(14, 29, 44, 0.96);
+
+  color: #e2f4ff;
+
+  border: 1px solid #6394ae;
+  border-radius: 7px;
+
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+
+  font-size: 13px;
+  font-weight: 700;
+
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+
+  z-index: 35;
+}
+
+#door-interaction kbd {
+  display: grid;
+  place-items: center;
+
+  width: 23px;
+  height: 23px;
+
+  color: #102334;
+  background: #afe3f9;
+
+  border-radius: 4px;
+
+  font-family: monospace;
+  font-size: 14px;
+  font-weight: 800;
+
+  box-shadow: 0 2px 0 #5d90a5;
+}
+
+#door-interaction .door-arrow {
+  color: #81c9ec;
+  font-size: 10px;
+
+  animation: doorArrowMove 1.2s ease-in-out infinite;
+}
+
+@keyframes doorArrowMove {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+#door-notice {
+  position: fixed;
+
+  bottom: 12%;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  padding: 13px 25px;
+
+  background: rgba(15, 34, 52, 0.96);
+
+  color: #c5eaff;
+
+  border: 1px solid #527995;
+  border-radius: 8px;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  text-align: center;
+  white-space: nowrap;
+
+  pointer-events: none;
+  user-select: none;
+
+  z-index: 36;
+
+  animation: doorNoticeAppear 0.18s ease-out;
+}
+
+@keyframes doorNoticeAppear {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #door-interaction .door-arrow,
+  #door-notice {
+    animation: none;
+  }
+}
+
+</style>
+<style id="map-transition-styles">
+
+#map-transition-overlay {
+  position: fixed;
+  inset: 0;
+
+  background: #080f19;
+
+  opacity: 0;
+
+  z-index: 10000;
+
+  pointer-events: auto;
+  user-select: none;
+}
+
+#map-transition-overlay[hidden],
+#map-location-banner[hidden] {
+  display: none !important;
+}
+
+#map-location-banner {
+  position: fixed;
+
+  top: 17%;
+  left: 50%;
+
+  width: min(360px, 85vw);
+
+  transform: translateX(-50%);
+
+  padding: 18px 28px 20px;
+
+  box-sizing: border-box;
+
+  text-align: center;
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(9, 20, 32, 0),
+      rgba(9, 20, 32, 0.92) 22%,
+      rgba(9, 20, 32, 0.92) 78%,
+      rgba(9, 20, 32, 0)
+    );
+
+  color: #ffffff;
+
+  pointer-events: none;
+  user-select: none;
+
+  z-index: 38;
+}
+
+#map-location-banner.location-visible {
+  animation: locationAppear 2.8s ease both;
+}
+
+.map-location-decoration {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  margin-bottom: 10px;
+}
+
+.map-location-decoration span {
+  width: 60px;
+  height: 1px;
+
+  background: #c5ad76;
+}
+
+.map-location-decoration i {
+  width: 6px;
+  height: 6px;
+
+  background: #e1c58a;
+
+  transform: rotate(45deg);
+}
+
+#map-location-english {
+  margin-bottom: 6px;
+
+  color: #a0c5df;
+
+  font-size: 10px;
+  font-weight: 600;
+
+  letter-spacing: 3px;
+}
+
+#map-location-name {
+  color: #f4f8fc;
+
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 800;
+
+  letter-spacing: 3px;
+
+  text-shadow: 0 2px 5px #000000;
+}
+
+.map-location-company {
+  margin-top: 9px;
+
+  color: #cdb481;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  letter-spacing: 2px;
+}
+
+@keyframes locationAppear {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #map-location-banner.location-visible {
+    animation: none;
+  }
+}
+
+</style>
+
+<style id="kanet-hud-v2-styles">
+
+:root {
+  --kanet-hud-height: 72px;
+  --kanet-hud-space: 0px;
+}
+
+html.kanet-hud-active {
+  --kanet-hud-space: var(--kanet-hud-height);
+}
+
+/* 기존 HUD는 데이터 공급용으로 유지 */
+
+html.kanet-hud-ready #game-hud {
+  display: none !important;
+}
+
+/* 게임 화면 */
+
+html.kanet-playing #game {
+  position: fixed !important;
+
+  left: 50% !important;
+
+  top: calc(
+    50% + var(--kanet-hud-space) / 2
+  ) !important;
+
+  transform: translate(-50%, -50%) !important;
+
+  width: min(
+    100vw,
+    calc((100vh - var(--kanet-hud-space)) * 16 / 9)
+  ) !important;
+
+  height: auto !important;
+
+  max-width: none !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  image-rendering: pixelated;
+}
+
+/* 상단 HUD */
+
+#kanet-topbar {
+  position: fixed;
+
+  top: 0;
+  left: 0;
+  right: 0;
+
+  height: var(--kanet-hud-height);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 18px;
+
+  padding: 0 26px;
+
+  box-sizing: border-box;
+
+  background:
+    linear-gradient(
+      180deg,
+      #172b3e,
+      #102132
+    );
+
+  border-bottom: 1px solid #38536a;
+
+  box-shadow: 0 3px 14px rgba(0,0,0,0.25);
+
+  color: #e8f1fa;
+
+  font-family: "Malgun Gothic", sans-serif;
+
+  user-select: none;
+
+  z-index: 30;
+}
+
+#kanet-topbar::after {
+  content: "";
+
+  position: absolute;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  height: 2px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      #4ac5b6,
+      #6baade,
+      transparent
+    );
+
+  pointer-events: none;
+}
+
+#kanet-topbar[hidden],
+#compact-hud-show[hidden],
+#compact-quest-dot[hidden] {
+  display: none !important;
+}
+
+/* 플레이어 정보 */
+
+.kanet-hud-profile {
+  display: flex;
+  align-items: center;
+
+  gap: 18px;
+
+  min-width: 0;
+}
+
+.kanet-hud-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  flex-shrink: 0;
+
+  background: #1e3c50;
+
+  border: 1px solid #416375;
+  border-radius: 9px;
+}
+
+.kanet-signal {
+  display: flex;
+  align-items: flex-end;
+
+  gap: 3px;
+
+  height: 22px;
+}
+
+.kanet-signal i {
+  width: 4px;
+
+  background: #66deca;
+
+  border-radius: 1px;
+}
+
+.kanet-signal i:nth-child(1) {
+  height: 6px;
+}
+
+.kanet-signal i:nth-child(2) {
+  height: 11px;
+}
+
+.kanet-signal i:nth-child(3) {
+  height: 16px;
+}
+
+.kanet-signal i:nth-child(4) {
+  height: 21px;
+}
+
+.kanet-user-info {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+}
+
+#compact-name {
+  color: #f2f6fb;
+
+  font-size: 16px;
+  font-weight: 800;
+
+  max-width: 140px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#compact-rank {
+  color: #8ebee9;
+
+  font-size: 11px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+/* 경험치 */
+
+.kanet-exp-area {
+  display: flex;
+  flex-direction: column;
+
+  gap: 7px;
+
+  width: clamp(95px, 10vw, 160px);
+
+  flex-shrink: 0;
+}
+
+#compact-xp {
+  color: #b9d4ed;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  white-space: nowrap;
+}
+
+.kanet-exp-track {
+  height: 6px;
+
+  background: #293f55;
+
+  border-radius: 6px;
+
+  overflow: hidden;
+}
+
+#compact-exp-fill {
+  width: 0%;
+  height: 100%;
+
+  background:
+    linear-gradient(
+      90deg,
+      #4a9edb,
+      #74ddeb
+    );
+
+  border-radius: 6px;
+
+  transition: width 0.35s ease;
+}
+
+.kanet-hud-divider {
+  width: 1px;
+  height: 30px;
+
+  flex-shrink: 0;
+
+  background: #385267;
+}
+
+/* 보유 금액 */
+
+.kanet-money-area {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  white-space: nowrap;
+}
+
+.kanet-money-area span {
+  color: #8ba4bd;
+
+  font-size: 10px;
+}
+
+#compact-money {
+  color: #f0cf83;
+
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* 장소 정보 */
+
+.kanet-location-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 11px;
+
+  padding: 9px 22px;
+
+  border-radius: 8px;
+
+  background: #152f42;
+
+  border: 1px solid #2e5064;
+}
+
+.kanet-location-icon {
+  display: flex;
+  align-items: center;
+
+  color: #66dac7;
+}
+
+.kanet-location-label {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  white-space: nowrap;
+}
+
+#compact-location-en {
+  color: #83a9bf;
+
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+
+#compact-location {
+  color: #deedf7;
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 시간 및 버튼 */
+
+.kanet-hud-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+
+  gap: 18px;
+
+  min-width: 0;
+}
+
+.kanet-time-area {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  white-space: nowrap;
+}
+
+#compact-day {
+  color: #a9bfd2;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#compact-time {
+  color: #f0f6fc;
+
+  font-size: 24px;
+  font-weight: 800;
+
+  font-variant-numeric: tabular-nums;
+}
+
+#compact-quest-button,
+#compact-hud-hide,
+#compact-hud-show {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+
+  font-family: inherit;
+
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+#compact-quest-button {
+  position: relative;
+
+  gap: 8px;
+
+  min-width: 84px;
+  height: 38px;
+
+  padding: 0 14px;
+
+  color: #ebd198;
+  background: #303b43;
+
+  border: 1px solid #756442;
+  border-radius: 7px;
+
+  font-size: 13px;
+  font-weight: 700;
+
+  white-space: nowrap;
+}
+
+#compact-quest-button:hover {
+  background: #49483e;
+  border-color: #c2a66c;
+}
+
+#compact-quest-button[aria-expanded="true"] {
+  background: #514630;
+  border-color: #dec181;
+}
+
+#compact-quest-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#compact-quest-dot {
+  position: absolute;
+
+  top: -3px;
+  right: -3px;
+
+  width: 8px;
+  height: 8px;
+
+  background: #f5ca6d;
+
+  border: 2px solid #132638;
+
+  border-radius: 50%;
+}
+
+#compact-hud-hide {
+  width: 32px;
+  height: 34px;
+
+  padding: 0;
+
+  color: #a5c5dc;
+  background: #1a354b;
+
+  border: 1px solid #36546b;
+  border-radius: 6px;
+}
+
+#compact-hud-hide:hover,
+#compact-hud-show:hover {
+  background: #2a4b64;
+}
+
+#compact-hud-show {
+  position: fixed;
+
+  top: 12px;
+  right: 14px;
+
+  gap: 7px;
+
+  padding: 7px 11px;
+
+  color: #bad5e9;
+  background: rgba(17, 38, 56, 0.85);
+
+  border: 1px solid #3d5d74;
+  border-radius: 6px;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  z-index: 30;
+}
+
+#compact-hud-show kbd {
+  padding: 2px 5px;
+
+  background: #304c63;
+  color: #cce4f5;
+
+  border-radius: 3px;
+
+  font-size: 10px;
+}
+
+/* 퀘스트 목록 */
+
+html.kanet-hud-ready #quest-hud {
+  display: none !important;
+}
+
+html.kanet-hud-active.kanet-quest-expanded
+#quest-hud:not([hidden]) {
+  display: block !important;
+
+  position: fixed !important;
+
+  top: calc(var(--kanet-hud-height) + 12px) !important;
+  right: 18px !important;
+
+  left: auto !important;
+  bottom: auto !important;
+
+  transform: none !important;
+
+  width: min(320px, calc(100vw - 36px)) !important;
+
+  max-height: calc(100vh - var(--kanet-hud-height) - 30px);
+
+  overflow-y: auto;
+
+  box-sizing: border-box;
+
+  z-index: 31;
+
+  background: rgba(15, 31, 47, 0.97);
+
+  border: 1px solid #9b8454;
+  border-radius: 10px;
+
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+
+  animation: compactQuestOpen 0.18s ease-out;
+}
+
+@keyframes compactQuestOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 화면 크기 대응 */
+
+@media (max-width: 1300px) {
+  #kanet-topbar {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .kanet-hud-profile,
+  .kanet-hud-actions {
+    gap: 12px;
+  }
+
+  .kanet-location-area {
+    padding: 8px 14px;
+  }
+
+  .kanet-hud-avatar {
+    display: none;
+  }
+
+  .kanet-time-area {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  #compact-time {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 1050px) {
+  .kanet-hud-divider {
+    display: none;
+  }
+
+  .kanet-exp-area {
+    width: 100px;
+  }
+
+  .kanet-money-area span,
+  #compact-location-en {
+    display: none;
+  }
+
+  #compact-money {
+    font-size: 13px;
+  }
+
+  #compact-name {
+    max-width: 90px;
+  }
+
+  .kanet-location-area {
+    padding: 8px 10px;
+  }
+
+  #compact-location {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 860px) {
+  :root {
+    --kanet-hud-height: 62px;
+  }
+
+  #kanet-topbar {
+    display: flex;
+    justify-content: space-between;
+
+    padding: 0 12px;
+  }
+
+  .kanet-location-area {
+    display: none;
+  }
+
+  .kanet-hud-profile,
+  .kanet-hud-actions {
+    gap: 10px;
+  }
+
+  #compact-day {
+    font-size: 10px;
+  }
+
+  #compact-quest-button {
+    min-width: 52px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .kanet-exp-area,
+  .kanet-money-area {
+    display: none;
+  }
+
+  #compact-quest-label {
+    display: none;
+  }
+
+  #compact-quest-button {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  #compact-time {
+    font-size: 17px;
+  }
+
+  #compact-rank {
+    font-size: 10px;
+  }
+
+  .kanet-hud-actions {
+    gap: 7px;
+  }
+}
+
+</style>
+<link rel="stylesheet" href="./src/device-panel.css">
+  <link rel="stylesheet" href="./src/mobile-controls.css">
+  <link rel="stylesheet" href="./src/mobile-layout.css">
 </head>
 
 <body>
     <div id="title-screen">
+<div class="kanet-copyright">
+  &copy; 2026 Ka Sang Jin. All rights reserved.
+</div>
   <div class="title-content">
 
     <div class="signal-icon">
@@ -1451,7 +2420,7 @@ body:has(#profile-screen:not([hidden])) .signal-icon {
 
   </div>
 
-  <div class="version">KANET v0.4.0 Alpha</div>
+  <div class="version">KANET v0.5.0 Alpha</div>
 </div>
 <div id="game-hud" hidden>
 
@@ -1704,5 +2673,208 @@ body:has(#profile-screen:not([hidden])) .signal-icon {
 </div>
 
   <script type="module" src="./src/office.mjs"></script>
+
+<div id="door-interaction" hidden>
+  <kbd>E</kbd>
+
+  <span id="door-destination">
+    중앙 복도
+  </span>
+
+  <span class="door-arrow">▲</span>
+</div>
+
+<div
+  id="door-notice"
+  role="status"
+  aria-live="polite"
+  hidden>
+</div>
+
+
+<!-- 맵 전환 화면 -->
+<div
+  id="map-transition-overlay"
+  aria-hidden="true"
+  hidden>
+</div>
+
+<!-- 현재 장소 표시 -->
+<div
+  id="map-location-banner"
+  role="status"
+  aria-live="polite"
+  hidden>
+
+  <div class="map-location-decoration">
+    <span></span>
+    <i></i>
+    <span></span>
+  </div>
+
+  <div id="map-location-english"></div>
+
+  <div id="map-location-name"></div>
+
+  <div class="map-location-company">
+    KANET CORPORATION
+  </div>
+
+</div>
+
+
+<!-- KANET HUD V2 -->
+
+<header id="kanet-topbar" hidden>
+
+  <div class="kanet-hud-profile">
+
+    <div class="kanet-hud-avatar">
+      <span class="kanet-signal">
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
+    </div>
+
+    <div class="kanet-user-info">
+      <strong id="compact-name">Player</strong>
+      <span id="compact-rank">인턴</span>
+    </div>
+
+    <div class="kanet-exp-area">
+
+      <div id="compact-xp">0 XP</div>
+
+      <div class="kanet-exp-track">
+        <div id="compact-exp-fill"></div>
+      </div>
+
+    </div>
+
+    <div class="kanet-hud-divider"></div>
+
+    <div class="kanet-money-area">
+      <span>보유 금액</span>
+      <strong id="compact-money">₩ 0</strong>
+    </div>
+
+  </div>
+
+  <div class="kanet-location-area">
+
+    <div class="kanet-location-icon">
+      <svg
+        width="17"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true">
+
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/>
+
+        <circle cx="12" cy="10" r="3"/>
+
+      </svg>
+    </div>
+
+    <div class="kanet-location-label">
+      <span id="compact-location-en">
+        NETWORK OFFICE
+      </span>
+
+      <strong id="compact-location">
+        네트워크 사무실
+      </strong>
+    </div>
+
+  </div>
+
+  <div class="kanet-hud-actions">
+
+    <div class="kanet-time-area">
+
+      <span id="compact-day">
+        DAY 01 월요일
+      </span>
+
+      <strong id="compact-time">
+        09:00
+      </strong>
+
+    </div>
+
+    <div class="kanet-hud-divider"></div>
+
+    <button
+      id="compact-quest-button"
+      type="button"
+      aria-controls="quest-hud"
+      aria-expanded="false">
+
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true">
+
+        <rect x="5" y="4" width="14" height="17" rx="2"/>
+        <rect x="9" y="2" width="6" height="4" rx="1"/>
+        <path d="M8 11h8M8 15h8"/>
+
+      </svg>
+
+      <span id="compact-quest-label">
+        업무
+      </span>
+
+      <i id="compact-quest-dot" hidden></i>
+
+    </button>
+
+    <button
+      id="compact-hud-hide"
+      type="button"
+      title="HUD 숨기기 (Tab)"
+      aria-label="HUD 숨기기">
+
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true">
+
+        <path d="M5 15l7-7 7 7"/>
+
+      </svg>
+
+    </button>
+
+  </div>
+
+</header>
+
+<button
+  id="compact-hud-show"
+  type="button"
+  title="HUD 표시 (Tab)"
+  aria-label="HUD 표시"
+  hidden>
+
+  <span>HUD</span>
+
+  <kbd>TAB</kbd>
+
+</button>
+
 </body>
 </html>

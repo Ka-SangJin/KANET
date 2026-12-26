@@ -1,0 +1,246 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+import {
+  createMapManager,
+  MAP_VERSION
+} from '../src/map-manager.mjs';
+
+import { getDoors, isValidDoor } from '../src/door-system.mjs';
+
+const maps = [
+  'office',
+  'hallway',
+  'server-room',
+  'meeting-room',
+  'lounge',
+  'cafeteria',
+  'restroom',
+  'lobby'
+];
+
+function manager(initialMap = 'office') {
+  return createMapManager({
+    initialMap,
+    availableMaps: maps
+  });
+}
+
+for (const id of maps) {
+  test(`${id}: available`, () => {
+    assert.equal(manager().isAvailable(id), true);
+  });
+
+  test(`${id}: save and restore`, () => {
+    const original = manager(id);
+    const restored = manager();
+
+    assert.equal(
+      restored.restore(original.serialize()),
+      true
+    );
+
+    assert.equal(restored.getCurrentMapId(), id);
+  });
+
+  test(`${id}: registered doors are valid`, () => {
+    const doors = getDoors(id);
+
+    assert.ok(doors.length > 0);
+
+    for (const door of doors) {
+      assert.equal(isValidDoor(door), true);
+    }
+  });
+
+  test(`${id}: reset returns to office`, () => {
+    const map = manager(id);
+
+    map.reset();
+
+    assert.equal(map.getCurrentMapId(), 'office');
+    assert.equal(map.getPreviousMapId(), null);
+    assert.equal(map.isTransitioning(), false);
+  });
+}
+
+for (const id of maps.filter(id => id !== 'hallway')) {
+  test(`${id}: round trip through hallway`, () => {
+    const map = manager('hallway');
+
+    assert.equal(map.travel(id), true);
+    assert.equal(map.travel('hallway'), true);
+  });
+}
+
+for (const invalid of [
+  null,
+  {},
+  { version: 999, mapId: 'lobby' },
+  { version: MAP_VERSION, mapId: 'unknown' },
+  { version: MAP_VERSION, mapId: 'outside' }
+]) {
+  test(`Invalid save recovery: ${JSON.stringify(invalid)}`, () => {
+    const map = manager('server-room');
+
+    assert.equal(map.restore(invalid), false);
+    assert.equal(map.getCurrentMapId(), 'office');
+  });
+}
+
+test('Invalid previous map is discarded', () => {
+  const map = manager();
+
+  assert.equal(map.restore({
+    version: MAP_VERSION,
+    mapId: 'lobby',
+    previousMapId: 'server-room'
+  }), true);
+
+  assert.equal(map.getPreviousMapId(), null);
+});
+
+test('Pending transition is not persisted', () => {
+  const map = manager('hallway');
+
+  assert.equal(map.beginTransition('lobby'), true);
+
+  const restored = manager();
+
+  restored.restore(map.serialize());
+
+  assert.equal(restored.getCurrentMapId(), 'hallway');
+  assert.equal(restored.isTransitioning(), false);
+});
+
+test('Outside area remains unavailable', () => {
+  const map = manager('lobby');
+
+  assert.equal(map.travel('outside'), false);
+});
+
+const source = fs.readFileSync(
+  new URL('../src/office.mjs', import.meta.url),
+  'utf8'
+);
+
+function extract(name) {
+  const match = source.match(
+    new RegExp(`^function ${name}\\(.*?^}`, 'ms')
+  );
+
+  assert.ok(match, `Missing function: ${name}`);
+
+  return match[0];
+}
+
+function restorePlayer(saved, collision = () => false) {
+  const map = manager();
+  const player = { x: 394, y: 185, direction: 'down' };
+
+  const spawn = {
+    x: 304,
+    y: 102,
+    direction: 'down'
+  };
+
+  const context = vm.createContext({
+    player,
+    playerProfile: { nickname: 'Tester' },
+    OFFICE_SAVE_KEY: 'test',
+    localStorage: {
+      getItem: () => JSON.stringify(saved)
+    },
+    officeMapManager: map,
+    HALLWAY_SPAWN: spawn,
+    SERVER_ROOM_SPAWN: spawn,
+    MEETING_ROOM_SPAWN: spawn,
+    LOUNGE_SPAWN: spawn,
+    CAFETERIA_SPAWN: spawn,
+    RESTROOM_SPAWN: spawn,
+    LOBBY_SPAWN: spawn,
+    checkCollision: collision,
+    isOutsideOfficeMap: () =>
+      map.getCurrentMapId() !== 'office',
+    resolvePlayerCollision() {},
+    keys: new Set(),
+    gameTime: { day: 1 },
+    career: { money: 100 },
+    loadCareer() {},
+    console
+  });
+
+  vm.runInContext(
+    extract('getCurrentMapSafeSpawn') + '\n' +
+    extract('loadOffice') + '\nloadOffice();',
+    context
+  );
+
+  return { player, map, context };
+}
+
+test('Legacy save without map preserves valid position', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    player: { x: 200, y: 150, direction: 'left' }
+  });
+
+  assert.equal(result.player.x, 200);
+  assert.equal(result.player.direction, 'left');
+  assert.equal(result.map.getCurrentMapId(), 'office');
+});
+
+test('Invalid coordinates and direction recover', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    map: { version: MAP_VERSION, mapId: 'lobby' },
+    player: { x: 'invalid', y: null, direction: 'invalid' }
+  });
+
+  assert.equal(result.player.x, 304);
+  assert.equal(result.player.y, 102);
+  assert.equal(result.player.direction, 'down');
+});
+
+test('Blocked office position returns to spawn', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    player: { x: -100, y: -100 }
+  }, (x, y) => x < 0 || y < 0);
+
+  assert.equal(result.player.x, 394);
+  assert.equal(result.player.y, 185);
+});
+
+test('Unknown map returns player to office spawn', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    map: { version: MAP_VERSION, mapId: 'unknown' },
+    player: { x: 100, y: 100 }
+  });
+
+  assert.equal(result.map.getCurrentMapId(), 'office');
+  assert.equal(result.player.x, 394);
+});
+
+test('Invalid money does not overwrite career', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    money: -500
+  });
+
+  assert.equal(result.context.career.money, 100);
+});
+
+test('Foreign profile save is ignored', () => {
+  const result = restorePlayer({
+    nickname: 'Other',
+    player: { x: 100, y: 100 },
+    money: 999999
+  });
+
+  assert.equal(result.player.x, 394);
+  assert.equal(result.context.career.money, 100);
+});

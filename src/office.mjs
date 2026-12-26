@@ -1,4 +1,165 @@
 import {
+  LOBBY_SPAWN,
+  drawLobby,
+  checkLobbyCollision
+} from './lobby.mjs';
+
+import {
+  CAFETERIA_SPAWN,
+  drawCafeteria,
+  checkCafeteriaCollision
+} from './cafeteria.mjs';
+
+import {
+  RESTROOM_SPAWN,
+  drawRestroom,
+  checkRestroomCollision
+} from './restroom.mjs';
+
+import { getDoors } from './door-system.mjs';
+
+import {
+  LOUNGE_SPAWN,
+  drawLounge,
+  checkLoungeCollision
+} from './lounge.mjs';
+
+import {
+  MEETING_ROOM_SPAWN,
+  drawMeetingRoom,
+  checkMeetingRoomCollision
+} from './meeting-room.mjs';
+
+import {
+  installMobileControls,
+  getMobileControlState
+} from './mobile-controls.mjs';
+
+
+import {
+  createServerSignalCache,
+  attachServerSignal
+} from './server-signals.mjs';
+
+const serverSignalCache = createServerSignalCache({
+  interval: 1000
+});
+
+
+import {
+  getRoomReport
+} from './device-live.mjs';
+
+
+import {
+  createDevicePanel
+} from './device-panel.mjs';
+
+const serverDevicePanel = createDevicePanel({
+  canConnectCLI(report) {
+    return canOpenRackCLI(report);
+  },
+
+  onConnectCLI(report) {
+    if (!canOpenRackCLI(report)) {
+      return false;
+    }
+
+    return openComputer('rack');
+  },
+
+  getReport(id) {
+    const report = getRoomReport(
+      id,
+      activeQuest,
+      dynamicMissionStore
+    );
+
+    if (!report?.liveAvailable) {
+      return report;
+    }
+
+    const signal = serverSignalCache.read(
+      activeQuest,
+      dynamicMissionStore,
+      true
+    );
+
+    return attachServerSignal(report, signal);
+  },
+
+  onOpen() {
+    stopPlayerForTransition();
+
+    document.documentElement.classList.remove(
+      'kanet-quest-expanded'
+    );
+  },
+
+  onClose() {
+    keys.clear();
+
+    player.moving = false;
+    player.walkFrame = 0;
+    player.walkTime = 0;
+  }
+});
+
+
+import {
+  SERVER_ROOM_SPAWN,
+  drawServerRoom,
+  checkServerRoomCollision,
+  findNearbyServerDevice
+} from './server-room.mjs';
+
+
+import {
+  HALLWAY_SPAWN,
+  drawHallway,
+  checkHallwayCollision
+} from './hallway.mjs';
+
+import {
+  createMapTransition
+} from './map-transition.mjs';
+
+const reducedMapMotion =
+  window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)'
+  )?.matches ?? false;
+
+const officeTransition = createMapTransition(
+  reducedMapMotion
+    ? { fadeOut: 0, hold: 0, fadeIn: 0 }
+    : {}
+);
+
+import {
+  createMapManager
+} from './map-manager.mjs';
+
+import {
+  findNearestDoor,
+  canInteractWithDoor,
+  getDoorLabel,
+  requestDoorTravel
+} from './door-system.mjs';
+
+const officeMapManager = createMapManager({
+  availableMaps: [
+    'office',
+    'hallway',
+    'server-room',
+    'meeting-room',
+    'lounge',
+    'cafeteria',
+    'restroom',
+    'lobby'
+  ]
+});
+
+import {
   renderRewardReview
 } from './reward-review.mjs';
 
@@ -236,13 +397,13 @@ function drawDoor() {
   // 문턱
   rect(x, y + 59, 64, 5, '#a0c8d8');
 
-  // 서버실 표지판
+  // 중앙 복도 표지판
   rect(x + 78, y + 10, 65, 17, '#243c4a');
   rect(x + 80, y + 12, 61, 13, '#e0f0ed');
 
   ctx.fillStyle = '#243c4a';
   ctx.font = 'bold 10px monospace';
-  ctx.fillText('SERVERS', x + 89, y + 22);
+  ctx.fillText('HALLWAY', x + 89, y + 22);
 }
 
 // 사무용 책상
@@ -506,6 +667,53 @@ expFill.title = nextRank
 
 // 화면 출력
 function render() {
+  if (isOutsideOfficeMap()) {
+    const drawCurrentRoom = isServerRoomMap()
+      ? (context, character, drawPlayer) => {
+          const signal = serverSignalCache.read(
+            activeQuest,
+            dynamicMissionStore
+          );
+
+          drawServerRoom(
+            context,
+            character,
+            drawPlayer,
+            performance.now(),
+            signal
+          );
+        }
+      : isMeetingRoomMap()
+        ? drawMeetingRoom
+        : isLoungeMap()
+          ? drawLounge
+          : isCafeteriaMap()
+            ? drawCafeteria
+            : isRestroomMap()
+              ? drawRestroom
+              : isLobbyMap()
+                ? drawLobby
+                : drawHallway;
+
+    drawCurrentRoom(
+      ctx,
+      player,
+      () => {
+        drawCharacter(
+          ctx,
+          Math.round(player.x),
+          Math.round(player.y),
+          player.avatar,
+          2,
+          player.direction,
+          player.walkFrame
+        );
+      }
+    );
+
+    return;
+  }
+
   rect(0, 0, canvas.width, canvas.height, '#172332');
 
   drawFloor();
@@ -557,6 +765,12 @@ function loadProfile() {
 
 // 게임 입장
 function enterOffice() {
+  requestAnimationFrame(() => {
+    showMapLocation(
+      officeMapManager.getCurrentMap()
+    );
+  });
+
   titleScreen.hidden = true;
   document.getElementById('game-hud').hidden = false;
 
@@ -743,6 +957,34 @@ window.addEventListener('blur', () => {
 // 플레이어 이동
 // =============================
 function checkCollision(x, y) {
+  if (isLobbyMap()) {
+    return checkLobbyCollision(x, y);
+  }
+
+  if (isCafeteriaMap()) {
+    return checkCafeteriaCollision(x, y);
+  }
+
+  if (isRestroomMap()) {
+    return checkRestroomCollision(x, y);
+  }
+
+  if (isLoungeMap()) {
+    return checkLoungeCollision(x, y);
+  }
+
+  if (isMeetingRoomMap()) {
+    return checkMeetingRoomCollision(x, y);
+  }
+
+  if (isServerRoomMap()) {
+    return checkServerRoomCollision(x, y);
+  }
+
+  if (isOutsideOfficeMap()) {
+    return checkHallwayCollision(x, y);
+  }
+
   const feet = {
     x: x + 8,
     y: y + 40,
@@ -875,6 +1117,21 @@ function updateGameTime(dt) {
 }
 
 function updateInteraction() {
+  if (isOutsideOfficeMap()) {
+    nearbyNPC = null;
+    interactionUI.hidden = true;
+
+    updateDoorInteraction();
+
+    return;
+  }
+
+  if (updateDoorInteraction()) {
+    nearbyNPC = null;
+    interactionUI.hidden = true;
+    return;
+  }
+
   if (
   isTalking ||
   isQuestOpen ||
@@ -935,12 +1192,31 @@ function updateInteraction() {
 }
 
 function gameLoop(currentTime) {
+  kanetMobileControls?.update();
   const dt = Math.min(
     (currentTime - lastTime) / 1000,
     0.05
   );
 
   lastTime = currentTime;
+
+  if (serverDevicePanel.isOpen()) {
+    render();
+
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (officeTransition.isActive()) {
+    officeTransition.update(dt);
+
+    updateMapTransitionOverlay();
+
+    render();
+
+    requestAnimationFrame(gameLoop);
+    return;
+  }
 
   if (titleScreen.hidden) {
   if (
@@ -950,7 +1226,9 @@ function gameLoop(currentTime) {
   !isRewardOpen && !isPromotionOpen
 ) {
     updatePlayer(dt);
-    updateNPCs(dt, player, obstacles);
+    if (!isOutsideOfficeMap()) {
+      updateNPCs(dt, player, obstacles);
+    }
     updateGameTime(dt);
   }
 
@@ -1428,6 +1706,16 @@ let nearbyComputer = null;
 let isComputerOpen = false;
 
 function updateComputerInteraction() {
+  if (isOutsideOfficeMap()) {
+    computerInteraction.hidden = true;
+    return;
+  }
+
+  if (getNearbyOfficeDoor()) {
+    computerInteraction.hidden = true;
+    return;
+  }
+
   nearbyComputer = null;
   computerInteraction.hidden = true;
 
@@ -1463,8 +1751,53 @@ function updateComputerInteraction() {
   computerInteraction.hidden = !nearbyComputer;
 }
 
-function openComputer() {
-  if (!nearbyComputer || !activeQuest) return;
+function canOpenRackCLI(report) {
+  if (
+    report?.id !== 'RACK-01' ||
+    !report.liveAvailable ||
+    !activeQuest?.dynamic ||
+    !activeQuest.missionId ||
+    officeTransition.isActive() ||
+    isComputerOpen
+  ) {
+    return false;
+  }
+
+  const record = dynamicMissionStore.get(
+    activeQuest.missionId
+  );
+
+  return record?.status === 'active';
+}
+
+function openComputer(source = 'office') {
+  const fromRack = source === 'rack';
+
+  if (
+    (!fromRack && isOutsideOfficeMap()) ||
+    officeTransition.isActive() ||
+    isComputerOpen
+  ) {
+    return false;
+  }
+
+  if (
+    (!fromRack && !nearbyComputer) ||
+    !activeQuest
+  ) {
+    return false;
+  }
+
+  if (fromRack) {
+    const device = findNearbyServerDevice(player);
+
+    if (
+      device?.id !== 'RACK-01' ||
+      !activeQuest.dynamic
+    ) {
+      return false;
+    }
+  }
 
   const missionId = activeQuest.missionId;
 
@@ -1489,15 +1822,27 @@ function openComputer() {
   interactionUI.hidden = true;
   computerInteraction.hidden = true;
 
+  const mobileQuery =
+    document.documentElement.classList.contains(
+      'kanet-mobile'
+    )
+      ? '&mobilePreview=1'
+      : '';
+
   const missionUrl =
-    `./lab.html?mission=${encodeURIComponent(missionId)}`;
+    `./lab.html?mission=${encodeURIComponent(missionId)}` +
+    mobileQuery;
 
   computerFrame.setAttribute('src', missionUrl);
 
   computerOverlay.hidden = false;
+
+  return true;
 }
 
 function closeComputer() {
+  serverSignalCache.invalidate();
+
   isComputerOpen = false;
 
   computerOverlay.hidden = true;
@@ -1701,6 +2046,7 @@ function saveOffice() {
   }
 
   const data = {
+    map: officeMapManager.serialize(),
     nickname: playerProfile.nickname,
 
     player: {
@@ -1741,30 +2087,99 @@ function loadOffice() {
 
     if (
       !saved ||
+      typeof saved !== 'object' ||
       saved.nickname !== playerProfile?.nickname
     ) {
       return;
     }
 
-    if (saved.player) {
-      player.x = saved.player.x ?? player.x;
-      player.y = saved.player.y ?? player.y;
+    const restoredMap =
+      officeMapManager.restore(saved.map ?? null);
 
-      player.direction =
-        saved.player.direction ?? player.direction;
+    const spawn = getCurrentMapSafeSpawn();
+
+    const validMap = restoredMap || saved.map == null;
+
+    const position = validMap
+      ? saved.player
+      : null;
+
+    player.x = Number.isFinite(position?.x)
+      ? position.x
+      : spawn.x;
+
+    player.y = Number.isFinite(position?.y)
+      ? position.y
+      : spawn.y;
+
+    player.direction = [
+      'up', 'down', 'left', 'right'
+    ].includes(position?.direction)
+      ? position.direction
+      : spawn.direction;
+
+    if (checkCollision(player.x, player.y)) {
+      Object.assign(player, spawn);
+
+      if (!isOutsideOfficeMap()) {
+        resolvePlayerCollision();
+      }
     }
 
-    if (saved.gameTime) {
-      Object.assign(gameTime, saved.gameTime);
+    player.moving = false;
+    player.walkTime = 0;
+    player.walkFrame = 0;
+
+    keys.clear();
+
+    if (
+      saved.gameTime &&
+      typeof saved.gameTime === 'object' &&
+      !Array.isArray(saved.gameTime)
+    ) {
+      for (const key of Object.keys(gameTime)) {
+        const value = saved.gameTime[key];
+
+        if (Number.isFinite(value) && value >= 0) {
+          gameTime[key] = value;
+        }
+      }
     }
 
-    career.money = saved.money ?? career.money;
+    if (
+      Number.isFinite(saved.money) &&
+      saved.money >= 0
+    ) {
+      career.money = saved.money;
+    }
 
     loadCareer();
 
   } catch (error) {
     console.error('게임 불러오기 실패:', error);
   }
+}
+
+function getCurrentMapSafeSpawn() {
+  const spawns = {
+    office: {
+      x: 394,
+      y: 185,
+      direction: 'down'
+    },
+    hallway: HALLWAY_SPAWN,
+    'server-room': SERVER_ROOM_SPAWN,
+    'meeting-room': MEETING_ROOM_SPAWN,
+    lounge: LOUNGE_SPAWN,
+    cafeteria: CAFETERIA_SPAWN,
+    restroom: RESTROOM_SPAWN,
+    lobby: LOBBY_SPAWN
+  };
+
+  return {
+    ...(spawns[officeMapManager.getCurrentMapId()] ??
+      spawns.office)
+  };
 }
 
 // 5초마다 자동 저장
@@ -1946,6 +2361,12 @@ rewardConfirm.addEventListener(
 // =============================
 
 function resetGameProgress() {
+  serverSignalCache.invalidate();
+
+  officeMapManager.reset();
+  officeTransition.reset();
+  updateMapTransitionOverlay();
+
   // 기존 업무 및 저장 데이터 초기화
   localStorage.removeItem('router-academy-v1');
   localStorage.removeItem(OFFICE_SAVE_KEY);
@@ -1999,4 +2420,1103 @@ function resetGameProgress() {
   keys.clear();
 
   console.log('새 게임 초기화 완료');
+}
+
+// ========================================
+// STEP 44-3 출입문 상호작용 시스템
+// ========================================
+
+let doorNoticeTimer = null;
+
+function getDoorInteractionState() {
+  return {
+    isTalking,
+    isQuestOpen,
+    isComputerOpen,
+    isRewardOpen,
+    isPromotionOpen,
+
+    isTransitioning:
+      officeMapManager.isTransitioning(),
+
+    isTitleOpen:
+      !document.getElementById('title-screen').hidden
+  };
+}
+
+function getNearbyOfficeDoor() {
+  if (
+    !canInteractWithDoor(
+      getDoorInteractionState()
+    )
+  ) {
+    return null;
+  }
+
+  return findNearestDoor(
+    player,
+    officeMapManager.getCurrentMapId()
+  );
+}
+
+function updateDoorInteraction() {
+  const panel =
+    document.getElementById('door-interaction');
+
+  const label =
+    document.getElementById('door-destination');
+
+  if (!panel || !label) {
+    return false;
+  }
+
+  const door = getNearbyOfficeDoor();
+
+  if (!door) {
+    if (
+      isServerRoomMap() &&
+      canInteractWithDoor(getDoorInteractionState())
+    ) {
+      const device = findNearbyServerDevice(player);
+
+      if (device) {
+        const bounds = canvas.getBoundingClientRect();
+
+        const scaleX = bounds.width / canvas.width;
+        const scaleY = bounds.height / canvas.height;
+
+        const screenX =
+          bounds.left + (player.x + 16) * scaleX;
+
+        const screenY =
+          bounds.top + (player.y - 8) * scaleY;
+
+        const name = device.name + ' 점검';
+
+        if (label.textContent !== name) {
+          label.textContent = name;
+        }
+
+        panel.style.left =
+          Math.max(
+            100,
+            Math.min(window.innerWidth - 100, screenX)
+          ) + 'px';
+
+        panel.style.top =
+          Math.max(100, screenY) + 'px';
+
+        panel.hidden = false;
+
+        return true;
+      }
+    }
+
+    panel.hidden = true;
+    return false;
+  }
+
+  const destination = getDoorLabel(door);
+
+  if (label.textContent !== destination) {
+    label.textContent = destination;
+  }
+
+  const bounds = canvas.getBoundingClientRect();
+
+  const scaleX = bounds.width / canvas.width;
+  const scaleY = bounds.height / canvas.height;
+
+  const screenX =
+    bounds.left + door.interactionX * scaleX;
+
+  const screenY =
+    bounds.top + (door.y + 8) * scaleY;
+
+  panel.style.left = `${screenX}px`;
+
+  panel.style.top =
+    `${Math.max(65, screenY)}px`;
+
+  panel.hidden = false;
+
+  return true;
+}
+
+function showDoorNotice(message) {
+  const notice =
+    document.getElementById('door-notice');
+
+  if (!notice) {
+    return;
+  }
+
+  clearTimeout(doorNoticeTimer);
+
+  notice.textContent = message;
+  notice.hidden = false;
+
+  doorNoticeTimer = setTimeout(() => {
+    notice.hidden = true;
+  }, 1800);
+}
+
+function handleDoorInteraction(event) {
+  if (serverDevicePanel.isOpen()) {
+    return;
+  }
+  if (officeTransition.isActive()) {
+    return;
+  }
+
+  if (
+    event.code !== 'KeyE' &&
+    event.key?.toLowerCase() !== 'e'
+  ) {
+    return;
+  }
+
+  if (
+    event.isComposing ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey
+  ) {
+    return;
+  }
+
+  if (
+    event.target?.matches?.(
+      'input, textarea, select, [contenteditable="true"]'
+    )
+  ) {
+    return;
+  }
+
+  const door = getNearbyOfficeDoor();
+
+  if (!door) {
+    if (isOutsideOfficeMap()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if (
+        isServerRoomMap() &&
+        !event.repeat &&
+        canInteractWithDoor(getDoorInteractionState())
+      ) {
+        const device = findNearbyServerDevice(player);
+
+        if (device) {
+          serverDevicePanel.open(device.id);
+        }
+      }
+    }
+
+    return;
+  }
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (event.repeat) {
+    return;
+  }
+
+  const result = requestDoorTravel({
+    player,
+    door,
+    mapManager: officeMapManager,
+    state: getDoorInteractionState()
+  });
+
+  if (!result.success) {
+    if (result.reason === 'unavailable') {
+      showDoorNotice(
+        `${getDoorLabel(door)} 준비 중`
+      );
+    }
+
+    return;
+  }
+
+  // 실제 화면 전환은 STEP 44-4에서 연결
+  const started = startMapTravel(
+    result.destination,
+    enterHallwayMap
+  );
+
+  if (!started) {
+    showDoorNotice('지금은 이동할 수 없습니다.');
+  }
+}
+
+window.addEventListener(
+  'keydown',
+  handleDoorInteraction,
+  true
+);
+
+// ========================================
+// STEP 44-4 맵 화면 전환 시스템
+// ========================================
+
+let locationBannerTimer = null;
+
+function showMapLocation(map) {
+  if (!map) {
+    return;
+  }
+
+  const banner =
+    document.getElementById('map-location-banner');
+
+  const name =
+    document.getElementById('map-location-name');
+
+  const english =
+    document.getElementById('map-location-english');
+
+  if (!banner || !name || !english) {
+    return;
+  }
+
+  clearTimeout(locationBannerTimer);
+
+  name.textContent = map.name;
+  english.textContent = map.englishName;
+
+  banner.classList.remove('location-visible');
+
+  banner.hidden = false;
+
+  void banner.offsetWidth;
+
+  banner.classList.add('location-visible');
+
+  locationBannerTimer = setTimeout(() => {
+    banner.hidden = true;
+
+    banner.classList.remove(
+      'location-visible'
+    );
+  }, 2800);
+}
+
+function hideMapLocation() {
+  clearTimeout(locationBannerTimer);
+
+  const banner =
+    document.getElementById('map-location-banner');
+
+  if (banner) {
+    banner.hidden = true;
+
+    banner.classList.remove(
+      'location-visible'
+    );
+  }
+}
+
+function updateMapTransitionOverlay() {
+  const overlay =
+    document.getElementById('map-transition-overlay');
+
+  if (!overlay) {
+    return;
+  }
+
+  overlay.hidden =
+    !officeTransition.isActive();
+
+  overlay.style.opacity =
+    String(officeTransition.getOpacity());
+}
+
+function stopPlayerForTransition() {
+  keys.clear();
+
+  player.moving = false;
+  player.walkTime = 0;
+  player.walkFrame = 0;
+
+  nearbyNPC = null;
+
+  interactionUI.hidden = true;
+  computerInteraction.hidden = true;
+
+  for (const id of [
+    'door-interaction',
+    'door-notice'
+  ]) {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.hidden = true;
+    }
+  }
+
+  hideMapLocation();
+}
+
+// 실제 공간의 렌더링과 진입 위치는
+// STEP 44-5에서 연결한다.
+
+function startMapTravel(destination, placePlayer) {
+  if (
+    officeTransition.isActive() ||
+    !canInteractWithDoor(getDoorInteractionState()) ||
+    typeof placePlayer !== 'function'
+  ) {
+    return false;
+  }
+
+  if (!officeMapManager.beginTransition(destination)) {
+    return false;
+  }
+
+  const previous = officeMapManager.serialize();
+
+  const originalPosition = {
+    x: player.x,
+    y: player.y,
+    direction: player.direction
+  };
+
+  stopPlayerForTransition();
+
+  const started = officeTransition.start({
+    target: destination,
+
+    switchMap(target) {
+      if (!officeMapManager.finishTransition()) {
+        return false;
+      }
+
+      const placed = placePlayer(
+        target,
+        previous.mapId
+      );
+
+      if (placed === false) {
+        return false;
+      }
+
+      return true;
+    },
+
+    complete() {
+      keys.clear();
+
+      updateMapTransitionOverlay();
+
+      showMapLocation(
+        officeMapManager.getCurrentMap()
+      );
+    },
+
+    error(error) {
+      officeMapManager.restore(previous);
+
+      Object.assign(
+        player,
+        originalPosition
+      );
+
+      keys.clear();
+
+      updateMapTransitionOverlay();
+
+      showDoorNotice(
+        '공간 이동에 실패했습니다.'
+      );
+
+      console.error(
+        '[KANET] Map transition failed:',
+        error
+      );
+    }
+  });
+
+  if (!started) {
+    officeMapManager.cancelTransition();
+    return false;
+  }
+
+  updateMapTransitionOverlay();
+
+  return true;
+}
+
+// 화면 전환 중 게임 조작 차단
+
+window.addEventListener(
+  'keydown',
+  event => {
+    if (!officeTransition.isActive()) {
+      return;
+    }
+
+    if (
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return;
+    }
+
+    if ([
+      'KeyW',
+      'KeyA',
+      'KeyS',
+      'KeyD',
+      'KeyE',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+      'Enter',
+      'Escape'
+    ].includes(event.code)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      keys.clear();
+    }
+  },
+  true
+);
+
+// ========================================
+// STEP 44-5-2 실제 중앙 복도 이동
+// ========================================
+
+function isOutsideOfficeMap() {
+  return (
+    officeMapManager.getCurrentMapId() !== 'office'
+  );
+}
+
+function enterHallwayMap(destination, previousMap) {
+  serverSignalCache.invalidate();
+
+  let spawn;
+
+  if (
+    destination === 'lobby' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = { ...LOBBY_SPAWN };
+  } else if (
+    destination === 'cafeteria' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = { ...CAFETERIA_SPAWN };
+  } else if (
+    destination === 'restroom' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = { ...RESTROOM_SPAWN };
+  } else if (
+    destination === 'hallway' &&
+    ['cafeteria', 'restroom', 'lobby'].includes(previousMap)
+  ) {
+    spawn = getFacilityReturnSpawn(previousMap);
+  } else if (
+    destination === 'lounge' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = { ...LOUNGE_SPAWN };
+  } else if (
+    destination === 'hallway' &&
+    previousMap === 'lounge'
+  ) {
+    spawn = getLoungeReturnSpawn();
+  } else if (
+    destination === 'meeting-room' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = {
+      ...MEETING_ROOM_SPAWN
+    };
+  } else if (
+    destination === 'hallway' &&
+    previousMap === 'meeting-room'
+  ) {
+    spawn = {
+      x: 192,
+      y: 102,
+      direction: 'down'
+    };
+  } else if (
+    destination === 'server-room' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = {
+      ...SERVER_ROOM_SPAWN
+    };
+  } else if (
+    destination === 'hallway' &&
+    previousMap === 'server-room'
+  ) {
+    spawn = {
+      x: 80,
+      y: 102,
+      direction: 'down'
+    };
+  } else if (
+    destination === 'hallway' &&
+    previousMap === 'office'
+  ) {
+    spawn = {
+      ...HALLWAY_SPAWN
+    };
+  } else if (
+    destination === 'office' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = {
+      x: 304,
+      y: 82,
+      direction: 'down'
+    };
+  } else {
+    return false;
+  }
+
+  Object.assign(player, spawn);
+
+  player.moving = false;
+  player.walkTime = 0;
+  player.walkFrame = 0;
+
+  keys.clear();
+
+  nearbyNPC = null;
+
+  interactionUI.hidden = true;
+  computerInteraction.hidden = true;
+
+  if (
+    destination !== 'office' &&
+    checkCollision(player.x, player.y)
+  ) {
+    return false;
+  }
+
+  if (destination === 'office') {
+    resolvePlayerCollision();
+
+    if (checkCollision(player.x, player.y)) {
+      return false;
+    }
+  }
+
+  console.log(
+    '[KANET MAP]',
+    previousMap,
+    '->',
+    destination
+  );
+
+  return true;
+}
+
+
+// ========================================
+// STEP 44-5-3 KANET Compact HUD
+// ========================================
+
+function initializeCompactHUD() {
+  const get = id => document.getElementById(id);
+
+  const root = document.documentElement;
+
+  const originalHUD = get('game-hud');
+  const questHUD = get('quest-hud');
+  const title = get('title-screen');
+
+  const bar = get('kanet-topbar');
+  const showButton = get('compact-hud-show');
+  const hideButton = get('compact-hud-hide');
+
+  const questButton = get('compact-quest-button');
+  const questLabel = get('compact-quest-label');
+  const questDot = get('compact-quest-dot');
+
+  const xpFill = get('compact-exp-fill');
+
+  const locationName = get('compact-location');
+  const locationEnglish = get('compact-location-en');
+
+  if (
+    !originalHUD ||
+    !questHUD ||
+    !title ||
+    !bar ||
+    !showButton ||
+    !hideButton ||
+    !questButton ||
+    !questLabel ||
+    !questDot ||
+    !xpFill ||
+    !locationName ||
+    !locationEnglish
+  ) {
+    console.warn('[KANET HUD] Required elements missing');
+    return;
+  }
+
+  const fields = [
+    ['hud-name', 'compact-name'],
+    ['hud-rank', 'compact-rank'],
+    ['hud-xp', 'compact-xp'],
+    ['hud-money', 'compact-money'],
+    ['hud-day', 'compact-day'],
+    ['hud-time', 'compact-time']
+  ];
+
+  let manuallyHidden = false;
+  let questExpanded = false;
+  let previousMap = null;
+
+  function isPlaying() {
+    return (
+      title.hidden &&
+      !originalHUD.hidden
+    );
+  }
+
+  function isBusy() {
+    if (serverDevicePanel.isOpen()) {
+      return true;
+    }
+
+    return (
+      isTalking ||
+      isQuestOpen ||
+      isComputerOpen ||
+      isRewardOpen ||
+      isPromotionOpen ||
+      officeTransition.isActive()
+    );
+  }
+
+  function updateText(element, value) {
+    if (
+      element &&
+      element.textContent !== value
+    ) {
+      element.textContent = value;
+    }
+  }
+
+  function syncPlayerInfo() {
+    for (const [sourceId, targetId] of fields) {
+      const source = get(sourceId);
+      const target = get(targetId);
+
+      if (!source || !target) {
+        continue;
+      }
+
+      updateText(
+        target,
+        source.textContent.trim()
+      );
+    }
+
+    const originalFill = get('exp-fill');
+
+    if (originalFill) {
+      const width = originalFill.style.width;
+
+      if (width && xpFill.style.width !== width) {
+        xpFill.style.width = width;
+      }
+    }
+
+    const originalRank = get('hud-rank');
+    const compactRank = get('compact-rank');
+
+    if (originalRank && compactRank) {
+      compactRank.style.color =
+        originalRank.style.color || '';
+    }
+  }
+
+  function syncLocation() {
+    const map = officeMapManager.getCurrentMap();
+
+    if (!map) {
+      return;
+    }
+
+    if (map.id !== previousMap) {
+      previousMap = map.id;
+
+      questExpanded = false;
+
+      updateText(locationName, map.name);
+      updateText(locationEnglish, map.englishName);
+    }
+  }
+
+  function syncVisibility() {
+    const playing = isPlaying();
+
+    const visible =
+      playing && !manuallyHidden;
+
+    const hasQuest =
+      playing && !questHUD.hidden;
+
+    if (
+      !hasQuest ||
+      !visible ||
+      isBusy()
+    ) {
+      questExpanded = false;
+    }
+
+    root.classList.toggle(
+      'kanet-playing',
+      playing
+    );
+
+    root.classList.toggle(
+      'kanet-hud-active',
+      visible
+    );
+
+    root.classList.toggle(
+      'kanet-quest-expanded',
+      visible && hasQuest && questExpanded
+    );
+
+    bar.hidden = !visible;
+
+    showButton.hidden =
+      !playing || !manuallyHidden;
+
+    questButton.disabled = !hasQuest;
+
+    questButton.setAttribute(
+      'aria-expanded',
+      String(questExpanded)
+    );
+
+    questButton.title = hasQuest
+      ? '현재 업무 확인'
+      : '진행 중인 업무가 없습니다.';
+
+    questDot.hidden =
+      !hasQuest || questExpanded;
+
+    updateText(
+      questLabel,
+      hasQuest ? '업무 1' : '업무 0'
+    );
+  }
+
+  function refresh() {
+    syncPlayerInfo();
+    syncLocation();
+    syncVisibility();
+  }
+
+  function setHUDHidden(hidden) {
+    if (!isPlaying()) {
+      return;
+    }
+
+    manuallyHidden = hidden;
+
+    questExpanded = false;
+
+    syncVisibility();
+  }
+
+  questButton.addEventListener('click', () => {
+    if (
+      !isPlaying() ||
+      questHUD.hidden ||
+      isBusy()
+    ) {
+      return;
+    }
+
+    questExpanded = !questExpanded;
+
+    syncVisibility();
+
+    questButton.blur();
+  });
+
+  hideButton.addEventListener('click', () => {
+    setHUDHidden(true);
+
+    hideButton.blur();
+  });
+
+  showButton.addEventListener('click', () => {
+    setHUDHidden(false);
+
+    showButton.blur();
+  });
+
+  // HUD 외부 클릭 시 업무창 닫기
+
+  document.addEventListener('pointerdown', event => {
+    if (!questExpanded) {
+      return;
+    }
+
+    if (
+      questHUD.contains(event.target) ||
+      questButton.contains(event.target)
+    ) {
+      return;
+    }
+
+    questExpanded = false;
+
+    syncVisibility();
+  });
+
+  // Tab HUD 표시 및 숨김
+
+  window.addEventListener(
+    'keydown',
+    event => {
+      if (!isPlaying() || isBusy()) {
+        return;
+      }
+
+      if (
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+
+      if (
+        event.target?.matches?.(
+          'input, textarea, select, [contenteditable="true"]'
+        )
+      ) {
+        return;
+      }
+
+      if (event.code === 'Tab') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (!event.repeat) {
+          setHUDHidden(!manuallyHidden);
+        }
+
+        return;
+      }
+
+      if (
+        event.code === 'Escape' &&
+        questExpanded
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        questExpanded = false;
+
+        syncVisibility();
+      }
+    },
+    true
+  );
+
+  // 기존 HUD 변경 데이터 감지
+
+  const playerObserver = new MutationObserver(() => {
+    syncPlayerInfo();
+    syncVisibility();
+  });
+
+  playerObserver.observe(originalHUD, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: [
+      'style',
+      'hidden'
+    ]
+  });
+
+  const visibilityObserver = new MutationObserver(() => {
+    refresh();
+  });
+
+  for (const element of [
+    title,
+    questHUD,
+    get('computer-overlay'),
+    get('quest-overlay'),
+    get('reward-overlay'),
+    get('promotion-overlay'),
+    get('dialogue-box'),
+    get('map-transition-overlay')
+  ]) {
+    if (!element) {
+      continue;
+    }
+
+    visibilityObserver.observe(element, {
+      attributes: true,
+      attributeFilter: ['hidden']
+    });
+  }
+
+  const locationSource = get('map-location-name');
+
+  if (locationSource) {
+    const locationObserver = new MutationObserver(() => {
+      syncLocation();
+      syncVisibility();
+    });
+
+    locationObserver.observe(locationSource, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+  }
+
+  refresh();
+
+  root.classList.add('kanet-hud-ready');
+
+  console.log('[KANET HUD] Compact HUD initialized');
+}
+
+initializeCompactHUD();
+
+// STEP 44-6 서버실
+
+function isServerRoomMap() {
+  return (
+    officeMapManager.getCurrentMapId() === 'server-room'
+  );
+}
+
+
+// STEP 44-6-4 장비 데이터 변경 감지
+
+window.addEventListener('storage', event => {
+  if (
+    event.key === 'router-academy-dynamic-missions-v1' ||
+    event.key === null
+  ) {
+    serverSignalCache.invalidate();
+  }
+});
+
+
+// ====================================
+// KANET Mobile Controls
+// ====================================
+
+const kanetMobileControls = installMobileControls({
+  keys,
+
+  getState() {
+    const blocked =
+      !titleScreen.hidden ||
+      isComputerOpen ||
+      isQuestOpen ||
+      isRewardOpen ||
+      isPromotionOpen ||
+      serverDevicePanel.isOpen() ||
+      officeTransition.isActive();
+
+    return getMobileControlState({
+      blocked,
+      talking: isTalking,
+
+      questExpanded:
+        document.documentElement.classList.contains(
+          'kanet-quest-expanded'
+        )
+    });
+  }
+});
+
+
+function isMeetingRoomMap() {
+  return officeMapManager.getCurrentMapId() === 'meeting-room';
+}
+
+function isLoungeMap() {
+  return officeMapManager.getCurrentMapId() === 'lounge';
+}
+
+function getLoungeReturnSpawn() {
+  const door = getDoors('hallway').find(
+    item => item.destination === 'lounge'
+  );
+
+  if (!door) return { ...HALLWAY_SPAWN };
+
+  const preferred = {
+    x: door.interactionX - 16,
+    y: door.interactionY > 180
+      ? door.interactionY - 90
+      : door.interactionY + 18,
+    direction: door.interactionY > 180 ? 'up' : 'down'
+  };
+
+  if (!checkHallwayCollision(preferred.x, preferred.y)) {
+    return preferred;
+  }
+
+  return { ...HALLWAY_SPAWN };
+}
+
+function isCafeteriaMap() {
+  return officeMapManager.getCurrentMapId() === 'cafeteria';
+}
+
+function isRestroomMap() {
+  return officeMapManager.getCurrentMapId() === 'restroom';
+}
+
+function getFacilityReturnSpawn(mapId) {
+  const door = getDoors('hallway').find(
+    item => item.destination === mapId
+  );
+
+  if (!door) return { ...HALLWAY_SPAWN };
+
+  const direction = door.interactionY > 180 ? 'up' : 'down';
+
+  const preferred = {
+    x: door.interactionX - 16,
+    y: door.interactionY > 180
+      ? door.interactionY - 90
+      : door.interactionY + 18,
+    direction
+  };
+
+  if (!checkHallwayCollision(preferred.x, preferred.y)) {
+    return preferred;
+  }
+
+  return { ...HALLWAY_SPAWN };
+}
+
+function isLobbyMap() {
+  return officeMapManager.getCurrentMapId() === 'lobby';
 }

@@ -66,7 +66,8 @@ let html = read('lab.html');
 const styleFiles = [
   'styles.css',
   'mentor.css',
-  'review.css'
+  'review.css',
+  'mobile-lab.css'
 ];
 
 for (const file of styleFiles) {
@@ -151,7 +152,28 @@ if (isDeploy) {
     'mission-store.mjs',
     'network-context.mjs',
     'npc.mjs',
+    'mobile-controls.mjs',
+    'mobile-controls.css',
+    'mobile-layout.css',
+    'mobile-lab.mjs',
+    'mobile-lab.css',
     'office.mjs',
+    'map-manager.mjs',
+    'hallway.mjs',
+    'server-room.mjs',
+    'meeting-room.mjs',
+    'lounge.mjs',
+    'facility-room.mjs',
+    'cafeteria.mjs',
+    'restroom.mjs',
+    'lobby.mjs',
+    'device-monitor.mjs',
+    'device-live.mjs',
+    'server-signals.mjs',
+    'device-panel.mjs',
+    'device-panel.css',
+    'door-system.mjs',
+    'map-transition.mjs',
     'quest.mjs',
 
     // 업무 평가 시스템

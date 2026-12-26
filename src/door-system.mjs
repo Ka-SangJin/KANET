@@ -1,0 +1,247 @@
+import { LOBBY_DOORS } from './lobby.mjs';
+
+import { CAFETERIA_DOORS } from './cafeteria.mjs';
+import { RESTROOM_DOORS } from './restroom.mjs';
+
+import {
+  LOUNGE_DOORS
+} from './lounge.mjs';
+
+import {
+  MEETING_ROOM_DOORS
+} from './meeting-room.mjs';
+
+
+import {
+  SERVER_ROOM_DOORS
+} from './server-room.mjs';
+
+
+import {
+  HALLWAY_DOORS
+} from './hallway.mjs';
+
+import {
+  getMap,
+  areMapsConnected
+} from './map-manager.mjs';
+
+export const DOOR_INTERACTION_RANGE = 42;
+
+export const DOORS = Object.freeze({
+  hallway: HALLWAY_DOORS,
+  'server-room': SERVER_ROOM_DOORS,
+  'meeting-room': MEETING_ROOM_DOORS,
+  lounge: LOUNGE_DOORS,
+  cafeteria: CAFETERIA_DOORS,
+  restroom: RESTROOM_DOORS,
+  lobby: LOBBY_DOORS,
+  office: Object.freeze([
+    Object.freeze({
+      id: 'office-hallway',
+      mapId: 'office',
+      destination: 'hallway',
+
+      x: 288,
+      y: 20,
+
+      width: 64,
+      height: 64,
+
+      interactionX: 320,
+      interactionY: 84,
+
+      range: DOOR_INTERACTION_RANGE
+    })
+  ])
+});
+
+// 현재 공간의 출입문 목록
+
+export function getDoors(mapId) {
+  if (!Object.hasOwn(DOORS, mapId)) {
+    return [];
+  }
+
+  return [...DOORS[mapId]];
+}
+
+// 출입문 정보 확인
+
+export function isValidDoor(door) {
+  if (!door || typeof door !== 'object') {
+    return false;
+  }
+
+  return (
+    typeof door.id === 'string' &&
+    door.id.length > 0 &&
+
+    areMapsConnected(
+      door.mapId,
+      door.destination
+    ) &&
+
+    Number.isFinite(door.interactionX) &&
+    Number.isFinite(door.interactionY) &&
+
+    Number.isFinite(door.range) &&
+    door.range > 0
+  );
+}
+
+// 플레이어 발 위치 기준 거리 계산
+
+export function getDoorDistance(player, door) {
+  if (
+    !player ||
+    !Number.isFinite(player.x) ||
+    !Number.isFinite(player.y) ||
+    !isValidDoor(door)
+  ) {
+    return Infinity;
+  }
+
+  const width = player.width ?? 32;
+  const height = player.height ?? 48;
+
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return Infinity;
+  }
+
+  const feetX = player.x + width / 2;
+  const feetY = player.y + height - 4;
+
+  return Math.hypot(
+    feetX - door.interactionX,
+    feetY - door.interactionY
+  );
+}
+
+// 출입문 감지
+
+export function isNearDoor(player, door) {
+  if (!isValidDoor(door)) {
+    return false;
+  }
+
+  return getDoorDistance(player, door) <= door.range;
+}
+
+// 가장 가까운 출입문 선택
+
+export function findNearestDoor(
+  player,
+  mapId,
+  doors = getDoors(mapId)
+) {
+  if (!Array.isArray(doors)) {
+    return null;
+  }
+
+  let nearest = null;
+  let nearestDistance = Infinity;
+
+  for (const door of doors) {
+    if (
+      !isValidDoor(door) ||
+      door.mapId !== mapId
+    ) {
+      continue;
+    }
+
+    const distance = getDoorDistance(
+      player,
+      door
+    );
+
+    if (
+      distance <= door.range &&
+      distance < nearestDistance
+    ) {
+      nearest = door;
+      nearestDistance = distance;
+    }
+  }
+
+  return nearest;
+}
+
+// 상호작용 가능 여부
+
+export function canInteractWithDoor(state = {}) {
+  return !(
+    state.isTalking ||
+    state.isQuestOpen ||
+    state.isComputerOpen ||
+    state.isRewardOpen ||
+    state.isPromotionOpen ||
+    state.isTransitioning ||
+    state.isTitleOpen
+  );
+}
+
+// 목적지 이름
+
+export function getDoorLabel(door) {
+  if (!isValidDoor(door)) {
+    return '';
+  }
+
+  return getMap(door.destination)?.name ?? '';
+}
+
+// 출입문 이용 요청
+
+export function requestDoorTravel({
+  player,
+  door,
+  mapManager,
+  state = {}
+} = {}) {
+  function denied(reason) {
+    return {
+      success: false,
+      reason,
+      destination: null
+    };
+  }
+
+  if (!mapManager || !isValidDoor(door)) {
+    return denied('invalid-door');
+  }
+
+  if (
+    !canInteractWithDoor(state) ||
+    mapManager.isTransitioning()
+  ) {
+    return denied('busy');
+  }
+
+  if (mapManager.getCurrentMapId() !== door.mapId) {
+    return denied('wrong-map');
+  }
+
+  if (!isNearDoor(player, door)) {
+    return denied('too-far');
+  }
+
+  if (!mapManager.isAvailable(door.destination)) {
+    return denied('unavailable');
+  }
+
+  if (!mapManager.canTravel(door.destination)) {
+    return denied('blocked');
+  }
+
+  return {
+    success: true,
+    reason: null,
+    destination: door.destination
+  };
+}

@@ -24,7 +24,13 @@ import {
   createReviewSessionStore
 } from './review-session.mjs';
 
+import {
+  installMobileLabControls
+} from './mobile-lab.mjs';
+
 const $ = id => document.getElementById(id);
+
+const mobileLab = installMobileLabControls();
 
 const CAREER_KEY = 'router-academy-v1';
 const PRACTICE_KEY = 'router-academy-practice-v1';
@@ -408,7 +414,9 @@ function selectRouter(id) {
 
   mentorUI.refresh();
 
-  $('command').focus();
+  if (!mobileLab) {
+    $('command').focus();
+  }
 }
 function renderHeader() {
   const xp = progress.xp;
@@ -582,6 +590,13 @@ const svg = svgEl('svg', {
   role: 'img',
   'aria-label': '네트워크 토폴로지'
 });
+
+if (mobileLab) {
+  svg.style.setProperty(
+    '--topology-width',
+    `${width}px`
+  );
+}
 
 const positions = {};
 
@@ -823,7 +838,11 @@ terminalLogs[routerId].push({
    });
  }
  if(terminalLogs[routerId].length>300)terminalLogs[routerId].splice(0,terminalLogs[routerId].length-300);
- field.value='';testMessage=null;setText('feedback','');save();render();field.focus();
+ field.value='';testMessage=null;setText('feedback','');save();render();
+
+ if (!mobileLab) {
+   field.focus();
+ }
 }
 $('command-form').addEventListener('submit',e=>{e.preventDefault();submitCommand($('command').value.trim());});
 $('cli-help').onclick=()=>submitCommand('?');

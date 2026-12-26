@@ -28,3 +28,8 @@ Thumbs.db
 *-backup
 test-result.txt
 build-result.txt
+test-results/
+
+playwright-report/
+
+playwright/.cache/

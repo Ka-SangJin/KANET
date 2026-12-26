@@ -21,8 +21,21 @@ const root = fileURLToPath(
   new URL('../', import.meta.url)
 );
 
-const PORT = 5173;
-const HOST = '127.0.0.1';
+import {
+  getLanPreviewOptions
+} from './lan-preview.mjs';
+
+const PORT = Number(process.env.KANET_PORT ?? 5173);
+
+if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) {
+  throw new Error('Invalid KANET_PORT');
+}
+
+const preview = getLanPreviewOptions(
+  process.argv.slice(2)
+);
+
+const HOST = preview.host;
 
 const MAX_BODY_SIZE = 64 * 1024;
 
@@ -217,6 +230,16 @@ const server = http.createServer(
       );
 
       if (url.pathname === '/api/gemini') {
+        if (preview.lan) {
+          sendJSON(res, 503, {
+            success: false,
+            reason: 'lan-preview',
+            error: 'LAN preview: AI disabled'
+          });
+
+          return;
+        }
+
         await handleGemini(req, res);
         return;
       }
@@ -262,7 +285,7 @@ const server = http.createServer(
 server.listen(PORT, HOST, () => {
   console.log('');
   console.log('====================================');
-  console.log(' KANET v0.4.0 Alpha');
+  console.log(' KANET v0.5.0 Alpha');
   console.log('====================================');
   console.log(` Game: http://${HOST}:${PORT}`);
   console.log(` Lab:  http://${HOST}:${PORT}/lab.html`);
@@ -270,10 +293,12 @@ server.listen(PORT, HOST, () => {
   console.log(
     ' AI:   ' +
     (
-      process.env.GEMINI_API_KEY &&
-      process.env.GEMINI_MODEL
-        ? 'Configured'
-        : 'Not configured'
+      preview.lan
+        ? 'Disabled (LAN preview)'
+        : process.env.GEMINI_API_KEY &&
+          process.env.GEMINI_MODEL
+          ? 'Configured'
+          : 'Not configured'
     )
   );
   console.log('====================================');

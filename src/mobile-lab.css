@@ -1,0 +1,268 @@
+/* STEP 44-6-6B: Mobile CLI */
+
+html.kanet-lab-mobile {
+  scroll-padding-top: 12px;
+  -webkit-text-size-adjust: 100%;
+}
+
+.kanet-lab-mobile body {
+  overflow-x: hidden;
+}
+
+.kanet-lab-mobile .shell {
+  width: 100%;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.kanet-lab-mobile .layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.kanet-lab-mobile .workspace {
+  order: -1;
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+
+.kanet-lab-mobile .sidebar {
+  width: 100%;
+  min-height: 0;
+  scroll-margin-top: 12px;
+}
+
+.kanet-lab-mobile #mission-list {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.kanet-lab-mobile .mission {
+  min-width: 0;
+  min-height: 78px;
+  padding: 9px;
+  margin: 0;
+}
+
+.kanet-lab-mobile .mission-bottom {
+  flex-wrap: wrap;
+}
+
+.kanet-lab-mobile .sidebar-footer {
+  display: none;
+}
+
+.kanet-lab-mobile .mission-head {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.kanet-lab-mobile .mission-head h2 {
+  font-size: 19px;
+}
+
+.kanet-lab-mobile .lower {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* Navigation */
+
+.kanet-lab-mobile .mobile-cli-navigation {
+  display: flex;
+  gap: 8px;
+}
+
+.kanet-lab-mobile .mobile-cli-navigation button {
+  flex: 1;
+  min-height: 44px;
+
+  color: #a8e8de;
+  background: #193b3b;
+
+  border: 1px solid #376b6b;
+  border-radius: 7px;
+}
+
+/* Topology */
+
+.kanet-lab-mobile .topology-art {
+  min-height: 0;
+  overflow-x: auto;
+  justify-content: flex-start;
+  overscroll-behavior-x: contain;
+}
+
+.kanet-lab-mobile .topology-art svg {
+  flex: none;
+
+  width: max(
+    100%,
+    var(--topology-width, 760px)
+  );
+
+  height: auto;
+  max-width: none;
+  max-height: none;
+}
+
+.kanet-lab-mobile .topology-bottom {
+  flex-wrap: wrap;
+}
+
+.kanet-lab-mobile #test-btn {
+  min-height: 44px;
+}
+
+/* Router tabs */
+
+.kanet-lab-mobile .router-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.kanet-lab-mobile .router-tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* Terminal */
+
+.kanet-lab-mobile .terminal-panel {
+  scroll-margin-top: 12px;
+}
+
+.kanet-lab-mobile .terminal {
+  height: clamp(
+    110px,
+    calc(var(--kanet-vh, 100dvh) * 0.34),
+    280px
+  );
+
+  font-size: 13px;
+  line-height: 1.6;
+
+  padding: 12px;
+
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.kanet-lab-mobile .command-form {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr) auto;
+
+  align-items: center;
+
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.kanet-lab-mobile #prompt {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.kanet-lab-mobile #command {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+
+  padding: 8px;
+
+  font-size: 16px;
+
+  border: 1px solid #365369;
+  border-radius: 6px;
+
+  background: #101d2b;
+}
+
+.kanet-lab-mobile .terminal-submit {
+  min-height: 44px;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+.kanet-lab-mobile .mobile-cli-history {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #0e1925;
+}
+
+.kanet-lab-mobile .mobile-cli-history button {
+  flex: 1;
+  min-height: 44px;
+
+  color: #b8cbde;
+  background: #192a3a;
+
+  border: 1px solid #344c61;
+  border-radius: 6px;
+
+  font-size: 12px;
+}
+
+.kanet-lab-mobile .terminal-hint .link-button {
+  min-height: 44px;
+}
+
+/* Touch-friendly support controls */
+
+.kanet-lab-mobile #mentor-request,
+.kanet-lab-mobile #review-ai-request,
+.kanet-lab-mobile #claim-btn,
+.kanet-lab-mobile #reset-lab {
+  min-height: 44px;
+}
+
+.kanet-lab-mobile #mentor-level {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.kanet-lab-mobile .mentor-body,
+.kanet-lab-mobile .review-feedback-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kanet-lab-mobile dialog {
+  max-height: calc(
+    var(--kanet-vh, 100dvh) - 24px
+  );
+
+  overflow-y: auto;
+}
+
+@media (orientation: landscape) {
+  .kanet-lab-mobile .terminal {
+    height: clamp(
+      100px,
+      calc(var(--kanet-vh, 100dvh) * 0.4),
+      240px
+    );
+  }
+
+  .kanet-lab-mobile .command-form {
+    grid-template-columns:
+      auto minmax(0, 1fr) auto;
+  }
+
+  .kanet-lab-mobile #prompt {
+    grid-column: auto;
+    max-width: 130px;
+  }
+}

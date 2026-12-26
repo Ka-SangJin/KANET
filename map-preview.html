@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>KANET Map Preview</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: #101925;
+  color: #e1edf5;
+  font-family: sans-serif;
+}
+
+h1 {
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: #90d1ef;
+}
+
+p {
+  color: #8eabbf;
+  font-size: 14px;
+}
+
+canvas {
+  width: min(1280px, 94vw);
+  height: auto;
+  image-rendering: pixelated;
+  border: 2px solid #355468;
+  border-radius: 6px;
+}
+
+.controls {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+button {
+  background: #254663;
+  color: white;
+  border: 1px solid #426b88;
+  border-radius: 6px;
+  padding: 12px 20px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #356888;
+}
+
+#info {
+  color: #83d6a8;
+}
+</style>
+</head>
+
+<body>
+
+<h1>KANET · MAP PREVIEW</h1>
+
+<p>중앙 복도 / CENTRAL HALLWAY</p>
+
+<canvas
+  id="preview"
+  width="640"
+  height="360">
+</canvas>
+
+<div class="controls">
+  <button id="collision">
+    충돌 영역 표시
+  </button>
+
+  <button id="doors">
+    출입문 감지 범위
+  </button>
+
+  <button id="reset">
+    위치 초기화
+  </button>
+</div>
+
+<p>WASD 또는 방향키로 이동</p>
+
+<p id="info"></p>
+
+<script type="module">
+import {
+  drawHallway,
+  HALLWAY_DOORS,
+  HALLWAY_SPAWN,
+  HALLWAY_OBSTACLES,
+  checkHallwayCollision
+} from './src/hallway.mjs';
+
+import {
+  findNearestDoor,
+  getDoorLabel
+} from './src/door-system.mjs';
+
+const canvas = document.getElementById('preview');
+const ctx = canvas.getContext('2d');
+
+ctx.imageSmoothingEnabled = false;
+
+const keys = new Set();
+
+const player = {
+  ...HALLWAY_SPAWN,
+  width: 32,
+  height: 48
+};
+
+let showCollision = false;
+let showDoors = false;
+
+window.addEventListener('keydown', event => {
+  if (
+    event.code.startsWith('Arrow') ||
+    ['KeyW','KeyA','KeyS','KeyD'].includes(event.code)
+  ) {
+    event.preventDefault();
+    keys.add(event.code);
+  }
+});
+
+window.addEventListener('keyup', event => {
+  keys.delete(event.code);
+});
+
+window.addEventListener('blur', () => {
+  keys.clear();
+});
+
+document.getElementById('collision').onclick = () => {
+  showCollision = !showCollision;
+};
+
+document.getElementById('doors').onclick = () => {
+  showDoors = !showDoors;
+};
+
+document.getElementById('reset').onclick = () => {
+  Object.assign(player, HALLWAY_SPAWN);
+};
+
+function drawPreviewPlayer() {
+  const x = Math.round(player.x);
+  const y = Math.round(player.y);
+
+  ctx.fillStyle = '#657e8b';
+  ctx.fillRect(x + 5, y + 43, 22, 5);
+
+  ctx.fillStyle = '#26384c';
+  ctx.fillRect(x + 8, y + 31, 7, 15);
+  ctx.fillRect(x + 18, y + 31, 7, 15);
+
+  ctx.fillStyle = '#3b75ba';
+  ctx.fillRect(x + 5, y + 16, 22, 19);
+
+  ctx.fillStyle = '#93c0ea';
+  ctx.fillRect(x + 13, y + 17, 6, 15);
+
+  ctx.fillStyle = '#eac09a';
+  ctx.fillRect(x + 7, y + 3, 18, 15);
+
+  ctx.fillStyle = '#293849';
+  ctx.fillRect(x + 6, y, 20, 7);
+  ctx.fillRect(x + 6, y + 7, 3, 5);
+
+  ctx.fillStyle = '#263346';
+  ctx.fillRect(x + 11, y + 10, 2, 2);
+  ctx.fillRect(x + 20, y + 10, 2, 2);
+}
+
+function update(dt) {
+  let dx = 0;
+  let dy = 0;
+
+  if (keys.has('KeyW') || keys.has('ArrowUp')) dy--;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) dy++;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) dx--;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) dx++;
+
+  const length = Math.hypot(dx, dy);
+
+  if (!length) return;
+
+  const nextX = player.x + dx / length * 100 * dt;
+  const nextY = player.y + dy / length * 100 * dt;
+
+  if (!checkHallwayCollision(nextX, player.y)) {
+    player.x = nextX;
+  }
+
+  if (!checkHallwayCollision(player.x, nextY)) {
+    player.y = nextY;
+  }
+}
+
+function render() {
+  drawHallway(ctx, player, drawPreviewPlayer);
+
+  if (showCollision) {
+    ctx.fillStyle = 'rgba(255, 40, 40, 0.55)';
+
+    for (const obj of HALLWAY_OBSTACLES) {
+      ctx.fillRect(
+        obj.x,
+        obj.y,
+        obj.width,
+        obj.height
+      );
+    }
+
+    ctx.fillStyle = '#44ff77';
+
+    ctx.fillRect(
+      player.x + 8,
+      player.y + 40,
+      16,
+      8
+    );
+  }
+
+  if (showDoors) {
+    for (const door of HALLWAY_DOORS) {
+      ctx.beginPath();
+
+      ctx.arc(
+        door.interactionX,
+        door.interactionY,
+        door.range,
+        0,
+        Math.PI * 2
+      );
+
+      ctx.fillStyle = 'rgba(70, 170, 255, 0.25)';
+      ctx.fill();
+
+      ctx.strokeStyle = '#62cbff';
+      ctx.stroke();
+    }
+  }
+
+  const door = findNearestDoor(
+    player,
+    'hallway',
+    HALLWAY_DOORS
+  );
+
+  document.getElementById('info').textContent =
+    `X ${Math.round(player.x)} | ` +
+    `Y ${Math.round(player.y)} | ` +
+    (door ? getDoorLabel(door) : '출입문 없음');
+}
+
+let last = performance.now();
+
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+
+  last = now;
+
+  update(dt);
+  render();
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

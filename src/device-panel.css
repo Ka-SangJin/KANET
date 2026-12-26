@@ -1,0 +1,498 @@
+#device-panel {
+  width: min(620px, 92vw);
+  max-height: 90vh;
+
+  padding: 0;
+  margin: auto;
+
+  box-sizing: border-box;
+
+  color: #e3edf6;
+  background: #112131;
+
+  border: 1px solid #42617b;
+  border-radius: 14px;
+
+  box-shadow: 0 20px 90px rgba(0,0,0,0.55);
+
+  font-family: "Malgun Gothic", sans-serif;
+
+  overflow-y: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: #41627b #15283a;
+}
+
+#device-panel:not([open]) {
+  display: none;
+}
+
+#device-panel[open] {
+  animation: devicePanelOpen 0.18s ease-out;
+}
+
+#device-panel::backdrop {
+  background: rgba(4, 12, 21, 0.76);
+  backdrop-filter: blur(3px);
+}
+
+#device-panel * {
+  box-sizing: border-box;
+}
+
+.device-window {
+  border-top: 3px solid #56cfbd;
+}
+
+.device-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  padding: 25px 28px 20px;
+
+  background: #162c40;
+}
+
+.device-kicker {
+  color: #6fd6c6;
+
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+#device-panel-name {
+  margin: 10px 0 5px;
+
+  color: #edf5fc;
+
+  font-size: 24px;
+  font-weight: 800;
+}
+
+#device-panel-english {
+  color: #94b2ca;
+
+  font-size: 11px;
+  letter-spacing: 1.4px;
+}
+
+#device-panel-close {
+  display: grid;
+  place-items: center;
+
+  width: 34px;
+  height: 34px;
+
+  padding: 0;
+
+  color: #adc7dc;
+  background: #203b52;
+
+  border: 1px solid #39566e;
+  border-radius: 7px;
+
+  font-size: 23px;
+  cursor: pointer;
+}
+
+#device-panel-close:hover {
+  background: #36516a;
+}
+
+.device-status-bar {
+  display: flex;
+  align-items: center;
+
+  gap: 18px;
+
+  padding: 13px 28px;
+
+  background: #0d1b29;
+
+  border-top: 1px solid #2b4155;
+  border-bottom: 1px solid #2b4155;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#device-panel-id {
+  color: #8cc5eb;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+#device-panel-category {
+  color: #819eb5;
+
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+#device-panel-status {
+  margin-left: auto;
+}
+
+#device-panel-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 12px;
+
+  padding: 22px 28px;
+}
+
+.device-metric {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+
+  padding: 16px;
+
+  background: #172d40;
+
+  border: 1px solid #304b61;
+  border-radius: 9px;
+}
+
+.device-metric > span {
+  color: #a0b9ce;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.device-metric > strong {
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.device-metric-track {
+  height: 6px;
+
+  background: #0d1b28;
+
+  border-radius: 5px;
+
+  overflow: hidden;
+}
+
+.device-metric-fill {
+  height: 100%;
+
+  background: #65afe7;
+
+  border-radius: 5px;
+}
+
+.device-metric-fill[data-color="success"] {
+  background: #59d3a0;
+}
+
+.device-metric-fill[data-color="warning"] {
+  background: #e4b865;
+}
+
+.device-metric-fill[data-color="danger"] {
+  background: #e77676;
+}
+
+.device-tabs {
+  display: flex;
+
+  gap: 6px;
+
+  margin: 0 28px;
+
+  border-bottom: 1px solid #345065;
+}
+
+.device-tabs button {
+  padding: 12px 18px;
+
+  color: #8faac0;
+  background: transparent;
+
+  border: none;
+  border-bottom: 2px solid transparent;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.device-tabs button:hover {
+  color: #d1e5f5;
+}
+
+.device-tabs button[aria-pressed="true"] {
+  color: #75dbc9;
+
+  border-bottom-color: #75dbc9;
+}
+
+#device-panel-content {
+  min-height: 200px;
+  max-height: min(290px, 35vh);
+
+  margin: 8px 28px 20px;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #43647e #15283a;
+}
+
+.device-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 16px;
+
+  padding: 13px 10px;
+
+  border-bottom: 1px solid #253c50;
+
+  font-size: 13px;
+}
+
+.device-data-row:hover {
+  background: #172d40;
+}
+
+.device-data-row span {
+  color: #9db6cc;
+
+  overflow-wrap: anywhere;
+}
+
+.device-data-row strong {
+  text-align: right;
+  font-weight: 600;
+}
+
+#device-panel [data-status="normal"] {
+  color: #b0d6f6;
+}
+
+#device-panel [data-status="success"] {
+  color: #6cdda9;
+}
+
+#device-panel [data-status="danger"] {
+  color: #f28686;
+}
+
+#device-panel [data-status="warning"] {
+  color: #eac273;
+}
+
+#device-panel [data-status="inactive"] {
+  color: #71899d;
+}
+
+.device-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 14px;
+
+  padding: 17px 28px;
+
+  background: #0e1d2c;
+
+  border-top: 1px solid #2d465b;
+}
+
+.device-footer > span {
+  color: #819eb5;
+
+  font-size: 11px;
+}
+
+#device-panel-confirm {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  padding: 10px 18px;
+
+  background: #276b65;
+  color: #ebfffa;
+
+  border: 1px solid #398f83;
+  border-radius: 7px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+#device-panel-confirm:hover {
+  background: #32857a;
+}
+
+#device-panel-confirm kbd {
+  padding: 2px 5px;
+
+  color: #b6eae1;
+  background: #205953;
+
+  border-radius: 3px;
+
+  font-size: 10px;
+}
+
+@keyframes devicePanelOpen {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 540px) {
+  .device-header,
+  .device-footer,
+  .device-status-bar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  #device-panel-metrics {
+    gap: 6px;
+    padding: 16px;
+  }
+
+  .device-metric {
+    padding: 10px;
+  }
+
+  .device-metric > span {
+    font-size: 10px;
+  }
+
+  .device-metric > strong {
+    font-size: 19px;
+  }
+
+  .device-tabs,
+  #device-panel-content {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  #device-panel-name {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #device-panel[open] {
+    animation: none;
+  }
+}
+
+/* STEP 44-6-3 Dynamic Mission Monitoring */
+
+#device-panel-metrics[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#device-panel-metrics[hidden] {
+  display: none !important;
+}
+
+#device-data-source {
+  font-size: 11px;
+  font-weight: 600;
+
+  line-height: 1.5;
+}
+
+#device-data-source[data-source="mission"] {
+  color: #6cddae;
+}
+
+#device-data-source[data-source="mission"]::before {
+  content: '●';
+  margin-right: 7px;
+}
+
+#device-data-source[data-source="error"] {
+  color: #ef8989;
+}
+
+#device-data-source[data-source="simulation"] {
+  color: #8da9c1;
+}
+
+#device-panel-content .device-data-row strong {
+  overflow-wrap: anywhere;
+  max-width: 65%;
+}
+
+#device-panel-status {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  #device-data-source {
+    font-size: 10px;
+  }
+
+  .device-status-bar {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  #device-panel-category {
+    display: none;
+  }
+}
+
+
+/* RACK-01 direct CLI */
+
+#device-panel-cli[hidden] {
+  display: none !important;
+}
+
+#device-panel-cli {
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid #38bdf8;
+  border-radius: 6px;
+  background: #082f49;
+  color: #e0f2fe;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#device-panel-cli:hover:not(:disabled) {
+  background: #075985;
+}
+
+#device-panel-cli:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.kanet-mobile #device-panel-cli {
+  min-height: 44px;
+}
