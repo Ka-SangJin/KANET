@@ -75,12 +75,18 @@ class Element {
 
   focus() {}
 
+  scrollIntoView() {}
+
   showModal() {}
 
   close() {}
 }
 
-function createTestEnvironment() {
+function createTestEnvironment({
+  store = {},
+  search = '',
+  fetchImpl = null
+} = {}) {
   const html = readFileSync(
     new URL('../dist/KANET.html', import.meta.url),
     'utf8'
@@ -96,7 +102,7 @@ function createTestEnvironment() {
     ids[match[1]] = new Element(match[1]);
   }
 
-  const store = {};
+  // Shared storage is provided through options.
 
   const document = {
     body: new Element('body'),
@@ -114,13 +120,21 @@ function createTestEnvironment() {
 
     window: {
       location: {
-        search: ''
+        search
       }
     },
 
     URLSearchParams,
 
     console,
+
+    confirm: () => true,
+
+    fetch: fetchImpl ?? (() => {
+      throw new Error('Unexpected API request');
+    }),
+
+    AbortSignal,
 
     localStorage: {
       getItem: key => store[key] || null,
@@ -534,4 +548,453 @@ test('업무 해결 후 AI 요청 시 자체 안내 유지', async () => {
     ids['mentor-panel'].getAttribute('aria-busy'),
     'false'
   );
+});
+
+
+// =====================================
+// Performance Review UI Integration
+// =====================================
+
+const REVIEW_KEY =
+  'router-academy-reviews-v1';
+
+const SESSION_KEY =
+  'router-academy-review-sessions-v1';
+
+const PRACTICE_KEY =
+  'router-academy-practice-v1';
+
+function solveFirstMission(env) {
+  env.runCommands([
+    'en',
+    'sh ip int br',
+    'sh ip route',
+    'conf t',
+    'int g0/0',
+    'no shut',
+    'end',
+    'wr'
+  ]);
+}
+
+function completeFirstMission(env) {
+  solveFirstMission(env);
+
+  assert.equal(
+    env.ids['claim-btn'].disabled,
+    false
+  );
+
+  env.ids['claim-btn'].onclick();
+}
+
+function getReviews(env) {
+  return JSON.parse(
+    env.store[REVIEW_KEY] ??
+    '{"records":[]}'
+  ).records;
+}
+
+function getSessions(env) {
+  return JSON.parse(
+    env.store[SESSION_KEY] ??
+    '{"sessions":[]}'
+  ).sessions;
+}
+
+function getProgress(env) {
+  return JSON.parse(
+    env.store[PRACTICE_KEY]
+  );
+}
+
+test('Review UI 01 - panel elements exist', () => {
+  const { ids } = createTestEnvironment();
+
+  for (const id of [
+    'review-panel',
+    'review-score',
+    'review-grade',
+    'review-score-list',
+    'review-accuracy',
+    'review-command-count',
+    'review-error-count',
+    'review-ai-request'
+  ]) {
+    assert.ok(ids[id], `Missing element: ${id}`);
+  }
+});
+
+test('Review UI 02 - initially hidden', () => {
+  const { ids } = createTestEnvironment();
+
+  assert.equal(
+    ids['review-panel'].hidden,
+    true
+  );
+});
+
+test('Review UI 03 - unsolved mission cannot create review', () => {
+  const env = createTestEnvironment();
+
+  assert.equal(
+    env.ids['claim-btn'].disabled,
+    true
+  );
+
+  env.ids['claim-btn'].onclick();
+
+  assert.equal(getReviews(env).length, 0);
+
+  assert.equal(
+    env.ids['review-panel'].hidden,
+    true
+  );
+});
+
+test('Review UI 04 - completed mission displays review', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  assert.equal(
+    env.ids['review-panel'].hidden,
+    false
+  );
+
+  assert.equal(getReviews(env).length, 1);
+});
+
+test('Review UI 05 - score and grade match stored review', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const [record] = getReviews(env);
+
+  assert.ok(record);
+
+  const performance =
+    record.context.performance;
+
+  assert.equal(
+    Number(env.ids['review-score'].textContent),
+    performance.score
+  );
+
+  assert.equal(
+    env.ids['review-grade'].textContent,
+    performance.grade
+  );
+
+  assert.ok(performance.score >= 0);
+  assert.ok(performance.score <= 100);
+});
+
+test('Review UI 06 - command statistics displayed', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  assert.equal(
+    Number.parseInt(
+      env.ids['review-command-count'].textContent,
+      10
+    ),
+    8
+  );
+
+  assert.equal(
+    Number.parseInt(
+      env.ids['review-error-count'].textContent,
+      10
+    ),
+    0
+  );
+
+  assert.match(
+    env.ids['review-accuracy'].textContent,
+    /100/
+  );
+});
+
+test('Review UI 07 - session binding saved', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const [record] = getReviews(env);
+  const [session] = getSessions(env);
+
+  assert.ok(session);
+
+  assert.equal(session.mode, 'practice');
+  assert.equal(session.missionId, 'link');
+  assert.equal(session.reviewId, record.id);
+});
+
+test('Review UI 08 - duplicate claim does not duplicate review', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const firstId = getReviews(env)[0].id;
+
+  env.ids['claim-btn'].onclick();
+  env.ids['claim-btn'].onclick();
+
+  assert.equal(getReviews(env).length, 1);
+
+  assert.equal(
+    getReviews(env)[0].id,
+    firstId
+  );
+
+  assert.equal(
+    env.ids.xp.textContent,
+    '150 XP'
+  );
+});
+
+test('Review UI 09 - restore review after reload', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const score =
+    env.ids['review-score'].textContent;
+
+  const grade =
+    env.ids['review-grade'].textContent;
+
+  const reopened = createTestEnvironment({
+    store: env.store
+  });
+
+  assert.equal(
+    reopened.ids['review-panel'].hidden,
+    false
+  );
+
+  assert.equal(
+    reopened.ids['review-score'].textContent,
+    score
+  );
+
+  assert.equal(
+    reopened.ids['review-grade'].textContent,
+    grade
+  );
+
+  assert.equal(
+    reopened.ids['claim-btn'].disabled,
+    true
+  );
+
+  assert.equal(getReviews(reopened).length, 1);
+});
+
+test('Review UI 10 - mission navigation restores correct review', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const score =
+    env.ids['review-score'].textContent;
+
+  env.ids['mission-list'].children[1].onclick();
+
+  assert.equal(
+    env.ids['review-panel'].hidden,
+    true
+  );
+
+  env.ids['mission-list'].children[0].onclick();
+
+  assert.equal(
+    env.ids['review-panel'].hidden,
+    false
+  );
+
+  assert.equal(
+    env.ids['review-score'].textContent,
+    score
+  );
+});
+
+test('Review UI 11 - reset removes session but preserves review', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const oldId = getReviews(env)[0].id;
+
+  env.ids['reset-lab'].onclick();
+
+  env.ids['modal-confirm'].onclick();
+
+  assert.equal(
+    env.ids['review-panel'].hidden,
+    true
+  );
+
+  assert.equal(getSessions(env).length, 0);
+
+  assert.ok(
+    getReviews(env).some(
+      record => record.id === oldId
+    )
+  );
+});
+
+test('Review UI 12 - repractice can be completed without extra XP', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  env.ids['reset-lab'].onclick();
+
+  env.ids['modal-confirm'].onclick();
+
+  solveFirstMission(env);
+
+  assert.equal(
+    env.ids['claim-btn'].disabled,
+    false
+  );
+
+  env.ids['claim-btn'].onclick();
+
+  assert.equal(
+    env.ids.xp.textContent,
+    '150 XP'
+  );
+
+  assert.equal(
+    getProgress(env).completed.length,
+    1
+  );
+
+  assert.equal(getReviews(env).length, 2);
+});
+
+test('Review UI 13 - repractice uses a new review ID', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const firstId =
+    getSessions(env)[0].reviewId;
+
+  env.ids['reset-lab'].onclick();
+
+  env.ids['modal-confirm'].onclick();
+
+  completeFirstMission(env);
+
+  const secondId =
+    getSessions(env)[0].reviewId;
+
+  assert.notEqual(firstId, secondId);
+
+  assert.equal(getReviews(env).length, 2);
+
+  assert.ok(
+    getReviews(env).some(
+      record => record.id === firstId
+    )
+  );
+});
+
+test('Review UI 14 - practice and training are isolated', () => {
+  const practice = createTestEnvironment();
+
+  completeFirstMission(practice);
+
+  const training = createTestEnvironment({
+    store: practice.store,
+    search: '?mission=link'
+  });
+
+  assert.equal(
+    training.ids['review-panel'].hidden,
+    true
+  );
+
+  completeFirstMission(training);
+
+  const sessions = getSessions(training);
+
+  assert.equal(sessions.length, 2);
+
+  const practiceSession = sessions.find(
+    session => session.mode === 'practice'
+  );
+
+  const trainingSession = sessions.find(
+    session => session.mode === 'training'
+  );
+
+  assert.ok(practiceSession);
+  assert.ok(trainingSession);
+
+  assert.notEqual(
+    practiceSession.reviewId,
+    trainingSession.reviewId
+  );
+});
+
+test('Review UI 15 - stored AI review restored without API request', () => {
+  const env = createTestEnvironment();
+
+  completeFirstMission(env);
+
+  const data = JSON.parse(
+    env.store[REVIEW_KEY]
+  );
+
+  const record = data.records[0];
+
+  const aiText =
+    'Network recovery and configuration save verified.';
+
+  record.aiReview = {
+    source: 'gemini',
+    text: aiText,
+    generatedAt: record.updatedAt
+  };
+
+  env.store[REVIEW_KEY] =
+    JSON.stringify(data);
+
+  let apiCalls = 0;
+
+  const reopened = createTestEnvironment({
+    store: env.store,
+
+    fetchImpl: async () => {
+      apiCalls++;
+
+      throw new Error(
+        'Stored review must not request API'
+      );
+    }
+  });
+
+  assert.equal(
+    reopened.ids['review-panel'].hidden,
+    false
+  );
+
+  assert.equal(
+    reopened.ids['review-ai-message'].textContent,
+    aiText
+  );
+
+  assert.equal(
+    reopened.ids['review-ai-request'].disabled,
+    true
+  );
+
+  assert.equal(apiCalls, 0);
 });

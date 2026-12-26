@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
@@ -562,7 +562,7 @@ test('잘못된 힌트 요청 차단', async () => {
   assert.equal(res.body.success, false);
 });
 
-test('업무 평가 API 비활성화 유지', async () => {
+test('잘못된 업무 평가 API 요청 차단', async () => {
   const res = makeResponse();
 
   await handler({
@@ -574,7 +574,7 @@ test('업무 평가 API 비활성화 유지', async () => {
     }
   }, res);
 
-  assert.equal(res.statusCode, 403);
+  assert.equal(res.statusCode, 400);
   assert.equal(res.body.success, false);
 });
 

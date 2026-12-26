@@ -24,3 +24,7 @@ dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+*-backup
+test-result.txt
+build-result.txt

@@ -1,3 +1,4 @@
+
 import {
   consumeAIRequest
 } from '../server/redis-rate-limit.mjs';
@@ -12,12 +13,26 @@ import {
   validateMentorContext
 } from '../server/mentor-validator.mjs';
 
+import {
+  REVIEW_SYSTEM_PROMPT,
+  REVIEW_GENERATION_CONFIG,
+  createReviewPrompt
+} from '../server/review-prompt.mjs';
+
+import {
+  validateReviewContext
+} from '../server/review-validator.mjs';
+
 const GEMINI_BASE_URL =
   'https://generativelanguage.googleapis.com/v1beta/models';
 
 const MAX_CONTEXT_LENGTH = 12000;
 const MAX_RESPONSE_LENGTH = 2000;
 const REQUEST_TIMEOUT = 20000;
+
+// =====================================
+// AI 시스템 프롬프트
+// =====================================
 
 const SYSTEM_PROMPTS = {
   mission: `
@@ -27,6 +42,7 @@ const SYSTEM_PROMPTS = {
 네트워크 엔지니어에게 업무를 요청하세요.
 
 규칙:
+
 - 제공된 정보만 사용하세요.
 - 실제 회사 직원처럼 자연스럽게 작성하세요.
 - 직원이 겪고 있는 문제와 업무 요청을 설명하세요.
@@ -45,27 +61,12 @@ const SYSTEM_PROMPTS = {
 
   hint: MENTOR_SYSTEM_PROMPT,
 
-  review: `
-당신은 KANET의 네트워크 엔지니어
-교육 담당자입니다.
-
-플레이어의 장애 해결 과정과
-CLI 명령어 기록을 분석하세요.
-
-다음 항목을 설명하세요.
-
-1. 잘한 점
-2. 개선할 점
-3. 관련 네트워크 개념
-4. 다음 업무를 위한 조언
-
-규칙:
-- 제공된 기록만 분석하세요.
-- 게임 엔진의 성공 여부를 변경하지 마세요.
-- 확인할 수 없는 행동을 지어내지 마세요.
-- 한국어로 작성하세요.
-`
+  review: REVIEW_SYSTEM_PROMPT
 };
+
+// =====================================
+// 업무 생성 데이터 필터링
+// =====================================
 
 const MISSION_FIELDS = [
   'missionId',
@@ -106,6 +107,10 @@ export function sanitizeMissionContext(
   return sanitized;
 }
 
+// =====================================
+// AI 요청 검증
+// =====================================
+
 export function validateAIRequest(body) {
   if (
     !body ||
@@ -114,7 +119,9 @@ export function validateAIRequest(body) {
   ) {
     return {
       valid: false,
-      error: '잘못된 요청 형식입니다.'
+
+      error:
+        '잘못된 요청 형식입니다.'
     };
   }
 
@@ -126,7 +133,9 @@ export function validateAIRequest(body) {
   ) {
     return {
       valid: false,
-      error: '지원하지 않는 AI 요청입니다.'
+
+      error:
+        '지원하지 않는 AI 요청입니다.'
     };
   }
 
@@ -137,12 +146,26 @@ export function validateAIRequest(body) {
   ) {
     return {
       valid: false,
-      error: '네트워크 정보가 필요합니다.'
+
+      error:
+        '분석에 필요한 정보가 없습니다.'
     };
   }
 
-  const rawContext =
-    JSON.stringify(context);
+  let rawContext;
+
+  try {
+    rawContext =
+      JSON.stringify(context);
+
+  } catch {
+    return {
+      valid: false,
+
+      error:
+        '요청 데이터를 처리할 수 없습니다.'
+    };
+  }
 
   if (
     rawContext.length >
@@ -150,12 +173,15 @@ export function validateAIRequest(body) {
   ) {
     return {
       valid: false,
-      error: '요청 데이터가 너무 큽니다.'
+
+      error:
+        '요청 데이터가 너무 큽니다.'
     };
   }
 
   let safeContext;
 
+  // 업무 요청 생성
   if (type === 'mission') {
     safeContext =
       sanitizeMissionContext(context);
@@ -172,6 +198,7 @@ export function validateAIRequest(body) {
       };
     }
 
+  // AI 선임 엔지니어
   } else if (type === 'hint') {
     const validation =
       validateMentorContext(context);
@@ -180,18 +207,34 @@ export function validateAIRequest(body) {
       return validation;
     }
 
-    safeContext = validation.context;
+    safeContext =
+      validation.context;
 
-  } else {
-    safeContext = context;
+  // AI 업무 평가
+  } else if (type === 'review') {
+    const validation =
+      validateReviewContext(context);
+
+    if (!validation.valid) {
+      return validation;
+    }
+
+    safeContext =
+      validation.context;
   }
 
   return {
     valid: true,
+
     type,
+
     context: safeContext
   };
 }
+
+// =====================================
+// AI 응답 검증
+// =====================================
 
 export function validateAIResponse(text) {
   if (typeof text !== 'string') {
@@ -206,6 +249,10 @@ export function validateAIResponse(text) {
   );
 }
 
+// =====================================
+// AI 힌트 응답 검증
+// =====================================
+
 export function validateHintResponse(text) {
   if (!validateAIResponse(text)) {
     return false;
@@ -213,7 +260,6 @@ export function validateHintResponse(text) {
 
   const trimmed = text.trim();
 
-  // 코드 블록 및 완성된 설정 명령어 제한
   const forbiddenPatterns = [
     /```/,
     /\bno\s+shut(?:down)?\b/i,
@@ -228,12 +274,49 @@ export function validateHintResponse(text) {
   );
 }
 
+// =====================================
+// AI 업무 평가 응답 검증
+// =====================================
+
+export function validateReviewResponse(text) {
+  if (!validateAIResponse(text)) {
+    return false;
+  }
+
+  const trimmed = text.trim();
+
+  const forbiddenPatterns = [
+    /```/,
+    /^\s*#{1,6}\s/m,
+    /^\s*[\[{]/,
+    /<script\b/i,
+    /<iframe\b/i,
+    /\bjavascript\s*:/i
+  ];
+
+  return !forbiddenPatterns.some(
+    pattern => pattern.test(trimmed)
+  );
+}
+
+// =====================================
+// 사용자 프롬프트 생성
+// =====================================
+
 function createUserPrompt(
   type,
   context
 ) {
   if (type === 'hint') {
-    return createMentorPrompt(context);
+    return createMentorPrompt(
+      context
+    );
+  }
+
+  if (type === 'review') {
+    return createReviewPrompt(
+      context
+    );
   }
 
   return (
@@ -243,16 +326,29 @@ function createUserPrompt(
   );
 }
 
+// =====================================
+// AI 유형별 생성 설정
+// =====================================
+
 function getGenerationConfig(type) {
   if (type === 'hint') {
     return MENTOR_GENERATION_CONFIG;
   }
 
+  if (type === 'review') {
+    return REVIEW_GENERATION_CONFIG;
+  }
+
   return {
     temperature: 0.4,
+
     maxOutputTokens: 512
   };
 }
+
+// =====================================
+// Gemini API Handler
+// =====================================
 
 export default async function handler(
   req,
@@ -264,7 +360,10 @@ export default async function handler(
   );
 
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader(
+      'Allow',
+      'POST'
+    );
 
     return res.status(405).json({
       success: false,
@@ -298,27 +397,21 @@ export default async function handler(
     if (!validation.valid) {
       return res.status(400).json({
         success: false,
-        error: validation.error
-      });
-    }
-
-    const { type, context } =
-      validation;
-
-    // STEP 43까지 업무 평가 기능 비활성화
-    if (
-      type !== 'mission' &&
-      type !== 'hint'
-    ) {
-      return res.status(403).json({
-        success: false,
 
         error:
-          '아직 지원하지 않는 기능입니다.'
+          validation.error
       });
     }
 
-    // 이미 해결된 업무는 Gemini 호출 생략
+    const {
+      type,
+      context
+    } = validation;
+
+    // =================================
+    // 완료된 업무의 힌트 요청
+    // =================================
+
     if (
       type === 'hint' &&
       context.network.evaluation.connected &&
@@ -326,7 +419,8 @@ export default async function handler(
         .configurationComplete &&
       context.network.evaluation
         .configurationSaved &&
-      context.network.evaluation.missionSolved
+      context.network.evaluation
+        .missionSolved
     ) {
       return res.status(200).json({
         success: true,
@@ -341,6 +435,10 @@ export default async function handler(
           '처리 결과를 보고하세요.'
       });
     }
+
+    // =================================
+    // Gemini 환경 변수 확인
+    // =================================
 
     const apiKey =
       process.env.GEMINI_API_KEY;
@@ -357,13 +455,29 @@ export default async function handler(
       });
     }
 
-    // Redis 또는 로컬 메모리 호출 제한
+    // =================================
+    // 프롬프트 생성
+    // =================================
+
+    const userPrompt =
+      createUserPrompt(
+        type,
+        context
+      );
+
+    const generationConfig =
+      getGenerationConfig(type);
+
+    // =================================
+    // Redis AI 호출 제한
+    // =================================
+
     const limit =
       await consumeAIRequest();
 
-    // Redis 장애 시 Gemini 호출 금지
     if (
-      limit.reason === 'limiter-unavailable'
+      limit.reason ===
+      'limiter-unavailable'
     ) {
       return res.status(503).json({
         success: false,
@@ -378,6 +492,7 @@ export default async function handler(
     if (!limit.allowed) {
       res.setHeader(
         'Retry-After',
+
         String(limit.retryAfter)
       );
 
@@ -397,20 +512,19 @@ export default async function handler(
 
     console.log(
       '[KANET AI]',
+
       `[${limit.mode.toUpperCase()}]`,
+
       type,
+
       `Minute: ${usage.minute}/${usage.minuteLimit}`,
+
       `Day: ${usage.day}/${usage.dayLimit}`
     );
 
-    const userPrompt =
-      createUserPrompt(
-        type,
-        context
-      );
-
-    const generationConfig =
-      getGenerationConfig(type);
+    // =================================
+    // Gemini API 요청
+    // =================================
 
     const url =
       `${GEMINI_BASE_URL}/` +
@@ -455,18 +569,41 @@ export default async function handler(
       })
     });
 
+    // =================================
+    // Gemini 사용량 제한 처리
+    // =================================
+
     if (response.status === 429) {
+      const retryAfter =
+        response.headers.get(
+          'Retry-After'
+        );
+
+      if (retryAfter) {
+        res.setHeader(
+          'Retry-After',
+          retryAfter
+        );
+      }
+
       return res.status(429).json({
         success: false,
+
+        reason: 'gemini-rate-limit',
 
         error:
           'Gemini 사용 한도를 초과했습니다.'
       });
     }
 
+    // =================================
+    // Gemini 서버 오류 처리
+    // =================================
+
     if (!response.ok) {
       console.error(
         'Gemini request failed:',
+
         response.status
       );
 
@@ -483,6 +620,10 @@ export default async function handler(
 
     const candidate =
       data.candidates?.[0];
+
+    // =================================
+    // AI 응답 완료 여부 확인
+    // =================================
 
     if (
       candidate?.finishReason !== 'STOP'
@@ -511,7 +652,10 @@ export default async function handler(
       });
     }
 
-    // AI 힌트 응답 추가 검사
+    // =================================
+    // AI 힌트 추가 검증
+    // =================================
+
     if (
       type === 'hint' &&
       !validateHintResponse(text)
@@ -528,16 +672,44 @@ export default async function handler(
       });
     }
 
+    // =================================
+    // AI 업무 평가 추가 검증
+    // =================================
+
+    if (
+      type === 'review' &&
+      !validateReviewResponse(text)
+    ) {
+      console.warn(
+        '[KANET AI] Review response rejected'
+      );
+
+      return res.status(502).json({
+        success: false,
+
+        error:
+          'AI 업무 평가를 정상적으로 생성하지 못했습니다.'
+      });
+    }
+
+    // =================================
+    // 정상 응답 반환
+    // =================================
+
     return res.status(200).json({
       success: true,
+
       type,
+
       source: 'gemini',
+
       text
     });
 
   } catch (error) {
     console.error(
       'KANET AI error:',
+
       error.name
     );
 
@@ -548,8 +720,10 @@ export default async function handler(
       return res.status(504).json({
         success: false,
 
+        reason: 'timeout',
+
         error:
-          'AI 응답 시간이 초과되었습니다.'
+          'AI 분석 시간이 초과되었습니다.'
       });
     }
 

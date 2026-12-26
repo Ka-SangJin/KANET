@@ -84,6 +84,17 @@ export function createMentorUI({
 
   let loading = false;
 
+  let hintsUsed = 0;
+
+  const usedHintKeys = new Set();
+
+  function recordHintUse(key) {
+    if (!usedHintKeys.has(key)) {
+      usedHintKeys.add(key);
+      hintsUsed++;
+    }
+  }
+
   let requestSequence = 0;
 
   let displayedKey = null;
@@ -461,6 +472,9 @@ export function createMentorUI({
     const memoryResult = getCache(key);
 
     if (memoryResult) {
+      if (memoryResult.source === 'gemini') {
+        recordHintUse(key);
+      }
       showResult(
         memoryResult,
         key,
@@ -516,6 +530,7 @@ export function createMentorUI({
           mentorStore.get(persistentKey);
 
         if (storedResult) {
+          recordHintUse(key);
           const restoredResult = {
             text: storedResult.text,
 
@@ -632,6 +647,10 @@ export function createMentorUI({
         return;
       }
 
+      if (savedResult.source === 'gemini') {
+        recordHintUse(key);
+      }
+
       showResult(
         savedResult,
         key,
@@ -681,6 +700,10 @@ export function createMentorUI({
     displayedSource = null;
 
     cache.clear();
+
+    hintsUsed = 0;
+
+    usedHintKeys.clear();
 
     // 영구 저장소는 초기화하지 않음
 
@@ -736,6 +759,10 @@ export function createMentorUI({
 
     getLevelInfo() {
       return HINT_LEVELS[getLevel()];
+    },
+
+    getHintsUsed() {
+      return hintsUsed;
     },
 
     getCacheStatistics() {

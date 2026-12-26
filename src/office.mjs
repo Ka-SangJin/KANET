@@ -1,4 +1,8 @@
 import {
+  renderRewardReview
+} from './reward-review.mjs';
+
+import {
   createMissionStore
 } from './mission-store.mjs';
 import {
@@ -1814,6 +1818,12 @@ function showReward(quest) {
     'reward-money'
   ).textContent =
     `₩${quest.money.toLocaleString()}`;
+
+  try {
+    renderRewardReview(quest);
+  } catch (error) {
+    console.warn('[KANET] 평가창 연동 실패:', error);
+  }
 
   rewardOverlay.hidden = false;
 }

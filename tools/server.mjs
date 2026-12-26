@@ -262,7 +262,7 @@ const server = http.createServer(
 server.listen(PORT, HOST, () => {
   console.log('');
   console.log('====================================');
-  console.log(' KANET v0.3.0 Alpha');
+  console.log(' KANET v0.4.0 Alpha');
   console.log('====================================');
   console.log(` Game: http://${HOST}:${PORT}`);
   console.log(` Lab:  http://${HOST}:${PORT}/lab.html`);

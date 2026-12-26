@@ -60,24 +60,40 @@ const result = await build({
 const javascript =
   result.outputFiles[0].text;
 
-const css = read('src/styles.css');
-
 let html = read('lab.html');
 
-const mentorCSS = read('src/mentor.css');
+// 모든 실습 화면 CSS 삽입
+const styleFiles = [
+  'styles.css',
+  'mentor.css',
+  'review.css'
+];
 
-html = html.replace(
-  '<link rel="stylesheet" href="./src/mentor.css">',
-  () => '<style>\n' + mentorCSS + '\n</style>'
-);
+for (const file of styleFiles) {
+  const css = read(`src/${file}`);
 
-html = html.replace(
-  '<link rel="stylesheet" href="./src/styles.css">',
-  () => '<style>\n' + css + '\n</style>'
-);
+  const link =
+    `<link rel="stylesheet" href="./src/${file}">`;
+
+  if (!html.includes(link)) {
+    throw new Error(
+      `Missing stylesheet link: ${file}`
+    );
+  }
+
+  html = html.replace(
+    link,
+
+    () =>
+      '<style>\n' +
+      css +
+      '\n</style>'
+  );
+}
 
 html = html.replace(
   '<script type="module" src="./src/ui.mjs"></script>',
+
   () =>
     '<script type="module">\n' +
     javascript.replace(
@@ -89,6 +105,7 @@ html = html.replace(
 
 writeFileSync(
   resolvePath('dist/KANET.html'),
+
   html
 );
 
@@ -107,10 +124,13 @@ if (isDeploy) {
   for (const file of htmlFiles) {
     copyFileSync(
       resolvePath(file),
+
       resolvePath(`dist/${file}`)
     );
 
-    console.log(`Copied dist/${file}`);
+    console.log(
+      `Copied dist/${file}`
+    );
   }
 
   const sourceFiles = [
@@ -133,33 +153,53 @@ if (isDeploy) {
     'npc.mjs',
     'office.mjs',
     'quest.mjs',
+
+    // 업무 평가 시스템
+    'review-engine.mjs',
+    'review-context.mjs',
+    'review-store.mjs',
+    'review-session.mjs',
+    'review-service.mjs',
+    'review-ui.mjs',
+    'reward-review.mjs',
+    'review-report.mjs',
+    'review.css',
+
     'styles.css',
     'ui.mjs'
   ];
 
   mkdirSync(
     resolvePath('dist/src/'),
+
     { recursive: true }
   );
 
   for (const file of sourceFiles) {
     copyFileSync(
       resolvePath(`src/${file}`),
+
       resolvePath(`dist/src/${file}`)
     );
 
-    console.log(`Copied dist/src/${file}`);
+    console.log(
+      `Copied dist/src/${file}`
+    );
   }
 
   // 그래픽 및 사운드 리소스 지원
   if (existsSync(resolvePath('assets/'))) {
     cpSync(
       resolvePath('assets/'),
+
       resolvePath('dist/assets/'),
+
       { recursive: true }
     );
 
-    console.log('Copied dist/assets/');
+    console.log(
+      'Copied dist/assets/'
+    );
   }
 
   console.log('');

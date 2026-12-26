@@ -6,8 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101925">
   <title>KANET: Network Engineer Simulator</title>
+
   <link rel="stylesheet" href="./src/styles.css">
   <link rel="stylesheet" href="./src/mentor.css">
+  <link rel="stylesheet" href="./src/review.css">
 </head>
 
 <body>
@@ -110,6 +112,7 @@
           <section class="panel terminal-panel">
             <div class="panel-head terminal-head">
               <h3>가상 터미널</h3>
+
               <span class="terminal-dot">
                 ● LOCAL SESSION
               </span>
@@ -201,6 +204,8 @@
 
         </div>
 
+        <!-- AI 선임 엔지니어 -->
+
         <section
           id="mentor-panel"
           class="panel mentor-panel"
@@ -226,14 +231,17 @@
                     stroke="currentColor"
                     stroke-width="1.5"
                   />
+
                   <circle
                     cx="12" cy="12" r="1.5"
                     fill="currentColor"
                   />
+
                   <circle
                     cx="20" cy="12" r="1.5"
                     fill="currentColor"
                   />
+
                   <path
                     d="M12 16h8M16 4V1M5 10v6M27 10v6M9 30v-4h14v4"
                     stroke="currentColor"
@@ -245,6 +253,7 @@
 
               <div>
                 <h3>AI 선임 엔지니어</h3>
+
                 <p class="mentor-subtitle">
                   NETWORK ENGINEERING MENTOR
                 </p>
@@ -332,9 +341,254 @@
 
           <div class="mentor-footer">
             <span>GEMINI AI · CONTEXT ANALYSIS</span>
+
             <span>
               AI 조언은 참고용이며 업무 판정은 게임 엔진이 수행합니다.
             </span>
+          </div>
+
+        </section>
+
+        <!-- 업무 수행 평가 -->
+
+        <section
+          id="review-panel"
+          class="panel review-panel"
+          aria-busy="false"
+          hidden
+        >
+
+          <div class="panel-head review-header">
+
+            <div class="review-identity">
+
+              <div class="review-icon">
+                <svg
+                  viewBox="0 0 32 32"
+                  width="28"
+                  height="28"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="6"
+                    y="5"
+                    width="20"
+                    height="25"
+                    rx="3"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+
+                  <rect
+                    x="11"
+                    y="2"
+                    width="10"
+                    height="6"
+                    rx="2"
+                    fill="#1b3044"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+
+                  <path
+                    d="M10 15l3 3 8-8M11 23h10"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+
+              <div>
+                <h3>업무 수행 평가</h3>
+
+                <p class="review-subtitle">
+                  ENGINEER PERFORMANCE REVIEW
+                </p>
+              </div>
+
+            </div>
+
+            <span
+              id="review-status"
+              class="review-status"
+              aria-live="polite"
+            >
+              평가 대기
+            </span>
+
+          </div>
+
+          <div class="review-body">
+
+            <div
+              id="review-mission"
+              class="review-mission"
+            ></div>
+
+            <div class="review-summary">
+
+              <div>
+                <div class="review-score-label">
+                  PERFORMANCE SCORE
+                </div>
+
+                <div class="review-score">
+                  <span id="review-score">—</span>
+
+                  <span class="review-score-max">
+                    / 100
+                  </span>
+                </div>
+
+                <div
+                  id="review-grade-label"
+                  class="review-grade-label"
+                ></div>
+              </div>
+
+              <div
+                id="review-grade-box"
+                class="review-grade-box"
+              >
+                <strong
+                  id="review-grade"
+                  class="review-grade"
+                >
+                  —
+                </strong>
+
+                <small>GRADE</small>
+              </div>
+
+            </div>
+
+            <div class="review-section">
+
+              <h4>세부 역량 평가</h4>
+
+              <div
+                id="review-score-list"
+                class="review-score-list"
+              ></div>
+
+            </div>
+
+            <div class="review-statistics">
+
+              <div class="review-stat-card">
+                <span>CLI 정확도</span>
+                <strong id="review-accuracy">—</strong>
+              </div>
+
+              <div class="review-stat-card">
+                <span>명령어 실행</span>
+                <strong id="review-command-count">—</strong>
+              </div>
+
+              <div class="review-stat-card">
+                <span>명령어 오류</span>
+                <strong id="review-error-count">—</strong>
+              </div>
+
+            </div>
+
+            <div class="review-feedback-grid">
+
+              <div class="review-feedback-card review-strengths">
+                <h4>잘한 점</h4>
+
+                <ul id="review-strengths"></ul>
+              </div>
+
+              <div class="review-feedback-card review-improvements">
+                <h4>개선할 점</h4>
+
+                <ul id="review-improvements"></ul>
+              </div>
+
+            </div>
+
+            <div class="review-section">
+
+              <h4>추천 학습 명령어</h4>
+
+              <div
+                id="review-recommended"
+                class="review-command-list"
+              ></div>
+
+            </div>
+
+            <div
+              id="review-limitation"
+              class="review-limitation"
+              hidden
+            ></div>
+
+            <div class="review-ai">
+
+              <div class="review-ai-header">
+
+                <h4>AI 선임 엔지니어 평가</h4>
+
+                <span
+                  id="review-ai-status"
+                  class="review-ai-status"
+                  data-state="idle"
+                  aria-live="polite"
+                >
+                  대기 중
+                </span>
+
+              </div>
+
+              <p class="review-ai-description">
+                업무 수행 결과와 명령어 실행 통계를 기반으로
+                맞춤형 학습 피드백을 제공합니다.
+              </p>
+
+              <div
+                id="review-ai-message"
+                class="review-ai-message"
+                data-state="idle"
+                aria-live="polite"
+              >
+                AI 평가를 요청하면 선임 엔지니어의
+                업무 피드백을 확인할 수 있습니다.
+              </div>
+
+              <button
+                id="review-ai-request"
+                class="primary full"
+                type="button"
+                disabled
+              >
+                AI 업무 평가 받기
+              </button>
+
+              <div
+                id="review-ai-source"
+                class="review-ai-source"
+                hidden
+              ></div>
+
+            </div>
+
+          </div>
+
+          <div class="review-footer">
+
+            <span>
+              KANET · PERFORMANCE ANALYSIS
+            </span>
+
+            <span>
+              평가 점수는 게임 엔진이 산정하며 AI는 학습 피드백만 제공합니다.
+            </span>
+
           </div>
 
         </section>
@@ -344,7 +598,7 @@
     </main>
 
     <footer>
-      KANET · v0.3.0 Alpha
+      KANET · v0.4.0 Alpha
 
       <span>
         교육용 가상 IPv4 실습 환경 · 실제 장비와 일부 명령어 동작이 다릅니다.

@@ -16,6 +16,14 @@ import {
   createMentorUI
 } from './mentor-ui.mjs';
 
+import {
+  createReviewUI
+} from './review-ui.mjs';
+
+import {
+  createReviewSessionStore
+} from './review-session.mjs';
+
 const $ = id => document.getElementById(id);
 
 const CAREER_KEY = 'router-academy-v1';
@@ -96,6 +104,20 @@ let commandHistory = [];
 let historyIndex = 0;
 let testMessage = null;
 
+let activeReviewId = null;
+
+const reviewSessionStore =
+  createReviewSessionStore();
+
+const reviewSessionMode =
+  isDynamicMode
+    ? 'dynamic'
+    : isTrainingMode
+      ? 'training'
+      : 'practice';
+
+let reviewHistoryComplete = true;
+
 const mentorCommandHistory =
   createCommandHistory();
 
@@ -107,6 +129,171 @@ const mentorUI = createMentorUI({
   getCommandHistory: () =>
     mentorCommandHistory
 });
+
+const reviewUI = createReviewUI({
+  getMissionTitle: missionId => {
+    if (lab?.id === missionId) {
+      return lab.title;
+    }
+
+    return MISSIONS.find(
+      mission => mission.id === missionId
+    )?.title ?? null;
+  }
+});
+
+function restorePerformanceReview({
+  scroll = false
+} = {}) {
+  try {
+    if (!lab || !evaluate(lab).success) {
+      return false;
+    }
+
+    const reviewId =
+      reviewSessionStore.getReviewId(
+        reviewSessionMode,
+        lab.id
+      );
+
+    if (!reviewId) {
+      return false;
+    }
+
+    const restored =
+      reviewUI.showReview(
+        reviewId,
+        { scroll: false }
+      );
+
+    const record =
+      reviewUI.getCurrentRecord();
+
+    if (
+      !restored ||
+      !record ||
+      record.missionId !== lab.id ||
+      record.missionType !== (
+        isDynamicMode
+          ? 'dynamic'
+          : 'training'
+      )
+    ) {
+      reviewUI.hide();
+
+      reviewSessionStore.remove(
+        reviewSessionMode,
+        lab.id,
+        {
+          expectedReviewId: reviewId
+        }
+      );
+
+      activeReviewId = null;
+
+      return false;
+    }
+
+    activeReviewId = reviewId;
+
+    if (scroll) {
+      reviewUI.showReview(
+        reviewId,
+        { scroll: true }
+      );
+    }
+
+    return true;
+
+  } catch (error) {
+    activeReviewId = null;
+
+    reviewUI.hide();
+
+    console.warn(
+      '업무 평가 복원 실패:',
+      error
+    );
+
+    return false;
+  }
+}
+
+function showPerformanceReview() {
+  try {
+    if (activeReviewId) {
+      if (reviewUI.showReview(
+        activeReviewId,
+        { scroll: true }
+      )) {
+        return true;
+      }
+
+      activeReviewId = null;
+    }
+
+    if (restorePerformanceReview({
+      scroll: true
+    })) {
+      return true;
+    }
+
+    const result = reviewUI.prepareReview({
+      lab,
+
+      routerId,
+
+      commandHistory:
+        mentorCommandHistory,
+
+      basicHintsUsed:
+        hintsShown,
+
+      aiHintsUsed:
+        mentorUI.getHintsUsed(),
+
+      historyComplete:
+        reviewHistoryComplete
+    });
+
+    if (result.success && result.record) {
+      activeReviewId = result.record.id;
+
+      try {
+        reviewSessionStore.bind({
+          mode: reviewSessionMode,
+
+          missionId: lab.id,
+
+          reviewId: activeReviewId
+        });
+
+      } catch (error) {
+        console.warn(
+          '평가 세션 저장 실패:',
+          error
+        );
+      }
+
+      return true;
+    }
+
+    console.warn(
+      '업무 평가 생성 실패:',
+      result.reason
+    );
+
+    return false;
+
+  } catch (error) {
+    console.error(
+      '업무 평가 오류:',
+      error
+    );
+
+    return false;
+  }
+}
 
 function save() {
   try {
@@ -143,6 +330,21 @@ function openMission(id) {
   }
 
   selected = id;
+
+  activeReviewId = null;
+
+  reviewUI.hide();
+
+  reviewHistoryComplete = isDynamicMode
+    ? Boolean(
+        missionStore.get(id)?.working &&
+        JSON.stringify(
+          missionStore.get(id).working
+        ) === JSON.stringify(
+          missionStore.get(id).original
+        )
+      )
+    : !progress.labs[id];
 
   if (isDynamicMode) {
     const storedLab = missionStore.getLab(id);
@@ -192,6 +394,10 @@ function openMission(id) {
 
   save();
   render();
+
+  restorePerformanceReview();
+
+  renderObjective();
 }
 function selectRouter(id) {
   routerId = id;
@@ -424,9 +630,15 @@ $('cli-help').disabled = isAuth;
 function renderObjective() {
   const ev = evaluate(lab);
 
-  const done = isDynamicMode
+  const rewardClaimed = isDynamicMode
     ? missionStore.get(lab.id)?.status === 'completed'
     : progress.completed.includes(lab.id);
+
+  const reviewCompleted =
+    Boolean(activeReviewId);
+
+  const done =
+    ev.success && reviewCompleted;
 
   const taskLabel = isDynamicMode
     ? 'DYNAMIC TASK'
@@ -496,15 +708,19 @@ function renderObjective() {
   }
 
   $('claim-btn').disabled =
-    !ev.success || done;
+    !ev.success ||
+    reviewCompleted ||
+    (isDynamicMode && rewardClaimed);
 
   setText(
     'claim-btn',
-    done
-      ? '보상 수령 완료'
+    reviewCompleted
+      ? '평가 완료'
       : isDynamicMode
         ? '업무 결과 확인'
-        : '업무 완료'
+        : rewardClaimed
+          ? '재실습 완료'
+          : '업무 완료'
   );
 
   const h = $('hints');
@@ -615,45 +831,86 @@ $('command').addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='Arrow
 $('test-btn').onclick=()=>{const r=evaluate(lab).test;testMessage={ok:r.ok,text:r.ok?'PING 성공 (5/5) · '+r.path.map(id=>lab.routers.find(r=>r.id===id)?.hostname||id).join(' → '):'PING 실패 · '+r.reason};renderObjective();};
 $('hint-btn').onclick=()=>{hintsShown++;renderObjective();};
 $('claim-btn').onclick = () => {
-  if (isDynamicMode) {
-    if (!evaluate(lab).success) {
-      return;
-    }
+  if (!evaluate(lab).success) {
+    return;
+  }
 
+  if (activeReviewId) {
+    return;
+  }
+
+  // 동적 업무
+  if (isDynamicMode) {
     if (!save()) {
       return;
     }
+
+    const reviewed =
+      showPerformanceReview();
 
     render();
 
     setText(
       'feedback',
-      '네트워크 복구 완료! 컴퓨터를 닫고 담당 NPC에게 보고하세요.'
+      reviewed
+        ? '네트워크 복구 완료! 담당 NPC에게 보고하세요.'
+        : '네트워크는 복구됐지만 평가 생성에 실패했습니다. 다시 시도하세요.'
     );
 
     return;
   }
 
-  if (claim(progress, lab)) {
-    if (!save()) {
+  // 기존 보상 수령 여부 확인
+  const alreadyClaimed =
+    progress.completed.includes(lab.id);
+
+  // 최초 완료에만 XP 지급
+  if (!alreadyClaimed) {
+    if (!claim(progress, lab)) {
       return;
     }
+  }
 
-    render();
+  if (!save()) {
+    return;
+  }
 
+  // 최초 완료 및 재실습 평가 생성
+  const reviewed =
+    showPerformanceReview();
+
+  render();
+
+  if (!reviewed) {
     setText(
       'feedback',
-      isWorkMode
-        ? `업무 완료! +${lab.xp} XP. 담당 NPC에게 보고하세요.`
-        : `실습 완료! +${lab.xp} 실습 XP.`
+      '평가 생성에 실패했습니다. 다시 시도하세요.'
     );
+
+    return;
   }
+
+  if (alreadyClaimed) {
+    setText(
+      'feedback',
+      '재실습 완료! 새로운 평가가 저장되었습니다. 추가 XP는 지급되지 않습니다.'
+    );
+
+    return;
+  }
+
+  setText(
+    'feedback',
+    isWorkMode
+      ? `업무 완료! +${lab.xp} XP. 담당 NPC에게 보고하세요.`
+      : `실습 완료! +${lab.xp} 실습 XP.`
+  );
 };
 function confirmAction(title,message,action){const modal=$('modal');setText('modal-title',title);setText('modal-message',message);$('modal-cancel').onclick=()=>modal.close();$('modal-confirm').onclick=()=>{modal.close();action();};modal.showModal();}
 $('reset-lab').onclick = () =>
   confirmAction(
     '업무를 다시 시작할까요?',
-    '현재 장비 설정이 최초 상태로 초기화됩니다.',
+    '장비 설정과 현재 평가 세션이 초기화됩니다. 기존 XP와 과거 평가 기록은 유지됩니다.',
     () => {
       if (isDynamicMode) {
         if (!missionStore.resetLab(selected)) {
@@ -662,6 +919,11 @@ $('reset-lab').onclick = () =>
       } else {
         delete progress.labs[selected];
       }
+
+      reviewSessionStore.remove(
+        reviewSessionMode,
+        selected
+      );
 
       openMission(selected);
     }
@@ -675,6 +937,10 @@ $('reset-progress').onclick = () => {
     '자유 실습 기록과 실습 경험치가 초기화됩니다.',
     () => {
       progress = initialProgress();
+
+      reviewSessionStore.clearMode(
+        'practice'
+      );
 
       openMission(MISSIONS[0].id);
     }
