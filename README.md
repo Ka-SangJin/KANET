@@ -66,3 +66,14 @@ v0.3.0 Alpha
 Ka-Sang-Jin
 
 본 프로젝트는 교육용 가상 네트워크 환경이며 실제 네트워크 장비에 연결하지 않습니다.
+
+## License
+
+Copyright (c) 2026 Ka Sang Jin.
+All rights reserved.
+
+Unauthorized copying, modification, redistribution,
+or commercial use is prohibited without prior written permission.
+
+See [LICENSE](./LICENSE) for details.
+Third-party components retain their respective licenses.
