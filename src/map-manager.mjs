@@ -11,6 +11,7 @@ export const MAP_IDS = Object.freeze({
   CAFETERIA: 'cafeteria',
   RESTROOM: 'restroom',
   LOBBY: 'lobby',
+  CEO_OFFICE: 'ceo-office',
   OUTSIDE: 'outside'
 });
 
@@ -42,7 +43,8 @@ export const MAPS = Object.freeze({
       'lounge',
       'cafeteria',
       'restroom',
-      'lobby'
+      'lobby',
+      'ceo-office'
     ]
   ),
 
@@ -86,6 +88,13 @@ export const MAPS = Object.freeze({
     '회사 로비',
     'COMPANY LOBBY',
     ['hallway', 'outside']
+  ),
+
+  'ceo-office': defineMap(
+    'ceo-office',
+    '사장실',
+    'CEO OFFICE',
+    ['hallway']
   ),
 
   outside: defineMap(

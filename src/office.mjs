@@ -1,4 +1,56 @@
 import {
+  createExecutiveAwardStore,
+  getExecutiveRankDialogue,
+  settleExecutiveAward
+} from './executive-awards.mjs';
+
+import {
+  getExecutiveAwardProgress
+} from './quest.mjs';
+
+import {
+  getExecutiveOffers,
+  requestExecutiveQuest
+} from './quest.mjs';
+
+import { createSecurityController } from './minigame-security.mjs';
+import { createDiagnosisController } from './minigame-diagnosis.mjs';
+import { createCablingController } from './minigame-cabling.mjs';
+import { createQuizController } from './minigame-quiz.mjs';
+import { createHygieneController } from './minigame-hygiene.mjs';
+import { createCoffeeController } from './minigame-coffee.mjs';
+import { createMemoryController } from './minigame-memory.mjs';
+import { createCafeteriaController } from './minigame-cafeteria.mjs';
+import {
+  createMinigameStore,
+  getMinigamesByMap,
+  settleMinigameResult
+} from './minigame-system.mjs';
+
+import { getCareerAccess, getPromotionDetails } from './career-permissions.mjs';
+import { RANKS as CAREER_RANKS } from './career.mjs';
+import { createEconomyStore, payDailySalary, ECONOMY_CATEGORIES } from './economy-system.mjs';
+import { RESTROOM_ACTIONS, createRestroomStore, evaluateRestroomActivity, useRestroom } from './restroom-system.mjs';
+import { createLoungeStore, useLounge, LOUNGE_ACTIONS, getGameMinute } from './lounge-system.mjs';
+import { purchaseFood, CAFETERIA_MENU, isCafeteriaOpen, evaluateFoodPurchase } from './cafeteria-system.mjs';
+
+import { createConditionStore } from './condition-system.mjs';
+
+import {
+  createMeetingStore,
+  getCurrentMeeting,
+  getNextMeeting,
+  createMeetingBriefing,
+  grantMeetingXP
+} from './meeting-system.mjs';
+
+import {
+  getDialogueChoices,
+  resolveDialogueChoice
+} from './npc-dialogue.mjs';
+
+import { createAffinityStore } from './npc-affinity.mjs';
+import {
   createRoomNPCStore,
   getRoomNPCDialogue,
   drawRoomNPC
@@ -11,6 +63,12 @@ import {
   drawLobby,
   checkLobbyCollision
 } from './lobby.mjs';
+
+import {
+  CEO_OFFICE_SPAWN,
+  drawCEOOffice,
+  checkCEOOfficeCollision
+} from './ceo-office.mjs';
 
 import {
   CAFETERIA_SPAWN,
@@ -163,7 +221,8 @@ const officeMapManager = createMapManager({
     'lounge',
     'cafeteria',
     'restroom',
-    'lobby'
+    'lobby',
+    'ceo-office'
   ]
 });
 
@@ -675,6 +734,14 @@ expFill.title = nextRank
 
 // 화면 출력
 function render() {
+  updateMeetingAccess();
+  updateConditionHUD();
+  updateCafeteriaAccess();
+  updateLoungeAccess();
+  updateRestroomAccess();
+  updateEconomyAccess();
+  updateCareerAccess();
+  updateMinigameAccess();
   if (
     titleScreen.hidden &&
     !isTalking &&
@@ -713,7 +780,9 @@ function render() {
               ? drawRestroom
               : isLobbyMap()
                 ? drawLobby
-                : drawHallway;
+                : isCEOOfficeMap()
+                  ? drawCEOOffice
+                  : drawHallway;
 
     drawCurrentRoom(
       ctx,
@@ -977,6 +1046,10 @@ function checkCollision(x, y) {
     return true;
   }
 
+  if (isCEOOfficeMap()) {
+    return checkCEOOfficeCollision(x, y);
+  }
+
   if (isLobbyMap()) {
     return checkLobbyCollision(x, y);
   }
@@ -1115,6 +1188,38 @@ if (!checkCollision(player.x, nextY)) {
 
 let lastTime = performance.now();
 
+function processDailySalary() {
+  if (
+    !playerProfile ||
+    !titleScreen.hidden ||
+    gameTime.hour < 9 ||
+    !economyStore.canReceiveSalary(gameTime.day)
+  ) return null;
+
+  const result = payDailySalary({
+    career,
+    economyStore,
+    salary: career.salary,
+    day: gameTime.day,
+    save: saveOffice
+  });
+
+  if (result.success) {
+    drawHUD();
+
+    console.info(
+      `[KANET] DAY ${gameTime.day} 급여 지급: ${result.amount.toLocaleString('ko-KR')}원`
+    );
+  } else if (result.reason === 'save-failed') {
+    console.warn(
+      '[KANET] 급여 저장 실패',
+      result.rollbackSaved
+    );
+  }
+
+  return result;
+}
+
 function updateGameTime(dt) {
   gameTime.elapsed += dt;
 
@@ -1132,6 +1237,8 @@ function updateGameTime(dt) {
       gameTime.hour = 0;
       gameTime.day++;
     }
+
+    processDailySalary();
     drawHUD();
   }
 }
@@ -1216,6 +1323,71 @@ function gameLoop(currentTime) {
 
   lastTime = currentTime;
 
+  if (!cafeteriaPanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!meetingPanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+
+    render();
+
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!minigamePanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!careerPanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!economyPanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!restroomPanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  if (!loungePanel.hidden) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+    render();
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
   if (serverDevicePanel.isOpen()) {
     render();
 
@@ -1241,7 +1413,21 @@ function gameLoop(currentTime) {
   !isComputerOpen &&
   !isRewardOpen && !isPromotionOpen
 ) {
-    updatePlayer(dt);
+    const previousX = player.x;
+    const previousY = player.y;
+
+    const condition = conditionStore.getState();
+
+    updatePlayer(dt * condition.movementMultiplier);
+
+    const distance = Math.hypot(
+      player.x - previousX,
+      player.y - previousY
+    );
+
+    if (distance > 0.001) {
+      conditionStore.apply('walk', dt);
+    }
     if (!isOutsideOfficeMap()) {
       updateNPCs(dt, player, obstacles);
     } else {
@@ -1292,6 +1478,1797 @@ const dialogueCtx = dialogueAvatar.getContext('2d');
 
 dialogueCtx.imageSmoothingEnabled = false;
 
+const npcAffinityStore = createAffinityStore();
+const meetingStore = createMeetingStore();
+const conditionStore = createConditionStore();
+const loungeStore = createLoungeStore();
+const restroomStore = createRestroomStore();
+const economyStore = createEconomyStore();
+const minigameStore = createMinigameStore();
+const executiveAwardStore = createExecutiveAwardStore();
+
+let executiveAwardDataValid = true;
+
+const minigamePanel =
+  document.getElementById('minigame-panel');
+
+const minigameOpenButton =
+  document.getElementById('minigame-open');
+
+const minigameCloseButton =
+  document.getElementById('minigame-close');
+
+const minigameMenu =
+  document.getElementById('minigame-menu');
+
+const minigamePlayArea =
+  document.getElementById('minigame-play-area');
+
+const minigameFeedback =
+  document.getElementById('minigame-feedback');
+
+const minigameControllers = new Map();
+registerMinigameController('cafeteria-order', createCafeteriaController);
+registerMinigameController('lounge-memory', createMemoryController);
+registerMinigameController('lounge-coffee', createCoffeeController);
+registerMinigameController('lobby-security', createSecurityController);
+registerMinigameController('server-diagnosis', createDiagnosisController);
+registerMinigameController('server-cabling', createCablingController);
+registerMinigameController('meeting-quiz', createQuizController);
+registerMinigameController('restroom-hygiene', createHygieneController);
+
+let currentMinigameController = null;
+let currentMinigameToken = null;
+
+function registerMinigameController(id, factory) {
+  if (
+    typeof id !== 'string' ||
+    typeof factory !== 'function' ||
+    minigameControllers.has(id)
+  ) return false;
+
+  minigameControllers.set(id, factory);
+
+  return true;
+}
+
+function canOpenMinigamePanel() {
+  return canOpenEconomy() &&
+    economyPanel.hidden &&
+    careerPanel.hidden &&
+    getCurrentMinigames().length > 0;
+}
+
+function setMinigameFeedback(message, state = 'info') {
+  minigameFeedback.textContent = message;
+  minigameFeedback.dataset.state = state;
+}
+
+function renderMinigameMenu() {
+  const games = getCurrentMinigames();
+  const summary = minigameStore.getSummary();
+
+  document.getElementById(
+    'minigame-total-attempts'
+  ).textContent = `${summary.attempts}회`;
+
+  document.getElementById(
+    'minigame-total-successes'
+  ).textContent = `${summary.successes}회`;
+
+  document.getElementById(
+    'minigame-total-reward'
+  ).textContent = formatEconomyMoney(
+    summary.totalReward
+  );
+
+  document.getElementById(
+    'minigame-total-played'
+  ).textContent =
+    `${summary.playedGames} / ${summary.totalGames}`;
+
+  minigameMenu.replaceChildren();
+
+  for (const game of games) {
+    const stats = minigameStore.getStats(
+      game.id,
+      gameTime.day
+    );
+
+    const implemented =
+      minigameControllers.has(game.id);
+
+    const remaining = Math.max(
+      0,
+      game.dailyLimit - stats.rewardedToday
+    );
+
+    const card = document.createElement('article');
+    card.className = 'minigame-card';
+
+    const title = document.createElement('h3');
+    title.textContent = game.name;
+
+    const description = document.createElement('p');
+    description.textContent = game.description;
+
+    const record = document.createElement('div');
+    record.className = 'minigame-record';
+
+    for (const [label, value] of [
+      ['최고 점수', `${stats.bestScore}점`],
+      ['평균 점수', `${stats.averageScore}점`],
+      ['성공 횟수', `${stats.successes}회`],
+      ['플레이 횟수', `${stats.attempts}회`]
+    ]) {
+      const item = document.createElement('div');
+
+      const caption = document.createElement('span');
+      caption.textContent = label;
+
+      const number = document.createElement('strong');
+      number.textContent = value;
+
+      item.append(caption, number);
+      record.appendChild(item);
+    }
+
+    const reward = document.createElement('p');
+    reward.className = 'minigame-reward';
+
+    reward.textContent =
+      `최대 보상 ${formatEconomyMoney(game.reward)}` +
+      ` · 통과 기준 ${game.passingScore}점`;
+
+    const quota = document.createElement('p');
+    quota.className = 'minigame-quota';
+
+    quota.textContent = remaining > 0
+      ? `오늘 남은 보상: ${remaining} / ${game.dailyLimit}회`
+      : '오늘의 보상 소진 · 연습 플레이 가능';
+
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.className = 'minigame-start-button';
+    button.disabled = !implemented;
+
+    button.textContent = !implemented
+      ? '준비 중'
+      : remaining > 0
+        ? '플레이'
+        : '연습하기';
+
+    button.addEventListener('click', () => {
+      launchMinigame(game.id);
+    });
+
+    card.append(
+      title,
+      description,
+      record,
+      reward,
+      quota,
+      button
+    );
+
+    minigameMenu.appendChild(card);
+  }
+}
+
+function disposeCurrentMinigame() {
+  const controller = currentMinigameController;
+  const token = currentMinigameToken;
+
+  currentMinigameController = null;
+  currentMinigameToken = null;
+
+  if (token) {
+    cancelOfficeMinigame(token);
+  }
+
+  try {
+    controller?.dispose?.();
+  } catch (error) {
+    console.warn(
+      '[KANET] Minigame cleanup failed',
+      error
+    );
+  }
+
+  minigamePlayArea.replaceChildren();
+  minigamePlayArea.hidden = true;
+  minigameMenu.hidden = false;
+}
+
+function showMinigameResult(result) {
+  if (!result.success) {
+    setMinigameFeedback(
+      result.sessionClosed && !result.rollbackSaved
+        ? '저장 및 복구 실패. 저장 상태를 확인하세요.'
+        : '결과를 저장하지 못했습니다. 다시 도전하세요.',
+      'error'
+    );
+
+    return;
+  }
+
+  const message = [
+    `${result.score}점 · ${result.grade} 등급`,
+    result.passed ? '성공!' : '실패',
+    result.newRecord ? '신기록 달성!' : '',
+    result.reward > 0
+      ? `보상 +${formatEconomyMoney(result.reward)}`
+      : '금전 보상 없음'
+  ].filter(Boolean).join(' · ');
+
+  setMinigameFeedback(
+    message,
+    result.passed ? 'success' : 'info'
+  );
+}
+
+function launchMinigame(id) {
+  if (
+    minigamePanel.hidden ||
+    currentMinigameToken ||
+    !canOpenMinigamePanel()
+  ) return false;
+
+  const factory = minigameControllers.get(id);
+
+  if (!factory) return false;
+
+  const started = startOfficeMinigame(id);
+
+  if (!started.success) {
+    setMinigameFeedback(
+      '현재 게임을 시작할 수 없습니다.',
+      'error'
+    );
+
+    return false;
+  }
+
+  const token = started.session.token;
+
+  currentMinigameToken = token;
+
+  minigameMenu.hidden = true;
+  minigamePlayArea.hidden = false;
+  minigamePlayArea.replaceChildren();
+
+  setMinigameFeedback(
+    started.game.name,
+    'info'
+  );
+
+  function complete(score) {
+    if (
+      currentMinigameToken !== token ||
+      minigamePanel.hidden
+    ) return false;
+
+    const result = finishOfficeMinigame(
+      token,
+      score
+    );
+
+    disposeCurrentMinigame();
+    renderMinigameMenu();
+    showMinigameResult(result);
+
+    return result.success;
+  }
+
+  function cancel() {
+    if (currentMinigameToken !== token) {
+      return false;
+    }
+
+    disposeCurrentMinigame();
+    renderMinigameMenu();
+
+    setMinigameFeedback(
+      '게임을 취소했습니다.',
+      'info'
+    );
+
+    return true;
+  }
+
+  try {
+    const controller = factory({
+      container: minigamePlayArea,
+      game: started.game,
+      session: started.session,
+      complete,
+      cancel
+    });
+
+    if (currentMinigameToken === token) {
+      currentMinigameController =
+        controller ?? null;
+    } else {
+      controller?.dispose?.();
+    }
+
+    return true;
+  } catch (error) {
+    console.error(
+      '[KANET] Minigame launch failed',
+      error
+    );
+
+    disposeCurrentMinigame();
+    renderMinigameMenu();
+
+    setMinigameFeedback(
+      '게임 실행 중 오류가 발생했습니다.',
+      'error'
+    );
+
+    return false;
+  }
+}
+
+function openMinigamePanel() {
+  if (
+    !canOpenMinigamePanel() ||
+    !minigamePanel.hidden
+  ) return;
+
+  keys.clear();
+
+  player.moving = false;
+  player.walkFrame = 0;
+
+  minigameMenu.hidden = false;
+  minigamePlayArea.hidden = true;
+
+  renderMinigameMenu();
+
+  setMinigameFeedback(
+    '이 공간에서 즐길 수 있는 활동을 선택하세요.'
+  );
+
+  minigamePanel.hidden = false;
+  minigameOpenButton.hidden = true;
+
+  economyOpenButton.hidden = true;
+  careerOpenButton.hidden = true;
+
+  minigameCloseButton.focus();
+}
+
+function closeMinigamePanel() {
+  disposeCurrentMinigame();
+
+  minigamePanel.hidden = true;
+
+  keys.clear();
+
+  updateEconomyAccess();
+  updateCareerAccess();
+
+  minigameOpenButton.hidden =
+    !canOpenMinigamePanel();
+
+  if (!minigameOpenButton.hidden) {
+    minigameOpenButton.focus();
+  }
+}
+
+function updateMinigameAccess() {
+  const available = canOpenMinigamePanel();
+
+  minigameOpenButton.hidden =
+    !available || !minigamePanel.hidden;
+
+  if (!available && !minigamePanel.hidden) {
+    closeMinigamePanel();
+  }
+}
+
+minigameOpenButton.addEventListener(
+  'click',
+  openMinigamePanel
+);
+
+minigameCloseButton.addEventListener(
+  'click',
+  closeMinigamePanel
+);
+
+window.addEventListener('keydown', event => {
+  if (minigamePanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    closeMinigamePanel();
+
+    return;
+  }
+
+  if (event.code === 'Tab') {
+    const focusable = [
+      ...minigamePanel.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]'
+      )
+    ].filter(element =>
+      element.getClientRects().length > 0
+    );
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if (!focusable.length) return;
+
+    const current = focusable.indexOf(
+      document.activeElement
+    );
+
+    const next = event.shiftKey
+      ? current <= 0
+        ? focusable.length - 1
+        : current - 1
+      : (current + 1) % focusable.length;
+
+    focusable[next].focus();
+
+    return;
+  }
+
+  event.stopImmediatePropagation();
+
+  const target = event.target;
+
+  if (
+    target instanceof HTMLElement &&
+    minigamePanel.contains(target) &&
+    target.matches('button, input, select')
+  ) return;
+
+  if (
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE',
+     'ArrowUp', 'ArrowDown', 'ArrowLeft',
+     'ArrowRight', 'Space', 'Enter']
+      .includes(event.code)
+  ) {
+    event.preventDefault();
+  }
+}, true);
+
+
+const economyPanel = document.getElementById('economy-panel');
+const economyOpenButton = document.getElementById('economy-open');
+const economyCloseButton = document.getElementById('economy-close');
+const economyHistory = document.getElementById('economy-history');
+const economyFilter = document.getElementById('economy-filter');
+
+const careerPanel = document.getElementById('career-panel');
+const careerOpenButton = document.getElementById('career-open');
+const careerCloseButton = document.getElementById('career-close');
+const careerRankList = document.getElementById('career-rank-list');
+const careerPermissionList = document.getElementById('career-permission-list');
+
+function canOpenCareer() {
+  return canOpenEconomy() && economyPanel.hidden;
+}
+
+function renderCareerPanel() {
+  const access = getCareerAccess(career.xp);
+
+  if (!access) return false;
+
+  const next = getNextRank(career.xp);
+
+  document.getElementById('career-current-rank').textContent =
+    access.rankName;
+
+  document.getElementById('career-current-xp').textContent =
+    `${access.xp.toLocaleString('ko-KR')} XP`;
+
+  document.getElementById('career-current-salary').textContent =
+    formatEconomyMoney(access.salary);
+
+  document.getElementById('career-current-difficulty').textContent =
+    '★'.repeat(access.maxDifficulty) +
+    '☆'.repeat(5 - access.maxDifficulty);
+
+  document.getElementById('career-next-rank').textContent =
+    next ? next.name : '최고 직급 달성';
+
+  document.getElementById('career-next-xp').textContent =
+    next
+      ? `승진까지 ${(next.xp - access.xp).toLocaleString('ko-KR')} XP`
+      : '모든 직급 해금 완료';
+
+  document.getElementById('career-progress').value =
+    getRankProgress(career.xp);
+
+  document.getElementById('career-permission-count').textContent =
+    `${access.unlockedCount} / ${access.totalCount}`;
+
+  careerRankList.replaceChildren();
+
+  for (const rank of CAREER_RANKS) {
+    const row = document.createElement('article');
+
+    row.className = 'career-rank-row';
+
+    const current = rank.id === access.rankId;
+    const unlocked = access.xp >= rank.xp;
+
+    row.dataset.state =
+      current ? 'current' : unlocked ? 'completed' : 'locked';
+
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    const details = document.createElement('small');
+
+    name.textContent = rank.name;
+    name.style.color = rank.color;
+
+    details.textContent =
+      `${rank.xp.toLocaleString('ko-KR')} XP · 일급 ${formatEconomyMoney(rank.salary)}`;
+
+    info.append(name, details);
+
+    const status = document.createElement('span');
+
+    status.className = 'career-status';
+
+    status.textContent =
+      current ? '현재 직급' : unlocked ? '달성' : '미달성';
+
+    row.append(info, status);
+    careerRankList.appendChild(row);
+  }
+
+  careerPermissionList.replaceChildren();
+
+  for (const permission of access.permissions) {
+    const row = document.createElement('article');
+
+    row.className = 'career-permission-row';
+
+    row.dataset.state =
+      permission.unlocked ? 'unlocked' : 'locked';
+
+    const info = document.createElement('div');
+    const title = document.createElement('strong');
+    const detail = document.createElement('small');
+
+    title.textContent = permission.label;
+
+    detail.textContent =
+      `${permission.rankName} · ${permission.requiredXP.toLocaleString('ko-KR')} XP`;
+
+    info.append(title, detail);
+
+    const status = document.createElement('span');
+
+    status.className = 'career-status';
+
+    status.textContent =
+      permission.unlocked ? '해금' : '잠김';
+
+    row.append(info, status);
+    careerPermissionList.appendChild(row);
+  }
+
+  return true;
+}
+
+function openCareer() {
+  if (!minigamePanel.hidden) return;
+  if (!canOpenCareer() || !careerPanel.hidden) return;
+  if (!renderCareerPanel()) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  careerPanel.hidden = false;
+  careerOpenButton.hidden = true;
+  economyOpenButton.hidden = true;
+
+  careerCloseButton.focus();
+}
+
+function closeCareer() {
+  careerPanel.hidden = true;
+
+  keys.clear();
+
+  updateEconomyAccess();
+
+  careerOpenButton.hidden = !canOpenCareer();
+
+  if (!careerOpenButton.hidden) {
+    careerOpenButton.focus();
+  }
+}
+
+function updateCareerAccess() {
+  const available = canOpenCareer();
+
+  careerOpenButton.hidden =
+    !available || !careerPanel.hidden;
+
+  if (!available && !careerPanel.hidden) {
+    closeCareer();
+  }
+  if (!minigamePanel.hidden) {
+    careerOpenButton.hidden = true;
+  }
+}
+
+careerOpenButton.addEventListener('click', openCareer);
+careerCloseButton.addEventListener('click', closeCareer);
+
+window.addEventListener('keydown', event => {
+  if (careerPanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeCareer();
+    return;
+  }
+
+  if (event.code === 'Tab') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    careerCloseButton.focus();
+    return;
+  }
+
+  event.stopImmediatePropagation();
+
+  if (
+    event.target !== careerCloseButton ||
+    !['Space', 'Enter'].includes(event.code)
+  ) {
+    event.preventDefault();
+  }
+}, true);
+
+
+function formatEconomyMoney(amount) {
+  return `${amount.toLocaleString('ko-KR')}원`;
+}
+
+function canOpenEconomy() {
+  return (
+    titleScreen.hidden &&
+    !officeTransition.isActive() &&
+    !isTalking &&
+    !isComputerOpen &&
+    !isQuestOpen &&
+    !isRewardOpen &&
+    !isPromotionOpen &&
+    meetingPanel.hidden &&
+    cafeteriaPanel.hidden &&
+    loungePanel.hidden &&
+    restroomPanel.hidden &&
+    !serverDevicePanel.isOpen()
+  );
+}
+
+function renderEconomyPanel() {
+  const summary = economyStore.getSummary();
+
+  document.getElementById('economy-balance').textContent =
+    formatEconomyMoney(career.money);
+
+  document.getElementById('economy-salary').textContent =
+    formatEconomyMoney(career.salary);
+
+  document.getElementById('economy-income').textContent =
+    formatEconomyMoney(summary.totalIncome);
+
+  document.getElementById('economy-expense').textContent =
+    formatEconomyMoney(summary.totalExpense);
+
+  document.getElementById('economy-net').textContent =
+    formatEconomyMoney(summary.netIncome);
+
+  document.getElementById('economy-salary-status').textContent =
+    summary.lastSalaryDay === gameTime.day
+      ? '오늘 급여 지급 완료'
+      : '오늘 급여 지급 대기 중';
+
+  const filter = economyFilter.value;
+
+  const history = economyStore.getHistory().filter(
+    record => filter === 'all' || record.type === filter
+  );
+
+  economyHistory.replaceChildren();
+
+  if (history.length === 0) {
+    const empty = document.createElement('p');
+
+    empty.className = 'economy-empty';
+    empty.textContent = '거래 내역이 없습니다.';
+
+    economyHistory.appendChild(empty);
+    return;
+  }
+
+  for (const record of history) {
+    const row = document.createElement('article');
+
+    row.className = 'economy-record';
+    row.dataset.type = record.type;
+
+    const info = document.createElement('div');
+
+    const title = document.createElement('strong');
+
+    title.textContent =
+      record.description ||
+      ECONOMY_CATEGORIES[record.category] ||
+      '기타';
+
+    const detail = document.createElement('small');
+
+    detail.textContent =
+      `DAY ${record.day} · ${ECONOMY_CATEGORIES[record.category] ?? '기타'}`;
+
+    info.append(title, detail);
+
+    const amounts = document.createElement('div');
+    amounts.className = 'economy-amounts';
+
+    const amount = document.createElement('strong');
+
+    amount.className = 'economy-amount';
+
+    amount.textContent =
+      `${record.type === 'income' ? '+' : '-'}${formatEconomyMoney(record.amount)}`;
+
+    const balance = document.createElement('small');
+
+    balance.textContent =
+      `잔액 ${formatEconomyMoney(record.balance)}`;
+
+    amounts.append(amount, balance);
+    row.append(info, amounts);
+
+    economyHistory.appendChild(row);
+  }
+}
+
+function openEconomy() {
+  if (!minigamePanel.hidden) return;
+  if (!canOpenEconomy() || !careerPanel.hidden) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  economyFilter.value = 'all';
+
+  renderEconomyPanel();
+
+  economyPanel.hidden = false;
+  economyOpenButton.hidden = true;
+  economyCloseButton.focus();
+}
+
+function closeEconomy() {
+  economyPanel.hidden = true;
+  keys.clear();
+
+  if (canOpenEconomy()) {
+    economyOpenButton.hidden = false;
+    economyOpenButton.focus();
+  }
+}
+
+function updateEconomyAccess() {
+  const available = canOpenEconomy();
+
+  economyOpenButton.hidden =
+    !available || !economyPanel.hidden || !careerPanel.hidden;
+
+  if (!available && !economyPanel.hidden) {
+    closeEconomy();
+  }
+  if (!minigamePanel.hidden) {
+    economyOpenButton.hidden = true;
+  }
+}
+
+economyOpenButton.addEventListener('click', openEconomy);
+economyCloseButton.addEventListener('click', closeEconomy);
+economyFilter.addEventListener('change', renderEconomyPanel);
+
+window.addEventListener('keydown', event => {
+  if (economyPanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeEconomy();
+    return;
+  }
+
+  if (event.code === 'Tab') {
+    const controls = [...economyPanel.querySelectorAll(
+      'button:not(:disabled), select:not(:disabled)'
+    )];
+
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  event.stopImmediatePropagation();
+
+  const nativeControl =
+    economyPanel.contains(event.target) &&
+    (
+      event.target instanceof HTMLButtonElement ||
+      event.target instanceof HTMLSelectElement
+    );
+
+  if (!nativeControl) {
+    event.preventDefault();
+  }
+}, true);
+
+
+const restroomPanel = document.getElementById('restroom-panel');
+const restroomOpenButton = document.getElementById('restroom-open');
+const restroomCloseButton = document.getElementById('restroom-close');
+const restroomMenu = document.getElementById('restroom-menu');
+const restroomFeedback = document.getElementById('restroom-feedback');
+
+const restroomReasons = Object.freeze({
+  'cooldown': '아직 재사용할 수 없습니다.',
+  'fully-restored': '추가 회복이 필요하지 않습니다.',
+  'wrong-location': '화장실에서만 이용할 수 있습니다.',
+  'invalid-time': '시간 정보 오류',
+  'save-failed': '저장에 실패했습니다.',
+  'busy': '다른 업무를 진행하고 있습니다.'
+});
+
+function canOpenRestroom() {
+  if (!minigamePanel.hidden) return false;
+  return (
+    titleScreen.hidden &&
+    careerPanel.hidden &&
+    economyPanel.hidden &&
+    officeMapManager.getCurrentMapId() === 'restroom' &&
+    !officeTransition.isActive() &&
+    !isTalking &&
+    !isComputerOpen &&
+    !isQuestOpen &&
+    !isRewardOpen &&
+    !isPromotionOpen
+  );
+}
+
+function getRestroomOptions(id) {
+  return {
+    id,
+    conditionStore,
+    restroomStore,
+    mapId: officeMapManager.getCurrentMapId(),
+    day: gameTime.day,
+    hour: gameTime.hour,
+    minute: gameTime.minute,
+    save: saveOffice
+  };
+}
+
+function useRestroomActivity(id) {
+  if (!canOpenRestroom() || restroomPanel.hidden) {
+    return { success: false, reason: 'busy' };
+  }
+
+  const result = useRestroom(getRestroomOptions(id));
+
+  drawHUD();
+  updateConditionHUD();
+
+  return result;
+}
+
+function closeRestroom() {
+  restroomPanel.hidden = true;
+  keys.clear();
+
+  if (canOpenRestroom()) {
+    restroomOpenButton.hidden = false;
+    restroomOpenButton.focus();
+  }
+}
+
+function renderRestroomMenu() {
+  restroomMenu.replaceChildren();
+
+  for (const action of RESTROOM_ACTIONS) {
+    const row = document.createElement('article');
+    row.className = 'restroom-action';
+
+    const info = document.createElement('div');
+
+    const name = document.createElement('strong');
+    name.textContent = action.name;
+
+    const effect = document.createElement('p');
+    effect.textContent =
+      `체력 +${action.energy} · 피로도 ${action.fatigue}`;
+
+    const status = document.createElement('small');
+
+    const check = evaluateRestroomActivity(
+      getRestroomOptions(action.id)
+    );
+
+    status.textContent = check.success
+      ? `재사용 대기시간 ${action.cooldown}분`
+      : check.reason === 'cooldown'
+        ? `재사용까지 ${check.remaining}분`
+        : restroomReasons[check.reason] ?? '이용 불가';
+
+    info.append(name, effect, status);
+
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.dataset.action = action.id;
+    button.textContent = '이용하기';
+    button.disabled = !check.success;
+
+    button.addEventListener('click', () => {
+      if (
+        restroomPanel.hidden ||
+        button.disabled ||
+        !canOpenRestroom()
+      ) return;
+
+      button.disabled = true;
+
+      const result = useRestroomActivity(action.id);
+
+      restroomFeedback.textContent = result.success
+        ? `${action.name} 완료! 체력 +${Number(result.energyRecovered.toFixed(1))}, 피로도 -${Number(result.fatigueReduced.toFixed(1))}`
+        : restroomReasons[result.reason] ?? '이용 실패';
+
+      if (
+        result.reason === 'save-failed' &&
+        !result.rollbackSaved
+      ) {
+        restroomFeedback.textContent +=
+          ' 저장 상태를 확인해 주세요.';
+      }
+
+      renderRestroomMenu();
+      restroomCloseButton.focus();
+    });
+
+    row.append(info, button);
+    restroomMenu.appendChild(row);
+  }
+}
+
+function openRestroom() {
+  if (!canOpenRestroom()) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  restroomFeedback.textContent = '';
+  renderRestroomMenu();
+
+  restroomPanel.hidden = false;
+  restroomCloseButton.focus();
+}
+
+function updateRestroomAccess() {
+  const available = canOpenRestroom();
+
+  restroomOpenButton.hidden =
+    !available || !restroomPanel.hidden;
+
+  if (!available && !restroomPanel.hidden) {
+    closeRestroom();
+  }
+}
+
+restroomOpenButton.addEventListener('click', openRestroom);
+restroomCloseButton.addEventListener('click', closeRestroom);
+
+window.addEventListener('keydown', event => {
+  if (restroomPanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeRestroom();
+    return;
+  }
+
+  if (event.code === 'Tab') {
+    const buttons = [...restroomPanel.querySelectorAll(
+      'button:not(:disabled)'
+    )];
+
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  if (
+    event.code === 'KeyE' ||
+    event.code.startsWith('Arrow') ||
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter']
+      .includes(event.code)
+  ) {
+    event.stopImmediatePropagation();
+
+    const nativeButton =
+      ['Space', 'Enter'].includes(event.code) &&
+      restroomPanel.contains(event.target) &&
+      event.target instanceof HTMLButtonElement;
+
+    if (!nativeButton) {
+      event.preventDefault();
+    }
+  }
+}, true);
+
+
+const loungePanel = document.getElementById('lounge-panel');
+const loungeOpenButton = document.getElementById('lounge-open');
+const loungeCloseButton = document.getElementById('lounge-close');
+const loungeMenu = document.getElementById('lounge-menu');
+const loungeBalance = document.getElementById('lounge-balance');
+const loungeFeedback = document.getElementById('lounge-feedback');
+
+const loungeReasons = Object.freeze({
+  'cooldown': '아직 재사용할 수 없습니다.',
+  'fully-restored': '이미 컨디션이 충분합니다.',
+  'insufficient-money': '소지금이 부족합니다.',
+  'wrong-location': '휴게실에서만 이용할 수 있습니다.',
+  'invalid-state': '캐릭터 상태를 확인해 주세요.',
+  'save-failed': '저장에 실패했습니다.',
+  'busy': '다른 업무를 진행하고 있습니다.'
+});
+
+function canOpenLounge() {
+  if (!minigamePanel.hidden) return false;
+  return (
+    titleScreen.hidden &&
+    careerPanel.hidden &&
+    economyPanel.hidden &&
+    officeMapManager.getCurrentMapId() === 'lounge' &&
+    !officeTransition.isActive() &&
+    !isTalking &&
+    !isComputerOpen &&
+    !isQuestOpen &&
+    !isRewardOpen &&
+    !isPromotionOpen
+  );
+}
+
+function closeLounge() {
+  loungePanel.hidden = true;
+  keys.clear();
+
+  if (canOpenLounge()) {
+    loungeOpenButton.hidden = false;
+    loungeOpenButton.focus();
+  }
+}
+
+function renderLoungeMenu() {
+  const state = conditionStore.getState();
+
+  const now = getGameMinute(
+    gameTime.day,
+    gameTime.hour,
+    gameTime.minute
+  );
+
+  loungeBalance.textContent =
+    `소지금: ${career.money.toLocaleString('ko-KR')}원`;
+
+  loungeMenu.replaceChildren();
+
+  for (const action of LOUNGE_ACTIONS) {
+    const row = document.createElement('article');
+    row.className = 'lounge-action';
+
+    const info = document.createElement('div');
+
+    const name = document.createElement('strong');
+    name.textContent = action.name;
+
+    const effect = document.createElement('p');
+    effect.textContent =
+      `체력 +${action.energy} · 피로도 ${action.fatigue}`;
+
+    const status = document.createElement('small');
+
+    const remaining = loungeStore.getRemaining(
+      action.id,
+      now
+    );
+
+    const fullyRestored =
+      state.energy >= 100 && state.fatigue <= 0;
+
+    let unavailable = '';
+
+    if (remaining === null) {
+      unavailable = '시간 정보 오류';
+    } else if (remaining > 0) {
+      unavailable = `재사용까지 ${remaining}분`;
+    } else if (fullyRestored) {
+      unavailable = '컨디션 충분';
+    } else if (career.money < action.price) {
+      unavailable = '소지금 부족';
+    }
+
+    status.textContent =
+      unavailable || `재사용 대기시간 ${action.cooldown}분`;
+
+    info.append(name, effect, status);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.action = action.id;
+
+    button.textContent = action.price === 0
+      ? '무료 휴식'
+      : `${action.price.toLocaleString('ko-KR')}원`;
+
+    button.disabled = Boolean(unavailable);
+
+    button.addEventListener('click', () => {
+      if (
+        loungePanel.hidden ||
+        button.disabled ||
+        !canOpenLounge()
+      ) return;
+
+      button.disabled = true;
+
+      const result = useLoungeActivity(action.id);
+
+      loungeFeedback.textContent = result.success
+        ? `${action.name} 완료! 체력 +${Number(result.energyRecovered.toFixed(1))}, 피로도 -${Number(result.fatigueReduced.toFixed(1))}`
+        : loungeReasons[result.reason] ?? '이용에 실패했습니다.';
+
+      if (
+        result.reason === 'save-failed' &&
+        !result.rollbackSaved
+      ) {
+        loungeFeedback.textContent +=
+          ' 저장 상태를 확인해 주세요.';
+      }
+
+      renderLoungeMenu();
+      loungeCloseButton.focus();
+    });
+
+    row.append(info, button);
+    loungeMenu.appendChild(row);
+  }
+}
+
+function openLounge() {
+  if (!canOpenLounge()) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  loungeFeedback.textContent = '';
+  renderLoungeMenu();
+
+  loungePanel.hidden = false;
+  loungeCloseButton.focus();
+}
+
+function updateLoungeAccess() {
+  const available = canOpenLounge();
+
+  loungeOpenButton.hidden =
+    !available || !loungePanel.hidden;
+
+  if (!available && !loungePanel.hidden) {
+    closeLounge();
+  }
+}
+
+loungeOpenButton.addEventListener('click', openLounge);
+loungeCloseButton.addEventListener('click', closeLounge);
+
+window.addEventListener('keydown', event => {
+  if (loungePanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeLounge();
+    return;
+  }
+
+  if (event.code === 'Tab') {
+    const buttons = [...loungePanel.querySelectorAll(
+      'button:not(:disabled)'
+    )];
+
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  if (
+    event.code === 'KeyE' ||
+    event.code.startsWith('Arrow') ||
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter']
+      .includes(event.code)
+  ) {
+    event.stopImmediatePropagation();
+
+    const nativeButton =
+      ['Space', 'Enter'].includes(event.code) &&
+      loungePanel.contains(event.target) &&
+      event.target instanceof HTMLButtonElement;
+
+    if (!nativeButton) {
+      event.preventDefault();
+    }
+  }
+}, true);
+
+
+const cafeteriaPanel =
+  document.getElementById('cafeteria-panel');
+
+const cafeteriaOpenButton =
+  document.getElementById('cafeteria-open');
+
+const cafeteriaMenu =
+  document.getElementById('cafeteria-menu');
+
+const cafeteriaBalance =
+  document.getElementById('cafeteria-balance');
+
+const cafeteriaFeedback =
+  document.getElementById('cafeteria-feedback');
+
+const cafeteriaReasons = Object.freeze({
+  'unknown-food': '존재하지 않는 메뉴입니다.',
+  'wrong-location': '식당에서만 주문할 수 있습니다.',
+  'closed': '식당 운영시간이 아닙니다.',
+  'invalid-state': '캐릭터 상태를 확인해 주세요.',
+  'fully-restored': '이미 컨디션이 충분합니다.',
+  'insufficient-money': '소지금이 부족합니다.',
+  'save-failed': '저장에 실패했습니다.',
+  'busy': '다른 업무를 진행하고 있습니다.'
+});
+
+function canOpenCafeteria() {
+  if (!minigamePanel.hidden) return false;
+  return (
+    titleScreen.hidden &&
+    careerPanel.hidden &&
+    economyPanel.hidden &&
+    officeMapManager.getCurrentMapId() === 'cafeteria' &&
+    !officeTransition.isActive() &&
+    !isTalking &&
+    !isComputerOpen &&
+    !isQuestOpen &&
+    !isRewardOpen &&
+    !isPromotionOpen
+  );
+}
+
+function closeCafeteria() {
+  cafeteriaPanel.hidden = true;
+  keys.clear();
+}
+
+function renderCafeteriaMenu() {
+  const state = conditionStore.getState();
+
+  cafeteriaBalance.textContent =
+    `소지금: ${career.money.toLocaleString('ko-KR')}원`;
+
+  cafeteriaMenu.replaceChildren();
+
+  if (!isCafeteriaOpen(gameTime.hour, gameTime.minute)) {
+    const message = document.createElement('p');
+    message.textContent = '운영시간: 09:00 ~ 18:00';
+    cafeteriaMenu.appendChild(message);
+    return;
+  }
+
+  for (const food of CAFETERIA_MENU) {
+    const row = document.createElement('article');
+    row.className = 'cafeteria-food';
+
+    const info = document.createElement('div');
+
+    const name = document.createElement('strong');
+    name.textContent = food.name;
+
+    const description = document.createElement('p');
+    description.textContent = food.description;
+
+    const effect = document.createElement('small');
+
+    const energy = food.action === 'meal' ? 35 : 15;
+    const fatigue = food.action === 'meal' ? 10 : 3;
+
+    effect.textContent =
+      `체력 +${energy * food.amount} · 피로도 -${fatigue * food.amount}`;
+
+    info.append(name, description, effect);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.food = food.id;
+
+    button.textContent =
+      `${food.price.toLocaleString('ko-KR')}원`;
+
+    const check = evaluateFoodPurchase({
+      id: food.id,
+      money: career.money,
+      energy: state.energy,
+      fatigue: state.fatigue,
+      mapId: officeMapManager.getCurrentMapId(),
+      hour: gameTime.hour,
+      minute: gameTime.minute
+    });
+
+    button.disabled = !check.success;
+
+    if (!check.success) {
+      button.title = cafeteriaReasons[check.reason] ?? '';
+    }
+
+    button.addEventListener('click', () => {
+      if (
+        cafeteriaPanel.hidden ||
+        button.disabled ||
+        !canOpenCafeteria()
+      ) return;
+
+      button.disabled = true;
+
+      const result = buyCafeteriaFood(food.id);
+
+      cafeteriaFeedback.textContent = result.success
+        ? `${food.name} 식사 완료! 체력 +${Number(result.energyRecovered.toFixed(1))}, 피로도 -${Number(result.fatigueReduced.toFixed(1))}`
+        : cafeteriaReasons[result.reason] ?? '주문에 실패했습니다.';
+
+      if (
+        result.reason === 'save-failed' &&
+        !result.rollbackSaved
+      ) {
+        cafeteriaFeedback.textContent +=
+          ' 저장 상태를 확인해 주세요.';
+      }
+
+      renderCafeteriaMenu();
+    });
+
+    row.append(info, button);
+    cafeteriaMenu.appendChild(row);
+  }
+}
+
+function openCafeteria() {
+  if (!canOpenCafeteria()) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  cafeteriaFeedback.textContent = '';
+  renderCafeteriaMenu();
+
+  cafeteriaPanel.hidden = false;
+}
+
+function updateCafeteriaAccess() {
+  const available = canOpenCafeteria();
+
+  cafeteriaOpenButton.hidden =
+    !available || !cafeteriaPanel.hidden;
+
+  if (!available && !cafeteriaPanel.hidden) {
+    closeCafeteria();
+  }
+}
+
+cafeteriaOpenButton.addEventListener(
+  'click',
+  openCafeteria
+);
+
+document.getElementById('cafeteria-close')
+  .addEventListener('click', closeCafeteria);
+
+window.addEventListener('keydown', event => {
+  if (cafeteriaPanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeCafeteria();
+    return;
+  }
+
+  if (
+    event.code === 'KeyE' ||
+    event.code.startsWith('Arrow') ||
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code) ||
+    event.code === 'Space'
+  ) {
+    event.stopImmediatePropagation();
+
+    if (
+      event.code !== 'Space' ||
+      !cafeteriaPanel.contains(event.target)
+    ) {
+      event.preventDefault();
+    }
+  }
+}, true);
+
+
+const conditionHUD =
+  document.getElementById('condition-hud');
+
+const energyBar =
+  document.getElementById('condition-energy-bar');
+
+const fatigueBar =
+  document.getElementById('condition-fatigue-bar');
+
+const energyText =
+  document.getElementById('condition-energy-value');
+
+const fatigueText =
+  document.getElementById('condition-fatigue-value');
+
+const conditionLabel =
+  document.getElementById('condition-label');
+
+const conditionLabels = Object.freeze({
+  good: '양호',
+  normal: '보통',
+  tired: '피곤',
+  exhausted: '탈진'
+});
+
+let lastConditionHUDKey = '';
+
+function updateConditionHUD() {
+  conditionHUD.hidden =
+    !titleScreen.hidden ||
+    document.getElementById('kanet-topbar').hidden;
+
+  if (conditionHUD.hidden) return;
+
+  const state = conditionStore.getState();
+
+  const energy = Math.round(state.energy);
+  const fatigue = Math.round(state.fatigue);
+
+  const key = `${energy}:${fatigue}:${state.level}`;
+
+  if (key === lastConditionHUDKey) return;
+
+  lastConditionHUDKey = key;
+
+  energyBar.value = energy;
+  fatigueBar.value = fatigue;
+
+  energyText.textContent = `${energy}/100`;
+  fatigueText.textContent = `${fatigue}/100`;
+
+  conditionLabel.textContent =
+    conditionLabels[state.level];
+
+  conditionHUD.dataset.level = state.level;
+}
+
+
+const meetingPanel =
+  document.getElementById('meeting-panel');
+
+const meetingTitle =
+  document.getElementById('meeting-title');
+
+const meetingContent =
+  document.getElementById('meeting-content');
+
+const meetingAttendButton =
+  document.getElementById('meeting-attend');
+
+const meetingOpenButton =
+  document.getElementById('meeting-open');
+
+let selectedMeeting = null;
+
+function formatMeetingTime(minutes) {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function closeMeetingBriefing() {
+  meetingPanel.hidden = true;
+  selectedMeeting = null;
+  keys.clear();
+}
+
+function openMeetingBriefing() {
+  if (isPromotionOpen || officeTransition.isActive()) return;
+  if (
+    !titleScreen.hidden ||
+    isTalking ||
+    isQuestOpen ||
+    isComputerOpen ||
+    isRewardOpen ||
+    officeMapManager.getCurrentMapId() !== 'meeting-room'
+  ) return;
+
+  keys.clear();
+  player.moving = false;
+  player.walkFrame = 0;
+
+  meetingContent.replaceChildren();
+  meetingAttendButton.hidden = true;
+  selectedMeeting = null;
+
+  const meeting = getCurrentMeeting(
+    gameTime.hour,
+    gameTime.minute
+  );
+
+  if (!meeting) {
+    const next = getNextMeeting(
+      gameTime.hour,
+      gameTime.minute
+    );
+
+    meetingTitle.textContent = '회의 일정';
+
+    meetingContent.textContent = next
+      ? `다음 회의: ${next.tomorrow ? '내일' : '오늘'} ${formatMeetingTime(next.start)} · ${next.title}`
+      : '예정된 회의가 없습니다.';
+
+    meetingPanel.hidden = false;
+    return;
+  }
+
+  const briefing = createMeetingBriefing({
+    meetingId: meeting.id,
+    day: gameTime.day,
+    nickname: playerProfile.nickname,
+    rank: career.rank,
+    activeQuest
+  });
+
+  if (!briefing) return;
+
+  meetingTitle.textContent = briefing.title;
+
+  for (const line of briefing.lines) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = line;
+    meetingContent.appendChild(paragraph);
+  }
+
+  selectedMeeting = meeting.id;
+
+  const attended = meetingStore.hasAttended(
+    gameTime.day,
+    meeting.id
+  );
+
+  meetingAttendButton.hidden = false;
+  meetingAttendButton.disabled = attended;
+
+  meetingAttendButton.textContent = attended
+    ? '참석 완료'
+    : `회의 참석 완료 (+${meeting.xp} XP)`;
+
+  meetingPanel.hidden = false;
+}
+
+meetingOpenButton.addEventListener(
+  'click',
+  openMeetingBriefing
+);
+
+document.getElementById('meeting-close')
+  .addEventListener('click', closeMeetingBriefing);
+
+function attendCurrentMeeting() {
+  if (
+    meetingPanel.hidden ||
+    !selectedMeeting ||
+    meetingAttendButton.disabled ||
+    officeMapManager.getCurrentMapId() !== 'meeting-room'
+  ) return;
+
+  const meeting = getCurrentMeeting(
+    gameTime.hour,
+    gameTime.minute
+  );
+
+  if (!meeting || meeting.id !== selectedMeeting) {
+    openMeetingBriefing();
+    return;
+  }
+
+  if (meetingStore.hasAttended(gameTime.day, meeting.id)) {
+    meetingAttendButton.disabled = saveOffice();
+
+    meetingAttendButton.textContent =
+      meetingAttendButton.disabled
+        ? '참석 완료'
+        : '저장 오류 · 다시 시도';
+
+    return;
+  }
+
+  meetingAttendButton.disabled = true;
+
+  const oldRank = getRank(career.xp);
+
+  try {
+    const reward = grantMeetingXP(localStorage, {
+      day: gameTime.day,
+      id: meeting.id
+    });
+
+    if (!reward) {
+      throw new Error('Invalid meeting reward');
+    }
+
+    const record = meetingStore.attend({
+      day: gameTime.day,
+      hour: gameTime.hour,
+      minute: gameTime.minute,
+      mapId: officeMapManager.getCurrentMapId(),
+      meetingId: meeting.id
+    });
+
+    if (!record) {
+      throw new Error('Attendance recording failed');
+    }
+
+    conditionStore.apply('meeting');
+
+    loadCareer();
+
+    if (!saveOffice()) {
+      throw new Error('Attendance save failed');
+    }
+
+    meetingAttendButton.textContent = reward.granted
+      ? `참석 완료 · +${reward.xp} XP`
+      : '참석 완료 · 이미 지급된 보상';
+
+    const newRank = getRank(career.xp);
+
+    if (newRank.id !== oldRank.id) {
+      closeMeetingBriefing();
+      showPromotion(oldRank, newRank);
+    }
+  } catch (error) {
+    console.error('[KANET Meeting]', error);
+
+    loadCareer();
+
+    meetingAttendButton.disabled = false;
+    meetingAttendButton.textContent =
+      '저장 오류 · 다시 시도';
+  }
+}
+
+meetingAttendButton.addEventListener(
+  'click',
+  attendCurrentMeeting
+);
+
+function updateMeetingAccess() {
+  const available =
+    titleScreen.hidden &&
+    officeMapManager.getCurrentMapId() === 'meeting-room' &&
+    !isTalking &&
+    !isQuestOpen &&
+    !isComputerOpen &&
+    !isRewardOpen &&
+    !isPromotionOpen &&
+    !officeTransition.isActive();
+
+  meetingOpenButton.hidden =
+    !available || !meetingPanel.hidden;
+
+  if (!available && !meetingPanel.hidden) {
+    closeMeetingBriefing();
+  }
+}
+
+window.addEventListener('keydown', event => {
+  if (meetingPanel.hidden) return;
+
+  if (event.code === 'Escape') {
+    closeMeetingBriefing();
+  }
+
+  if (
+    event.code === 'Escape' ||
+    event.code === 'KeyE' ||
+    event.code === 'Space' ||
+    event.code.startsWith('Arrow') ||
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)
+  ) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+
+
+const dialogueChoices =
+  document.getElementById('dialogue-choices');
+
+const dialogueAffinity =
+  document.getElementById('dialogue-affinity');
+
+let dialogueChoiceOpen = false;
 let currentNPC = null;
 let dialogueLines = [];
 let dialogueIndex = 0;
@@ -1304,6 +3281,392 @@ let dialogueRequestId = 0;
 const typingSpeed = 35;
 
 // 대화 시작
+function updateDialogueAffinity() {
+  const available = getDialogueChoices(currentNPC);
+
+  dialogueAffinity.hidden = !available.length;
+
+  if (!available.length) return;
+
+  const affinity = npcAffinityStore.get(currentNPC.id);
+
+  dialogueAffinity.textContent =
+    `${affinity.level} · 친밀도 ${affinity.score}/100`;
+}
+
+function hideDialogueChoices() {
+  dialogueChoiceOpen = false;
+  dialogueChoices.hidden = true;
+  dialogueChoices.replaceChildren();
+}
+
+function showDialogueChoices() {
+  const choices = [...getDialogueChoices(currentNPC)];
+
+  if (
+    currentNPC?.id === 'ceo' &&
+    currentNPC.activity !== 'travel' &&
+    currentNPC.activity !== 'meeting'
+  ) {
+    const affinity = npcAffinityStore.get('ceo').score;
+
+    choices.unshift({
+      id: 'executive-list',
+      label: '대표이사 특별 업무'
+    });
+
+    choices.unshift({
+      id: 'executive-awards',
+      label: '우수 직원 포상'
+    });
+
+    choices.unshift({
+      id: 'executive-career',
+      label: '나의 경력에 대한 평가'
+    });
+
+    if (affinity >= 60) {
+      choices.unshift({
+        id: 'executive-advice',
+        label: '대표이사의 특별 조언'
+      });
+    }
+  }
+
+  if (!choices.length) return false;
+
+  dialogueChoiceOpen = true;
+  dialogueChoices.replaceChildren();
+  dialogueText.textContent = '어떤 이야기를 나눌까요?';
+
+  for (const choice of choices) {
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.className = 'npc-dialogue-choice';
+    button.textContent = choice.label;
+    button.dataset.choice = choice.id;
+
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      selectDialogueChoice(choice.id);
+    });
+
+    dialogueChoices.appendChild(button);
+  }
+
+  dialogueChoices.hidden = false;
+  return true;
+}
+
+function getExecutiveAwardContext() {
+  return {
+    ...getExecutiveAwardProgress(),
+    xp: career.xp,
+    affinity: npcAffinityStore.get('ceo').score
+  };
+}
+
+function showExecutiveAwards(message = '') {
+  if (
+    !isTalking ||
+    currentNPC?.id !== 'ceo' ||
+    currentNPC.activity === 'travel' ||
+    currentNPC.activity === 'meeting'
+  ) return;
+
+  dialogueChoiceOpen = true;
+  dialogueChoices.replaceChildren();
+
+  dialogueText.textContent = message ||
+    '회사의 발전에 기여한 직원에게 포상을 지급합니다.';
+
+  const offers = executiveAwardStore.getOffers(
+    getExecutiveAwardContext()
+  );
+
+  for (const offer of offers) {
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.className = 'npc-dialogue-choice';
+
+    button.disabled =
+      !offer.allowed || !executiveAwardDataValid;
+
+    let detail = `${offer.money.toLocaleString('ko-KR')}원 수령`;
+
+    if (!executiveAwardDataValid) {
+      detail = '포상 저장 데이터 확인 필요';
+    } else if (offer.claimed) {
+      detail = '수령 완료';
+    } else if (offer.reason === 'rank-required') {
+      detail = `${offer.requiredXP} XP 필요`;
+    } else if (offer.reason === 'affinity-required') {
+      detail = `친밀도 ${offer.requiredAffinity} 필요`;
+    } else if (offer.reason === 'missions-required') {
+      detail = `특별 업무 ${offer.requiredMissions}개 완료 필요`;
+    } else if (offer.reason === 'training-required') {
+      detail = '기본 교육 완료 필요';
+    } else if (!offer.allowed) {
+      detail = '수령 불가';
+    }
+
+    button.textContent = `${offer.title} · ${detail}`;
+
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+
+      selectDialogueChoice(
+        `executive-claim:${offer.id}`
+      );
+    });
+
+    dialogueChoices.appendChild(button);
+  }
+
+  const back = document.createElement('button');
+
+  back.type = 'button';
+  back.className = 'npc-dialogue-choice';
+  back.textContent = '돌아가기';
+
+  back.addEventListener('click', event => {
+    event.stopPropagation();
+    selectDialogueChoice('executive-back');
+  });
+
+  dialogueChoices.appendChild(back);
+  dialogueChoices.hidden = false;
+}
+
+function claimExecutiveAward(id) {
+  if (
+    !isTalking ||
+    !dialogueChoiceOpen ||
+    currentNPC?.id !== 'ceo' ||
+    currentNPC.activity === 'travel' ||
+    currentNPC.activity === 'meeting' ||
+    !executiveAwardDataValid
+  ) return;
+
+  const result = settleExecutiveAward({
+    awardStore: executiveAwardStore,
+    economyStore,
+    career,
+    id,
+    context: getExecutiveAwardContext(),
+    day: gameTime.day,
+    save: saveOffice
+  });
+
+  if (!result.success) {
+    if (result.rollbackSaved === false) {
+      executiveAwardDataValid = false;
+    }
+
+    showExecutiveAwards(
+      result.rollbackSaved === false
+        ? '저장 오류가 발생했습니다. 포상 지급을 중단합니다.'
+        : '포상을 지급할 수 없습니다. 수령 조건을 확인하세요.'
+    );
+
+    return;
+  }
+
+  drawHUD();
+
+  showExecutiveAwards(
+    `${result.title} 수상을 축하합니다! ` +
+    `${result.amount.toLocaleString('ko-KR')}원을 지급했습니다.`
+  );
+}
+
+function showExecutiveOffers() {
+  if (
+    !isTalking ||
+    currentNPC?.id !== 'ceo'
+  ) {
+    return;
+  }
+
+  const offers = getExecutiveOffers(
+    npcAffinityStore.get('ceo').score
+  );
+
+  dialogueChoiceOpen = true;
+  dialogueChoices.replaceChildren();
+  dialogueText.textContent = '특별 업무 목록입니다.';
+
+  const reasons = {
+    'training-required': '기본 교육 완료 필요',
+    'active-quest': '진행 중인 업무 있음',
+    'completed': '완료한 업무'
+  };
+
+  for (const offer of offers) {
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.className = 'npc-dialogue-choice';
+    button.disabled = !offer.allowed;
+
+    let detail = `${offer.routers}대 라우터`;
+
+    if (offer.reason === 'rank-required') {
+      detail = `${offer.requiredXP} XP 필요`;
+    } else if (offer.reason === 'affinity-required') {
+      detail = `친밀도 ${offer.requiredAffinity} 필요`;
+    } else if (offer.reason) {
+      detail = reasons[offer.reason] ?? '수락 불가';
+    }
+
+    button.textContent = `${offer.title} · ${detail}`;
+
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      selectDialogueChoice(
+        `executive-mission:${offer.id}`
+      );
+    });
+
+    dialogueChoices.appendChild(button);
+  }
+
+  const back = document.createElement('button');
+
+  back.type = 'button';
+  back.className = 'npc-dialogue-choice';
+  back.textContent = '돌아가기';
+
+  back.addEventListener('click', event => {
+    event.stopPropagation();
+    selectDialogueChoice('executive-back');
+  });
+
+  dialogueChoices.appendChild(back);
+  dialogueChoices.hidden = false;
+}
+
+function selectDialogueChoice(choice) {
+  if (!isTalking || !dialogueChoiceOpen || !currentNPC) {
+    return;
+  }
+
+  if (currentNPC.id === 'ceo') {
+    if (
+      currentNPC.activity === 'travel' ||
+      currentNPC.activity === 'meeting'
+    ) {
+      if (choice.startsWith('executive-')) return;
+    }
+
+    if (choice === 'executive-awards') {
+      showExecutiveAwards();
+      return;
+    }
+
+    if (choice === 'executive-career') {
+      hideDialogueChoices();
+
+      dialogueLines = [
+        getExecutiveRankDialogue(career.xp)
+      ];
+
+      dialogueIndex = 0;
+      typeDialogue();
+      return;
+    }
+
+    if (choice.startsWith('executive-claim:')) {
+      claimExecutiveAward(
+        choice.slice('executive-claim:'.length)
+      );
+      return;
+    }
+
+    if (choice === 'executive-list') {
+      showExecutiveOffers();
+      return;
+    }
+
+    if (choice === 'executive-advice') {
+      if (npcAffinityStore.get('ceo').score < 60) {
+        return;
+      }
+
+      hideDialogueChoices();
+
+      dialogueLines = [
+        '좋은 엔지니어는 장애를 복구하는 데서 멈추지 않습니다.',
+        '장애 원인을 기록하고 재발 방지 대책까지 설계해야 합니다.',
+        '기술뿐 아니라 책임감과 판단력을 갖춘 엔지니어가 되세요.'
+      ];
+
+      dialogueIndex = 0;
+      typeDialogue();
+      return;
+    }
+
+    if (choice.startsWith('executive-mission:')) {
+      const id = choice.slice('executive-mission:'.length);
+
+      const quest = requestExecutiveQuest(
+        id,
+        npcAffinityStore.get('ceo').score
+      );
+
+      if (quest) {
+        endDialogue();
+        showQuest(quest);
+      } else {
+        showExecutiveOffers();
+      }
+
+      return;
+    }
+
+    if (choice === 'executive-back') {
+      showDialogueChoices();
+      return;
+    }
+  }
+
+  const result = resolveDialogueChoice({
+    npc: currentNPC,
+    choice,
+    affinity: npcAffinityStore.get(currentNPC.id).score,
+    day: gameTime.day,
+    hour: gameTime.hour + gameTime.minute / 60
+  });
+
+  if (!result) return;
+
+  hideDialogueChoices();
+
+  if (result.close) {
+    endDialogue();
+    return;
+  }
+
+  const gained = npcAffinityStore.gain(
+    currentNPC.id,
+    result.reward,
+    gameTime.day
+  );
+
+  updateDialogueAffinity();
+
+  if (gained > 0) {
+    dialogueAffinity.textContent += ` (+${gained})`;
+    saveOffice();
+  }
+
+  dialogueLines = result.lines;
+  dialogueIndex = 0;
+  typeDialogue();
+}
+
 async function startDialogue(npc) {
   if (isTalking || isDialogueLoading) {
     return;
@@ -1312,6 +3675,8 @@ async function startDialogue(npc) {
   const requestId = ++dialogueRequestId;
   isTalking = true;
   currentNPC = npc;
+  hideDialogueChoices();
+  updateDialogueAffinity();
 
   keys.clear();
 
@@ -1456,6 +3821,7 @@ function typeDialogue() {
 
 // 다음 대사
 function nextDialogue() {
+  if (dialogueChoiceOpen) return;
   if (!isTalking || isDialogueLoading) {
     return;
   }
@@ -1474,6 +3840,10 @@ function nextDialogue() {
   if (dialogueIndex >= dialogueLines.length) {
     const npc = currentNPC;
 
+    if (activeQuest?.dynamic) {
+      syncActiveQuest();
+    }
+
     const canReport =
       activeQuest &&
       activeQuest.stage === 1 &&
@@ -1482,6 +3852,10 @@ function nextDialogue() {
     const quest = npc && !activeQuest
       ? getQuestByNPC(npc.id)
       : null;
+
+    if (!canReport && !quest && showDialogueChoices()) {
+      return;
+    }
 
     endDialogue();
 
@@ -1502,6 +3876,8 @@ function nextDialogue() {
 
 // 대화 종료
 function endDialogue() {
+  hideDialogueChoices();
+  dialogueAffinity.hidden = true;
   dialogueRequestId++;
   isDialogueLoading = false;
 
@@ -1640,7 +4016,11 @@ function closeQuest() {
 questAccept.addEventListener('click', () => {
   if (!offeredQuest) return;
 
-  if (acceptQuest(offeredQuest.id)) {
+  const affinity = offeredQuest.executive
+    ? npcAffinityStore.get('ceo').score
+    : 0;
+
+  if (acceptQuest(offeredQuest.id, affinity)) {
     const npc = npcs.find(
       n => n.id === offeredQuest.npcId
     );
@@ -2049,6 +4429,21 @@ function reportQuest() {
   // 업무 완료 금액 지급
   career.money += quest.money;
 
+  if (quest.money > 0) {
+    const recorded = economyStore.record({
+      type: 'income',
+      category: 'mission',
+      amount: quest.money,
+      day: gameTime.day,
+      description: quest.title,
+      balance: career.money
+    });
+
+    if (!recorded) {
+      console.warn('[KANET] 업무 보상 기록 실패');
+    }
+  }
+
   playerProfile.money = career.money;
 
   localStorage.setItem(
@@ -2078,9 +4473,213 @@ function reportQuest() {
 const OFFICE_SAVE_KEY =
   'router-academy-office-v1';
 
+function useLoungeActivity(id) {
+  if (
+    !titleScreen.hidden ||
+    officeTransition.isActive() ||
+    isTalking ||
+    isComputerOpen ||
+    isQuestOpen ||
+    isRewardOpen ||
+    isPromotionOpen
+  ) {
+    return {
+      success: false,
+      reason: 'busy'
+    };
+  }
+
+  const result = useLounge({
+    id,
+    career,
+    conditionStore,
+    loungeStore,
+    mapId: officeMapManager.getCurrentMapId(),
+    day: gameTime.day,
+    hour: gameTime.hour,
+    minute: gameTime.minute,
+    save: createExpenseSave('coffee', LOUNGE_ACTIONS.find(action => action.id === id)?.name ?? id)
+  });
+
+  drawHUD();
+  updateConditionHUD();
+
+  return result;
+}
+
+function createExpenseSave(category, description) {
+  const previousMoney = career.money;
+  const previousEconomy = economyStore.serialize();
+
+  return function saveExpense() {
+    economyStore.restore(previousEconomy);
+
+    const amount = previousMoney - career.money;
+
+    if (amount === 0) {
+      return saveOffice();
+    }
+
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+      return false;
+    }
+
+    const recorded = economyStore.record({
+      type: 'expense',
+      category,
+      amount,
+      day: gameTime.day,
+      description,
+      balance: career.money
+    });
+
+    if (!recorded) return false;
+
+    try {
+      if (saveOffice() === true) {
+        return true;
+      }
+    } catch (error) {
+      console.warn('[KANET] 지출 저장 실패:', error);
+    }
+
+    economyStore.restore(previousEconomy);
+
+    return false;
+  };
+}
+
+function buyCafeteriaFood(id) {
+  if (
+    !titleScreen.hidden ||
+    officeTransition.isActive() ||
+    isComputerOpen ||
+    isRewardOpen ||
+    isPromotionOpen ||
+    isQuestOpen
+  ) {
+    return {
+      success: false,
+      reason: 'busy'
+    };
+  }
+
+  const result = purchaseFood({
+    id,
+    career,
+    conditionStore,
+    mapId: officeMapManager.getCurrentMapId(),
+    hour: gameTime.hour,
+    minute: gameTime.minute,
+    save: createExpenseSave('cafeteria', CAFETERIA_MENU.find(food => food.id === id)?.name ?? id)
+  });
+
+  drawHUD();
+  updateConditionHUD();
+
+  return result;
+}
+
+function getCurrentMinigames() {
+  return getMinigamesByMap(
+    officeMapManager.getCurrentMap().id
+  );
+}
+
+function startOfficeMinigame(id) {
+  if (!canOpenEconomy() || !careerPanel.hidden) {
+    return {
+      success: false,
+      reason: 'gameplay-blocked'
+    };
+  }
+
+  if (!economyPanel.hidden) {
+    return {
+      success: false,
+      reason: 'gameplay-blocked'
+    };
+  }
+
+  const available = getCurrentMinigames();
+
+  const game = available.find(
+    item => item.id === id
+  );
+
+  if (!game) {
+    return {
+      success: false,
+      reason: 'wrong-map'
+    };
+  }
+
+  const result = minigameStore.start({
+    id,
+    mapId: game.mapId,
+    day: gameTime.day
+  });
+
+  if (result.success) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+  }
+
+  return result;
+}
+
+function cancelOfficeMinigame(token) {
+  const cancelled = minigameStore.cancel(token);
+
+  if (cancelled) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+  }
+
+  return cancelled;
+}
+
+function finishOfficeMinigame(token, score) {
+  const result = settleMinigameResult({
+    minigameStore,
+    economyStore,
+    career,
+    token,
+    score,
+    mapId: officeMapManager.getCurrentMap().id,
+    day: gameTime.day,
+    save: saveOffice
+  });
+
+  if (result.success || result.sessionClosed) {
+    keys.clear();
+    player.moving = false;
+    player.walkFrame = 0;
+
+    drawHUD();
+  }
+
+  if (result.success) {
+    return result;
+  }
+
+  if (
+    result.sessionClosed &&
+    !result.rollbackSaved
+  ) {
+    console.warn(
+      '[KANET] 미니게임 저장 복구 실패'
+    );
+  }
+
+  return result;
+}
+
 function saveOffice() {
   if (!playerProfile || !titleScreen.hidden) {
-    return;
+    return false;
   }
 
   const data = {
@@ -2094,6 +4693,15 @@ function saveOffice() {
     },
 
     gameTime: { ...gameTime },
+    npcAffinity: npcAffinityStore.serialize(),
+    meetings: meetingStore.serialize(),
+    condition: conditionStore.serialize(),
+    lounge: loungeStore.serialize(),
+    restroom: restroomStore.serialize(),
+    economy: economyStore.serialize(),
+    minigames: minigameStore.serialize(),
+    executiveAwards: executiveAwardStore.serialize(),
+    executiveAwardDataValid,
 
     money: career.money
   };
@@ -2112,8 +4720,10 @@ function saveOffice() {
       JSON.stringify(playerProfile)
     );
 
+    return true;
   } catch (error) {
     console.error('게임 저장 실패:', error);
+    return false;
   }
 }
 
@@ -2130,6 +4740,19 @@ function loadOffice() {
     ) {
       return;
     }
+
+    npcAffinityStore.restore(saved.npcAffinity ?? null);
+    meetingStore.restore(saved.meetings ?? null);
+    conditionStore.restore(saved.condition ?? null);
+    loungeStore.restore(saved.lounge ?? null);
+    restroomStore.restore(saved.restroom ?? null);
+    economyStore.restore(saved.economy ?? null);
+    minigameStore.restore(saved.minigames ?? null);
+
+    executiveAwardDataValid =
+      executiveAwardStore.restore(
+        saved.executiveAwards ?? null
+      ) && saved.executiveAwardDataValid !== false;
 
     const restoredMap =
       officeMapManager.restore(saved.map ?? null);
@@ -2211,7 +4834,8 @@ function getCurrentMapSafeSpawn() {
     lounge: LOUNGE_SPAWN,
     cafeteria: CAFETERIA_SPAWN,
     restroom: RESTROOM_SPAWN,
-    lobby: LOBBY_SPAWN
+    lobby: LOBBY_SPAWN,
+    'ceo-office': CEO_OFFICE_SPAWN
   };
 
   return {
@@ -2249,7 +4873,12 @@ const rewardConfirm =
 let isRewardOpen = false;
 
 function showReward(quest) {
+  if (isRewardOpen) return;
+
   isRewardOpen = true;
+
+  conditionStore.apply('work');
+  saveOffice();
 
   keys.clear();
 
@@ -2347,6 +4976,96 @@ const promotionConfirm =
 let isPromotionOpen = false;
 let pendingPromotion = null;
 
+function renderPromotionDetails(oldRank, newRank) {
+  const section = document.getElementById(
+    'promotion-details'
+  );
+
+  const list = document.getElementById(
+    'promotion-unlocks'
+  );
+
+  list.replaceChildren();
+
+  const details = getPromotionDetails(
+    oldRank.id,
+    newRank.id,
+    career.xp
+  );
+
+  section.hidden = !details;
+
+  if (!details) return false;
+
+  document.getElementById(
+    'promotion-levels'
+  ).textContent =
+    details.levelsGained > 1
+      ? `${details.levelsGained}단계 특별 승진`
+      : '새로운 직급 달성';
+
+  document.getElementById(
+    'promotion-salary-change'
+  ).textContent =
+    `+${formatEconomyMoney(details.salaryIncrease)}`;
+
+  document.getElementById(
+    'promotion-difficulty-change'
+  ).textContent =
+    details.difficultyIncrease > 0
+      ? `★ ${details.oldDifficulty} → ${details.newDifficulty}`
+      : `★ ${details.newDifficulty} 유지`;
+
+  document.getElementById(
+    'promotion-current-xp'
+  ).textContent =
+    `${details.currentXP.toLocaleString('ko-KR')} XP`;
+
+  for (const permission of details.unlockedPermissions) {
+    const row = document.createElement('li');
+
+    row.className = 'promotion-unlock-item';
+
+    const mark = document.createElement('span');
+    mark.className = 'promotion-unlock-mark';
+    mark.textContent = '✓';
+
+    const label = document.createElement('span');
+    label.textContent = permission.label;
+
+    row.append(mark, label);
+    list.appendChild(row);
+  }
+
+  if (details.unlockedPermissions.length === 0) {
+    const empty = document.createElement('li');
+
+    empty.textContent = '기존 업무 권한 유지';
+    list.appendChild(empty);
+  }
+
+  document.getElementById(
+    'promotion-unlock-count'
+  ).textContent =
+    `${details.unlockedPermissions.length}개 해금`;
+
+  document.getElementById(
+    'promotion-next-rank'
+  ).textContent =
+    details.isMaxRank
+      ? '최고 직급 달성'
+      : details.nextRank;
+
+  document.getElementById(
+    'promotion-next-xp'
+  ).textContent =
+    details.isMaxRank
+      ? '모든 직급 및 업무 권한 해금 완료'
+      : `다음 승진까지 ${details.remainingXP.toLocaleString('ko-KR')} XP`;
+
+  return true;
+}
+
 function showPromotion(oldRank, newRank) {
   isPromotionOpen = true;
 
@@ -2374,7 +5093,15 @@ function showPromotion(oldRank, newRank) {
     `새로운 일급: ₩${newRank.salary.toLocaleString()}\n` +
     `업무 난이도: ${'★'.repeat(newRank.difficulty)}${'☆'.repeat(5 - newRank.difficulty)}`;
 
+  renderPromotionDetails(oldRank, newRank);
+
   promotionOverlay.hidden = false;
+
+  document.getElementById(
+    'promotion-window'
+  ).scrollTop = 0;
+
+  promotionConfirm.focus();
 }
 
 function closePromotion() {
@@ -2409,6 +5136,15 @@ function resetGameProgress() {
   // 기존 업무 및 저장 데이터 초기화
   localStorage.removeItem('router-academy-v1');
   localStorage.removeItem(OFFICE_SAVE_KEY);
+  npcAffinityStore.reset();
+    meetingStore.reset();
+    conditionStore.reset();
+    loungeStore.reset();
+    restroomStore.reset();
+    economyStore.reset();
+    minigameStore.reset();
+    executiveAwardStore.reset();
+    executiveAwardDataValid = true;
 
   resetQuests();
 
@@ -2961,6 +5697,11 @@ function enterHallwayMap(destination, previousMap) {
   let spawn;
 
   if (
+    destination === 'ceo-office' &&
+    previousMap === 'hallway'
+  ) {
+    spawn = { ...CEO_OFFICE_SPAWN };
+  } else if (
     destination === 'lobby' &&
     previousMap === 'hallway'
   ) {
@@ -2977,7 +5718,7 @@ function enterHallwayMap(destination, previousMap) {
     spawn = { ...RESTROOM_SPAWN };
   } else if (
     destination === 'hallway' &&
-    ['cafeteria', 'restroom', 'lobby'].includes(previousMap)
+    ['cafeteria', 'restroom', 'lobby', 'ceo-office'].includes(previousMap)
   ) {
     spawn = getFacilityReturnSpawn(previousMap);
   } else if (
@@ -3572,6 +6313,10 @@ function getFacilityReturnSpawn(mapId) {
   }
 
   return { ...HALLWAY_SPAWN };
+}
+
+function isCEOOfficeMap() {
+  return officeMapManager.getCurrentMapId() === 'ceo-office';
 }
 
 function isLobbyMap() {

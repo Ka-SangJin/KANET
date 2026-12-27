@@ -1,3 +1,12 @@
+import { createExecutiveAwardStore } from '../src/executive-awards.mjs';
+import { createAffinityStore } from '../src/npc-affinity.mjs';
+import { createMeetingStore } from '../src/meeting-system.mjs';
+import { createConditionStore } from '../src/condition-system.mjs';
+import { createLoungeStore } from '../src/lounge-system.mjs';
+import { createRestroomStore } from '../src/restroom-system.mjs';
+import { createEconomyStore } from '../src/economy-system.mjs';
+import { createMinigameStore } from '../src/minigame-system.mjs';
+import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +27,8 @@ const maps = [
   'lounge',
   'cafeteria',
   'restroom',
-  'lobby'
+  'lobby',
+  'ceo-office'
 ];
 
 function manager(initialMap = 'office') {
@@ -146,7 +156,17 @@ function restorePlayer(saved, collision = () => false) {
     direction: 'down'
   };
 
+  const restoreErrors = [];
+
   const context = vm.createContext({
+    npcAffinityStore: createAffinityStore(),
+    meetingStore: createMeetingStore(),
+    conditionStore: createConditionStore(),
+    loungeStore: createLoungeStore(),
+    restroomStore: createRestroomStore(),
+    economyStore: createEconomyStore(),
+    minigameStore: createMinigameStore(),    executiveAwardStore: createExecutiveAwardStore(),    executiveAwardDataValid: true,
+    minigamePanel: { hidden: true },
     player,
     playerProfile: { nickname: 'Tester' },
     OFFICE_SAVE_KEY: 'test',
@@ -161,6 +181,7 @@ function restorePlayer(saved, collision = () => false) {
     CAFETERIA_SPAWN: spawn,
     RESTROOM_SPAWN: spawn,
     LOBBY_SPAWN: spawn,
+    CEO_OFFICE_SPAWN: spawn,
     checkCollision: collision,
     isOutsideOfficeMap: () =>
       map.getCurrentMapId() !== 'office',
@@ -169,7 +190,12 @@ function restorePlayer(saved, collision = () => false) {
     gameTime: { day: 1 },
     career: { money: 100 },
     loadCareer() {},
-    console
+    console: {
+      ...console,
+      error(...args) {
+        restoreErrors.push(args.map(String).join(' '));
+      }
+    }
   });
 
   vm.runInContext(
@@ -177,6 +203,8 @@ function restorePlayer(saved, collision = () => false) {
     extract('loadOffice') + '\nloadOffice();',
     context
   );
+
+  assert.deepEqual(restoreErrors, []);
 
   return { player, map, context };
 }
@@ -243,4 +271,43 @@ test('Foreign profile save is ignored', () => {
 
   assert.equal(result.player.x, 394);
   assert.equal(result.context.career.money, 100);
+});
+test('CEO office player position survives restore', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    map: {
+      version: MAP_VERSION,
+      mapId: 'ceo-office'
+    },
+    player: {
+      x: 304,
+      y: 200,
+      direction: 'left'
+    }
+  }, checkCEOOfficeCollision);
+
+  assert.equal(result.map.getCurrentMapId(), 'ceo-office');
+  assert.equal(result.player.x, 304);
+  assert.equal(result.player.y, 200);
+  assert.equal(result.player.direction, 'left');
+});
+
+test('CEO office invalid saved position recovers', () => {
+  const result = restorePlayer({
+    nickname: 'Tester',
+    map: {
+      version: MAP_VERSION,
+      mapId: 'ceo-office'
+    },
+    player: {
+      x: -100,
+      y: -100,
+      direction: 'invalid'
+    }
+  }, checkCEOOfficeCollision);
+
+  assert.equal(result.map.getCurrentMapId(), 'ceo-office');
+  assert.equal(result.player.x, 304);
+  assert.equal(result.player.y, 102);
+  assert.equal(result.player.direction, 'down');
 });

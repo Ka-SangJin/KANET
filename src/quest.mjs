@@ -1,4 +1,10 @@
 import {
+  EXECUTIVE_MISSIONS,
+  getExecutiveMissionAccess
+} from './mission-generator.mjs';
+
+import { evaluateMissionAccess } from './career-permissions.mjs';
+import {
   createMissionDispatcher
 } from './mission-dispatcher.mjs';
 
@@ -124,12 +130,33 @@ function getCareerXP() {
   }
 }
 
+export function getQuestAccess(quest, xp = getCareerXP()) {
+  if (!quest) {
+    return {
+      allowed: false,
+      reason: 'invalid-mission'
+    };
+  }
+
+  return evaluateMissionAccess({
+    xp,
+    difficulty: quest.difficulty,
+    permission: quest.permission ?? null
+  });
+}
+
+function canAccessQuest(quest) {
+  return getQuestAccess(quest).allowed;
+}
+
 export function ensureDynamicQuest() {
   if (activeQuest || !isTrainingCompleted()) {
     return null;
   }
 
-  return dispatcher.dispatch(getCareerXP());
+  const quest = dispatcher.dispatch(getCareerXP());
+
+  return canAccessQuest(quest) ? quest : null;
 }
 
 export function syncActiveQuest() {
@@ -193,7 +220,59 @@ export function loadQuests() {
 }
 
 // NPC 업무 확인
+export function getExecutiveOffers(affinity = 0) {
+  const history = dispatcher.getExecutiveQuests();
+  const xp = getCareerXP();
+
+  return EXECUTIVE_MISSIONS.map(definition => {
+    const existing = history.find(
+      quest => quest.executiveType === definition.id
+    );
+
+    const access = getExecutiveMissionAccess(
+      definition.id, xp, affinity
+    );
+
+    let reason = access.allowed ? null : access.reason;
+
+    if (!isTrainingCompleted()) {
+      reason = 'training-required';
+    }
+
+    if (activeQuest || dispatcher.getActiveQuest()) {
+      reason = 'active-quest';
+    }
+
+    if (existing?.status === 'completed') {
+      reason = 'completed';
+    }
+
+    return {
+      ...definition,
+      allowed: reason === null,
+      reason,
+      status: existing?.status ?? 'new'
+    };
+  });
+}
+
+export function requestExecutiveQuest(id, affinity = 0) {
+  const offer = getExecutiveOffers(affinity)
+    .find(item => item.id === id);
+
+  if (!offer?.allowed) {
+    return null;
+  }
+
+  return dispatcher.dispatchExecutive(
+    id, getCareerXP(), affinity
+  );
+}
+
 export function getQuestByNPC(npcId) {
+  if (npcId === 'ceo') {
+    return null;
+  }
   if (activeQuest) {
     return null;
   }
@@ -202,7 +281,8 @@ export function getQuestByNPC(npcId) {
     .find(quest =>
       quest.npcId === npcId &&
       quest.status === 'available' &&
-      isQuestUnlocked(quest)
+      isQuestUnlocked(quest) &&
+      canAccessQuest(quest)
     );
 
   if (trainingQuest) {
@@ -215,11 +295,15 @@ export function getQuestByNPC(npcId) {
 
   ensureDynamicQuest();
 
-  return dispatcher.getQuestByNPC(npcId);
+  const dynamicQuest = dispatcher.getQuestByNPC(npcId);
+
+  return canAccessQuest(dynamicQuest)
+    ? dynamicQuest
+    : null;
 }
 
 // 업무 수락
-export function acceptQuest(questId) {
+export function acceptQuest(questId, affinity = 0) {
   if (activeQuest) {
     return false;
   }
@@ -230,7 +314,8 @@ export function acceptQuest(questId) {
   if (quest) {
     if (
       quest.status !== 'available' ||
-      !isQuestUnlocked(quest)
+      !isQuestUnlocked(quest) ||
+      !canAccessQuest(quest)
     ) {
       return false;
     }
@@ -247,6 +332,27 @@ export function acceptQuest(questId) {
 
   // 동적 미션
   if (!isTrainingCompleted()) {
+    return false;
+  }
+
+  const record = missionStore.get(questId);
+
+  if (
+    !record ||
+    record.status !== 'available' ||
+    !canAccessQuest(record)
+  ) {
+    return false;
+  }
+
+  if (
+    record.executive === true &&
+    !getExecutiveMissionAccess(
+      record.executiveType,
+      getCareerXP(),
+      affinity
+    ).allowed
+  ) {
     return false;
   }
 
@@ -373,4 +479,16 @@ function isQuestUnlocked(quest) {
   }
 
   return quests[quest.prerequisite]?.status === 'completed';
+}
+
+export function getExecutiveAwardProgress() {
+  const completed = dispatcher.getExecutiveQuests()
+    .filter(quest => quest.status === 'completed');
+
+  return {
+    trainingCompleted: isTrainingCompleted(),
+    completedMissions: new Set(
+      completed.map(quest => quest.executiveType)
+    ).size
+  };
 }

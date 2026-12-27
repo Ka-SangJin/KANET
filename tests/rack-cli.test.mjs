@@ -45,6 +45,7 @@ function createEnvironment(options = {}) {
   };
 
   const context = vm.createContext({
+    minigamePanel: { hidden: true },
     console: {
       log() {},
       error() {}

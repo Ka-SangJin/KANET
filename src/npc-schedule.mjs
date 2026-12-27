@@ -1,4 +1,16 @@
 const schedules = {
+  ceo: [
+    [0, 'ceo-office', 'standby'],
+    [9, 'ceo-office', 'executive'],
+    [10, 'meeting-room', 'meeting'],
+    [11, 'ceo-office', 'executive'],
+    [12, 'cafeteria', 'lunch'],
+    [13, 'ceo-office', 'executive'],
+    [15, 'hallway', 'patrol'],
+    [16, 'ceo-office', 'executive'],
+    [18, 'ceo-office', 'standby']
+  ],
+
   infra_engineer: [
     [0, 'server-room', 'standby'],
     [9, 'server-room', 'inspection'],
@@ -61,6 +73,7 @@ const schedules = {
 };
 
 export const ACTIVITY_LABELS = Object.freeze({
+  executive: '경영 업무 중',
   standby: '대기 중',
   inspection: '장비 점검 중',
   maintenance: '유지보수 중',

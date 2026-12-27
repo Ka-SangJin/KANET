@@ -19,8 +19,25 @@ import { checkMeetingRoomCollision } from './meeting-room.mjs';
 import { checkLoungeCollision } from './lounge.mjs';
 import { checkCafeteriaCollision } from './cafeteria.mjs';
 import { checkLobbyCollision } from './lobby.mjs';
+import { checkCEOOfficeCollision } from './ceo-office.mjs';
 
 const definitions = [
+  {
+    id: 'ceo',
+    mapId: 'ceo-office',
+    name: '가상진',
+    rank: '대표이사',
+    department: '경영진',
+    avatar: 0,
+    x: 304,
+    y: 160,
+    direction: 'down',
+    dialogue: [
+      'KANET에 오신 것을 환영합니다. 대표이사 가상진입니다.',
+      '우리 회사는 안정적인 네트워크 인프라를 가장 중요하게 생각합니다.',
+      '실력 있는 네트워크 엔지니어로 성장하기를 기대하겠습니다.'
+    ]
+  },
   {
     id: 'infra_engineer',
     mapId: 'server-room',
@@ -125,7 +142,8 @@ const collisionChecks = {
   'meeting-room': checkMeetingRoomCollision,
   lounge: checkLoungeCollision,
   cafeteria: checkCafeteriaCollision,
-  lobby: checkLobbyCollision
+  lobby: checkLobbyCollision,
+  'ceo-office': checkCEOOfficeCollision
 };
 
 function findSafePosition(npc) {
@@ -310,14 +328,52 @@ export function createRoomNPCStore() {
       const collision = (x, y) =>
         staticCollision(npc.mapId, x, y);
 
+      const dynamicCollision = (x, y) =>
+        collision(x, y) ||
+        occupied(npc, npc.mapId, x, y);
+
       if (!state.goal) {
+        let selectedPath = [];
+
         state.goal = findDoorApproach(
           leg.exit,
           collision,
           (x, y) => occupied(
             npc, npc.mapId, x, y
-          )
+          ),
+          (x, y) => {
+            const goal = { x, y };
+
+            if (
+              Math.hypot(
+                npc.x - x,
+                npc.y - y
+              ) <= 0.1
+            ) {
+              selectedPath = [];
+              return true;
+            }
+
+            selectedPath = findNPCPath(
+              npc,
+              goal,
+              dynamicCollision
+            );
+
+            if (!selectedPath.length) {
+              selectedPath = findNPCPath(
+                npc,
+                goal,
+                dynamicCollision,
+                { grid: 4 }
+              );
+            }
+
+            return selectedPath.length > 0;
+          }
         );
+
+        state.path = selectedPath;
 
         if (!state.goal) {
           state.retry = 1;
@@ -335,8 +391,17 @@ export function createRoomNPCStore() {
           state.path = findNPCPath(
             npc,
             state.goal,
-            collision
+            dynamicCollision
           );
+
+          if (!state.path.length) {
+            state.path = findNPCPath(
+              npc,
+              state.goal,
+              dynamicCollision,
+              { grid: 4 }
+            );
+          }
         }
 
         if (!state.path.length) {
@@ -349,9 +414,7 @@ export function createRoomNPCStore() {
           npc,
           state.path,
           dt,
-          (x, y) =>
-            collision(x, y) ||
-            occupied(npc, npc.mapId, x, y),
+          dynamicCollision,
           48
         );
 
@@ -447,6 +510,7 @@ export function createRoomNPCStore() {
 
       const stationary = [
         'standby',
+        'executive',
         'lunch',
         'break',
         'meeting',

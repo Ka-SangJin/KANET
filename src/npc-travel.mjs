@@ -7,7 +7,8 @@ export const NPC_TRAVEL_MAPS = Object.freeze([
   'lounge',
   'cafeteria',
   'restroom',
-  'lobby'
+  'lobby',
+  'ceo-office'
 ]);
 
 export function findMapRoute(from, to) {
@@ -75,7 +76,8 @@ export function getTravelLeg(from, to) {
 export function findDoorApproach(
   door,
   collision,
-  occupied = () => false
+  occupied = () => false,
+  reachable = () => true
 ) {
   if (
     !door ||
@@ -122,9 +124,11 @@ export function findDoorApproach(
         (a, b) => a.distance - b.distance
       );
 
-      const { x, y } = candidates[0];
-
-      return { x, y };
+      for (const { x, y } of candidates) {
+        if (reachable(x, y)) {
+          return { x, y };
+        }
+      }
     }
   }
 

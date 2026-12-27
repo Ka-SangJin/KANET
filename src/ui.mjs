@@ -1,3 +1,5 @@
+import { normalizeCareerProgress } from './meeting-system.mjs';
+
 import {
   createMissionStore
 } from './mission-store.mjs';
@@ -63,9 +65,13 @@ let progress = initialProgress();
 let selected = MISSIONS[0].id;
 
 try {
-  const stored = JSON.parse(
+  let stored = JSON.parse(
     localStorage.getItem(storageKey) || 'null'
   );
+
+  if (isWorkMode && stored !== null) {
+    stored = normalizeCareerProgress(stored);
+  }
 
   if (
     stored?.version === VERSION &&

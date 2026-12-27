@@ -22,11 +22,12 @@ const validMaps = [
   'lounge',
   'cafeteria',
   'restroom',
-  'lobby'
+  'lobby',
+  'ceo-office'
 ];
 
-test('Six NPC schedules', () => {
-  assert.equal(Object.keys(NPC_SCHEDULES).length, 6);
+test('Seven NPC schedules', () => {
+  assert.equal(Object.keys(NPC_SCHEDULES).length, 7);
 });
 
 for (const npc of ROOM_NPC_DEFINITIONS) {
@@ -90,7 +91,7 @@ for (const [id, hour, mapId, activity] of [
 test('Lunch gathering', () => {
   assert.equal(
     getScheduledNPCs('cafeteria', 12).length,
-    5
+    6
   );
 });
 
@@ -107,8 +108,8 @@ test('No NPC duplication between maps', () => {
       mapId => getScheduledNPCs(mapId, hour)
     );
 
-    assert.equal(all.length, 6);
-    assert.equal(new Set(all.map(n => n.id)).size, 6);
+    assert.equal(all.length, ROOM_NPC_DEFINITIONS.length);
+    assert.equal(new Set(all.map(n => n.id)).size, ROOM_NPC_DEFINITIONS.length);
   }
 });
 

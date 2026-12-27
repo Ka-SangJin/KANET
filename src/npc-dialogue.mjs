@@ -1,4 +1,9 @@
 const activityDialogues = {
+  executive: [
+    '회사의 네트워크 인프라 운영 현황을 검토하고 있습니다.',
+    '직원들이 성장할 수 있는 환경을 만드는 것도 제 역할입니다.'
+  ],
+
   standby: [
     '지금은 정규 업무 시간이 아니에요.',
     '급한 장애가 발생하면 바로 대응해야 합니다.'
@@ -76,6 +81,15 @@ const activityDialogues = {
 };
 
 const technicalTips = {
+  ceo: [
+    '좋은 엔지니어는 명령어보다 문제의 원리를 먼저 이해합니다.',
+    '안정적인 네트워크를 위해서는 장애 예방과 복구 계획이 중요합니다.',
+    '자동화와 모니터링을 활용하면 반복적인 업무를 줄일 수 있습니다.',
+    '기술력뿐 아니라 책임감과 의사소통 능력도 중요합니다.',
+    '작은 장애라도 해결 과정을 기록하면 회사의 자산이 됩니다.',
+    '실패한 작업에서도 배울 점을 찾아야 성장할 수 있습니다.'
+  ],
+
   infra_engineer: [
     'show ip interface brief로 인터페이스 상태를 확인해 보세요.',
     '라우팅 테이블은 show ip route로 확인할 수 있습니다.',
@@ -170,4 +184,137 @@ export function createContextualDialogue({
   }
 
   return [...new Set(lines)];
+}
+
+const casualDialogues = Object.freeze({
+  ceo: [
+    '회사 생활은 잘 적응하고 있나요?',
+    'KANET에서 많은 경험을 쌓고 훌륭한 엔지니어가 되길 바랍니다.'
+  ],
+
+  infra_engineer: [
+    '처음에는 저도 장비 설정이 어려웠어요.',
+    '경험이 쌓이면 장애 원인이 조금씩 보이기 시작합니다.'
+  ],
+
+  project_manager: [
+    '좋은 프로젝트는 팀원 간의 소통에서 시작해요.',
+    '어려운 일이 있으면 혼자 고민하지 마세요.'
+  ],
+
+  colleague: [
+    '오늘 업무는 좀 어때요?',
+    '나중에 휴게실에서 커피 한잔해요.'
+  ],
+
+  cafeteria_staff: [
+    '오늘도 열심히 일하시네요.',
+    '아무리 바빠도 식사는 거르지 마세요.'
+  ],
+
+  receptionist: [
+    '회사 생활에는 좀 적응하셨나요?',
+    '궁금한 시설이 있으면 언제든 물어보세요.'
+  ],
+
+  security: [
+    '오늘도 별다른 사고 없이 지나가면 좋겠네요.',
+    '안전한 근무 환경을 만드는 것이 제 일이죠.'
+  ]
+});
+
+export function getDialogueChoices(npc) {
+  if (!npc || !Object.hasOwn(casualDialogues, npc.id)) {
+    return [];
+  }
+
+  if (npc.activity === 'travel') {
+    return [
+      { id: 'close', label: '다음에 이야기하기' }
+    ];
+  }
+
+  const choices = [
+    { id: 'casual', label: '일상 대화하기' },
+    { id: 'work', label: '현재 업무 물어보기' }
+  ];
+
+  if (
+    Object.hasOwn(technicalTips, npc.id) &&
+    !['lunch', 'meeting', 'standby'].includes(npc.activity)
+  ) {
+    choices.push({
+      id: 'advice',
+      label: '네트워크 조언 구하기'
+    });
+  }
+
+  choices.push({
+    id: 'close',
+    label: '대화 종료'
+  });
+
+  return choices;
+}
+
+export function resolveDialogueChoice({
+  npc,
+  choice,
+  affinity = 0,
+  day = 1,
+  hour = 9
+} = {}) {
+  const available = getDialogueChoices(npc);
+
+  if (!available.some(option => option.id === choice)) {
+    return null;
+  }
+
+  if (choice === 'close') {
+    return {
+      close: true,
+      lines: [],
+      reward: null
+    };
+  }
+
+  let lines = [];
+
+  if (choice === 'casual') {
+    lines = [...casualDialogues[npc.id]];
+
+    if (affinity >= 80) {
+      lines.push('당신과 이야기하면 마음이 편해지네요.');
+    } else if (affinity >= 60) {
+      lines.push('당신은 믿을 수 있는 동료예요.');
+    } else if (affinity >= 30) {
+      lines.push('요즘 자주 이야기해서 좋네요.');
+    }
+  }
+
+  if (choice === 'work') {
+    lines = Object.hasOwn(activityDialogues, npc.activity)
+      ? [...activityDialogues[npc.activity]]
+      : ['지금은 다음 업무를 준비하고 있습니다.'];
+  }
+
+  if (choice === 'advice') {
+    const tip = getTechnicalTip(npc.id, day, hour);
+
+    lines = tip
+      ? [tip]
+      : ['기본부터 차근차근 확인해 보세요.'];
+
+    if (affinity >= 60) {
+      lines.push(
+        '문제가 해결되면 원인과 해결 방법을 따로 기록해 두세요.'
+      );
+    }
+  }
+
+  return {
+    close: false,
+    lines,
+    reward: choice
+  };
 }

@@ -40,8 +40,8 @@ test('Hallway 02 - room height', () => {
   assert.equal(HALLWAY_ROOM.height, 320);
 });
 
-test('Hallway 03 - seven doors', () => {
-  assert.equal(HALLWAY_DOORS.length, 7);
+test('Hallway 03 - eight doors', () => {
+  assert.equal(HALLWAY_DOORS.length, 8);
 });
 
 test('Hallway 04 - five obstacles', () => {
@@ -49,7 +49,7 @@ test('Hallway 04 - five obstacles', () => {
 });
 
 test('Hallway 05 - registered doors', () => {
-  assert.equal(getDoors('hallway').length, 7);
+  assert.equal(getDoors('hallway').length, 8);
 });
 
 test('Hallway 06 - valid spawn', () => {
@@ -116,7 +116,7 @@ test('Hallway 18 - all doors valid', () => {
 test('Hallway 19 - unique door IDs', () => {
   const ids = HALLWAY_DOORS.map(door => door.id);
 
-  assert.equal(new Set(ids).size, 7);
+  assert.equal(new Set(ids).size, 8);
 });
 
 test('Hallway 20 - valid destinations', () => {

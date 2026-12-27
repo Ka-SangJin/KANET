@@ -1,3 +1,7 @@
+import {
+  getExecutiveMissionAccess
+} from './mission-generator.mjs';
+
 
 import {
   createMissionStore
@@ -22,6 +26,14 @@ const REQUESTERS = [
 ];
 
 function getRequester(lab) {
+  if (lab.executive === true) {
+    return {
+      npcId: 'ceo',
+      name: '가상진 대표이사',
+      department: '경영진'
+    };
+  }
+
   switch (lab.templateId) {
     case 'link':
       return REQUESTERS[0];
@@ -68,6 +80,12 @@ export function createMissionDispatcher(
       money: record.money,
 
       dynamic: true,
+
+      ...(record.executive === true ? {
+        executive: true,
+        executiveType: record.executiveType
+      } : {}),
+
       prerequisite: null,
 
       status: record.status,
@@ -88,13 +106,47 @@ export function createMissionDispatcher(
       return toQuest(active);
     }
 
-    const available = store.list('available')[0];
+    const available = store.list('available')
+      .find(record => record.executive !== true);
 
     if (available) {
       return toQuest(available);
     }
 
     return toQuest(store.create(xp));
+  }
+
+  function dispatchExecutive(id, xp, affinity) {
+    if (!getExecutiveMissionAccess(id, xp, affinity).allowed) {
+      return null;
+    }
+
+    if (store.list('active').length > 0) {
+      return null;
+    }
+
+    const existing = store.list().find(record =>
+      record.executive === true &&
+      record.executiveType === id
+    );
+
+    if (existing) {
+      return existing.status === 'available'
+        ? toQuest(existing)
+        : null;
+    }
+
+    const record = store.createExecutive(
+      id, xp, affinity
+    );
+
+    return record ? toQuest(record) : null;
+  }
+
+  function getExecutiveQuests() {
+    return store.list()
+      .filter(record => record.executive === true)
+      .map(toQuest);
   }
 
   function getQuestByNPC(npcId) {
@@ -134,6 +186,8 @@ export function createMissionDispatcher(
 
   return {
     dispatch,
+    dispatchExecutive,
+    getExecutiveQuests,
     getQuestByNPC,
     acceptQuest,
     getActiveQuest,

@@ -12,23 +12,25 @@ import { checkMeetingRoomCollision } from '../src/meeting-room.mjs';
 import { checkLoungeCollision } from '../src/lounge.mjs';
 import { checkCafeteriaCollision } from '../src/cafeteria.mjs';
 import { checkLobbyCollision } from '../src/lobby.mjs';
+import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 
 const checks = {
   'server-room': checkServerRoomCollision,
   'meeting-room': checkMeetingRoomCollision,
   lounge: checkLoungeCollision,
   cafeteria: checkCafeteriaCollision,
-  lobby: checkLobbyCollision
+  lobby: checkLobbyCollision,
+  'ceo-office': checkCEOOfficeCollision
 };
 
-test('Six additional NPCs', () => {
-  assert.equal(ROOM_NPC_DEFINITIONS.length, 6);
+test('Seven additional NPCs', () => {
+  assert.equal(ROOM_NPC_DEFINITIONS.length, 7);
 });
 
 test('Unique NPC IDs', () => {
   assert.equal(
     new Set(ROOM_NPC_DEFINITIONS.map(n => n.id)).size,
-    6
+    ROOM_NPC_DEFINITIONS.length
   );
 });
 

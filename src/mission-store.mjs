@@ -1,6 +1,7 @@
 
 import {
-  generateMission
+  generateMission,
+  generateExecutiveMission
 } from './mission-generator.mjs';
 
 import {
@@ -62,13 +63,45 @@ export function createMissionStore(
 
   // 새로운 미션 생성 및 등록
   function create(xp = 0) {
+    return registerLab(generateMission(xp));
+  }
+
+  function createExecutive(id, xp, affinity) {
     refresh();
 
-    const lab = generateMission(xp);
+    const existing = Object.values(store.missions)
+      .find(record =>
+        record.executive === true &&
+        record.executiveType === id
+      );
+
+    if (existing) {
+      return null;
+    }
+
+    if (Object.values(store.missions).some(
+      record => record.status === 'active'
+    )) {
+      return null;
+    }
+
+    return registerLab(
+      generateExecutiveMission(id, xp, affinity)
+    );
+  }
+
+  function registerLab(lab) {
+    refresh();
 
     const record = {
       id: lab.id,
       templateId: lab.templateId,
+
+      ...(lab.executive === true ? {
+        executive: true,
+        executiveType: lab.executiveType,
+        requesterId: 'ceo'
+      } : {}),
       title: lab.title,
       difficulty: lab.difficulty,
       xp: lab.xp,
@@ -341,6 +374,7 @@ export function createMissionStore(
 
   return {
     create,
+    createExecutive,
     get,
     list,
     markAIStoryAttempt,

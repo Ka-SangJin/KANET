@@ -32,6 +32,7 @@ function setup(mapId, position, options = {}) {
   };
 
   const context = vm.createContext({
+    minigamePanel: { hidden: true },
     roomNPCStore: store,
     officeMapManager: {
       getCurrentMapId: () => mapId

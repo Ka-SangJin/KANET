@@ -20,8 +20,8 @@ function createWorld() {
   });
 }
 
-test('Map 01 - register nine maps', () => {
-  assert.equal(getAllMaps().length, 9);
+test('Map 01 - register ten maps', () => {
+  assert.equal(getAllMaps().length, 10);
 });
 
 test('Map 02 - default office', () => {
@@ -77,10 +77,10 @@ test('Map 10 - all connections bidirectional', () => {
   }
 });
 
-test('Map 11 - hallway has seven exits', () => {
+test('Map 11 - hallway has eight exits', () => {
   assert.equal(
     getConnectedMaps('hallway').length,
-    7
+    8
   );
 });
 

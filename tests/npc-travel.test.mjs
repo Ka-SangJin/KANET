@@ -18,6 +18,7 @@ import { checkLoungeCollision } from '../src/lounge.mjs';
 import { checkCafeteriaCollision } from '../src/cafeteria.mjs';
 import { checkRestroomCollision } from '../src/restroom.mjs';
 import { checkLobbyCollision } from '../src/lobby.mjs';
+import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 
 const checks = {
   hallway: checkHallwayCollision,
@@ -26,7 +27,8 @@ const checks = {
   lounge: checkLoungeCollision,
   cafeteria: checkCafeteriaCollision,
   restroom: checkRestroomCollision,
-  lobby: checkLobbyCollision
+  lobby: checkLobbyCollision,
+  'ceo-office': checkCEOOfficeCollision
 };
 
 for (const from of NPC_TRAVEL_MAPS) {

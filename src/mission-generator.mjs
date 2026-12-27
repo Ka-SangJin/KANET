@@ -448,3 +448,122 @@ export function generateMission(xp = 0) {
 
   return lab;
 }
+
+export const EXECUTIVE_MISSIONS = Object.freeze([
+  Object.freeze({
+    id: 'emergency',
+    title: '긴급 인프라 복구',
+    requiredXP: 1900,
+    requiredAffinity: 0,
+    routers: 4,
+    difficulty: 4,
+    xp: 1200,
+    money: 280000
+  }),
+  Object.freeze({
+    id: 'expansion',
+    title: '복합 네트워크 구축',
+    requiredXP: 4000,
+    requiredAffinity: 30,
+    routers: 5,
+    difficulty: 5,
+    xp: 1800,
+    money: 420000
+  }),
+  Object.freeze({
+    id: 'enterprise',
+    title: '전사 네트워크 설계',
+    requiredXP: 8000,
+    requiredAffinity: 30,
+    routers: 6,
+    difficulty: 5,
+    xp: 2500,
+    money: 600000
+  })
+]);
+
+export function getExecutiveMissionAccess(
+  id,
+  xp,
+  affinity
+) {
+  const mission = EXECUTIVE_MISSIONS.find(
+    item => item.id === id
+  );
+
+  if (
+    !mission ||
+    !Number.isSafeInteger(xp) ||
+    xp < 0 ||
+    !Number.isInteger(affinity) ||
+    affinity < 0 ||
+    affinity > 100
+  ) {
+    return {
+      allowed: false,
+      reason: 'invalid-state'
+    };
+  }
+
+  if (xp < mission.requiredXP) {
+    return {
+      allowed: false,
+      reason: 'rank-required',
+      requiredXP: mission.requiredXP
+    };
+  }
+
+  if (affinity < mission.requiredAffinity) {
+    return {
+      allowed: false,
+      reason: 'affinity-required',
+      requiredAffinity: mission.requiredAffinity
+    };
+  }
+
+  return { allowed: true };
+}
+
+export function generateExecutiveMission(
+  id,
+  xp,
+  affinity
+) {
+  const access = getExecutiveMissionAccess(
+    id, xp, affinity
+  );
+
+  if (!access.allowed) {
+    throw new Error(access.reason);
+  }
+
+  const definition = EXECUTIVE_MISSIONS.find(
+    item => item.id === id
+  );
+
+  const lab = createMultiRouterMission(
+    definition.routers
+  );
+
+  lab.id = createMissionId();
+  lab.executive = true;
+  lab.executiveType = id;
+  lab.requesterId = 'ceo';
+
+  lab.title = definition.title;
+
+  lab.brief =
+    '가상진 대표이사의 특별 업무입니다. ' +
+    `${definition.routers}개 라우터로 구성된 ` +
+    '네트워크의 장애를 복구하고 양방향 통신을 확보하세요.';
+
+  lab.difficulty = definition.difficulty;
+  lab.xp = definition.xp;
+  lab.money = definition.money;
+  lab.dynamic = true;
+  lab.completed = false;
+  lab.level = getRank(xp).name;
+  lab.createdAt = Date.now();
+
+  return lab;
+}

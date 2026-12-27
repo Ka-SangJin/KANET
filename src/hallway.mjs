@@ -98,6 +98,14 @@ export const HALLWAY_DOORS = Object.freeze([
     432,
     'bottom',
     '#e6cb8e'
+  ),
+
+  defineDoor(
+    'ceo-office',
+    '사장실',
+    528,
+    'bottom',
+    '#d7ad62'
   )
 ]);
 

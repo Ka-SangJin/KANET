@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createRoomNPCStore } from '../src/room-npcs.mjs';
+import { createRoomNPCStore, ROOM_NPC_DEFINITIONS } from '../src/room-npcs.mjs';
 import { getNPCSchedule } from '../src/npc-schedule.mjs';
 import { getDoors } from '../src/door-system.mjs';
 
@@ -11,6 +11,7 @@ import { checkMeetingRoomCollision } from '../src/meeting-room.mjs';
 import { checkLoungeCollision } from '../src/lounge.mjs';
 import { checkCafeteriaCollision } from '../src/cafeteria.mjs';
 import { checkLobbyCollision } from '../src/lobby.mjs';
+import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 
 const checks = {
   hallway: checkHallwayCollision,
@@ -18,7 +19,8 @@ const checks = {
   'meeting-room': checkMeetingRoomCollision,
   lounge: checkLoungeCollision,
   cafeteria: checkCafeteriaCollision,
-  lobby: checkLobbyCollision
+  lobby: checkLobbyCollision,
+  'ceo-office': checkCEOOfficeCollision
 };
 
 const maps = Object.keys(checks);
@@ -30,8 +32,8 @@ function getAll(store) {
 function validate(store, hour) {
   const all = getAll(store);
 
-  assert.equal(all.length, 6);
-  assert.equal(new Set(all.map(n => n.id)).size, 6);
+  assert.equal(all.length, ROOM_NPC_DEFINITIONS.length);
+  assert.equal(new Set(all.map(n => n.id)).size, ROOM_NPC_DEFINITIONS.length);
 
   for (const npc of all) {
     const expected = getNPCSchedule(npc.id, hour);
@@ -76,11 +78,11 @@ for (let hour = 0; hour < 24; hour += 0.25) {
   });
 }
 
-test('Five NPCs gather for lunch', () => {
+test('Six NPCs gather for lunch', () => {
   const store = createRoomNPCStore();
 
   assert.equal(store.syncSchedule(12), true);
-  assert.equal(store.getNPCs('cafeteria').length, 5);
+  assert.equal(store.getNPCs('cafeteria').length, 6);
 });
 
 test('Security patrol moves to hallway', () => {

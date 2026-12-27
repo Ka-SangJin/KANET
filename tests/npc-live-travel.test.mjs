@@ -201,7 +201,7 @@ test('Lunch travel completes for all employees', () => {
 
   assert.equal(
     store.getNPCs('cafeteria').length,
-    5
+    6
   );
 
   for (const id of ids) {
@@ -241,11 +241,12 @@ test('NPCs never duplicate across rooms', () => {
       'lounge',
       'cafeteria',
       'restroom',
-      'lobby'
+      'lobby',
+      'ceo-office'
     ].flatMap(map => store.getNPCs(map));
 
-    assert.equal(all.length, 6);
-    assert.equal(new Set(all.map(n => n.id)).size, 6);
+    assert.equal(all.length, 7);
+    assert.equal(new Set(all.map(n => n.id)).size, 7);
   }
 });
 
