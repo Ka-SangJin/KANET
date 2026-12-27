@@ -1,0 +1,143 @@
+const schedules = {
+  infra_engineer: [
+    [0, 'server-room', 'standby'],
+    [9, 'server-room', 'inspection'],
+    [12, 'cafeteria', 'lunch'],
+    [13, 'server-room', 'maintenance'],
+    [16, 'lounge', 'break'],
+    [16.5, 'server-room', 'inspection'],
+    [18, 'server-room', 'standby']
+  ],
+
+  project_manager: [
+    [0, 'meeting-room', 'standby'],
+    [9, 'meeting-room', 'planning'],
+    [10, 'meeting-room', 'meeting'],
+    [12, 'cafeteria', 'lunch'],
+    [13, 'meeting-room', 'planning'],
+    [15, 'meeting-room', 'meeting'],
+    [17, 'meeting-room', 'reporting'],
+    [18, 'meeting-room', 'standby']
+  ],
+
+  colleague: [
+    [0, 'lounge', 'standby'],
+    [9, 'server-room', 'inspection'],
+    [11, 'lounge', 'break'],
+    [11.5, 'server-room', 'maintenance'],
+    [12, 'cafeteria', 'lunch'],
+    [13, 'server-room', 'inspection'],
+    [15, 'lounge', 'break'],
+    [15.5, 'server-room', 'maintenance'],
+    [18, 'lounge', 'standby']
+  ],
+
+  cafeteria_staff: [
+    [0, 'cafeteria', 'standby'],
+    [9, 'cafeteria', 'preparation'],
+    [11, 'cafeteria', 'serving'],
+    [14, 'cafeteria', 'cleaning'],
+    [15, 'cafeteria', 'preparation'],
+    [18, 'cafeteria', 'standby']
+  ],
+
+  receptionist: [
+    [0, 'lobby', 'standby'],
+    [9, 'lobby', 'reception'],
+    [12, 'cafeteria', 'lunch'],
+    [13, 'lobby', 'reception'],
+    [18, 'lobby', 'standby']
+  ],
+
+  security: [
+    [0, 'lobby', 'security'],
+    [10, 'hallway', 'patrol'],
+    [10.5, 'lobby', 'security'],
+    [12.5, 'cafeteria', 'lunch'],
+    [13, 'lobby', 'security'],
+    [15, 'hallway', 'patrol'],
+    [15.5, 'lobby', 'security']
+  ]
+};
+
+export const ACTIVITY_LABELS = Object.freeze({
+  standby: '대기 중',
+  inspection: '장비 점검 중',
+  maintenance: '유지보수 중',
+  lunch: '식사 중',
+  break: '휴식 중',
+  planning: '업무 계획 중',
+  meeting: '회의 중',
+  reporting: '보고서 작성 중',
+  preparation: '식사 준비 중',
+  serving: '배식 중',
+  cleaning: '정리 중',
+  reception: '방문객 안내 중',
+  security: '보안 업무 중',
+  patrol: '순찰 중'
+});
+
+export const NPC_SCHEDULES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(schedules).map(([id, entries]) => [
+      id,
+      Object.freeze(entries.map(([hour, mapId, activity]) =>
+        Object.freeze({ hour, mapId, activity })
+      ))
+    ])
+  )
+);
+
+export function normalizeHour(hour) {
+  if (!Number.isFinite(hour)) return 0;
+  return ((hour % 24) + 24) % 24;
+}
+
+export function getNPCSchedule(id, hour) {
+  const entries = NPC_SCHEDULES[id];
+
+  if (!entries) return null;
+
+  const time = normalizeHour(hour);
+  let current = entries[0];
+
+  for (const entry of entries) {
+    if (entry.hour > time) break;
+    current = entry;
+  }
+
+  return {
+    id,
+    ...current,
+    label: ACTIVITY_LABELS[current.activity]
+  };
+}
+
+export function getScheduledNPCs(mapId, hour) {
+  return Object.keys(NPC_SCHEDULES)
+    .map(id => getNPCSchedule(id, hour))
+    .filter(entry => entry.mapId === mapId);
+}
+
+export function getScheduleChanges(previousHour, currentHour) {
+  const changes = [];
+
+  for (const id of Object.keys(NPC_SCHEDULES)) {
+    const previous = getNPCSchedule(id, previousHour);
+    const current = getNPCSchedule(id, currentHour);
+
+    if (
+      previous.mapId !== current.mapId ||
+      previous.activity !== current.activity
+    ) {
+      changes.push({
+        id,
+        previous,
+        current,
+        moved: previous.mapId !== current.mapId
+      });
+    }
+  }
+
+  return changes;
+}

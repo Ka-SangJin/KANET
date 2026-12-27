@@ -1,0 +1,146 @@
+import { getDoors } from './door-system.mjs';
+
+export const NPC_TRAVEL_MAPS = Object.freeze([
+  'hallway',
+  'server-room',
+  'meeting-room',
+  'lounge',
+  'cafeteria',
+  'restroom',
+  'lobby'
+]);
+
+export function findMapRoute(from, to) {
+  if (
+    !NPC_TRAVEL_MAPS.includes(from) ||
+    !NPC_TRAVEL_MAPS.includes(to)
+  ) return [];
+
+  if (from === to) return [from];
+
+  const queue = [[from]];
+  const visited = new Set([from]);
+
+  while (queue.length) {
+    const route = queue.shift();
+    const current = route.at(-1);
+
+    for (const door of getDoors(current)) {
+      const next = door.destination;
+
+      if (
+        !NPC_TRAVEL_MAPS.includes(next) ||
+        visited.has(next)
+      ) continue;
+
+      const nextRoute = [...route, next];
+
+      if (next === to) return nextRoute;
+
+      visited.add(next);
+      queue.push(nextRoute);
+    }
+  }
+
+  return [];
+}
+
+export function getTravelLeg(from, to) {
+  const route = findMapRoute(from, to);
+
+  if (route.length < 2) return null;
+
+  const nextMap = route[1];
+
+  const exit = getDoors(from).find(
+    door => door.destination === nextMap
+  );
+
+  const entrance = getDoors(nextMap).find(
+    door => door.destination === from
+  );
+
+  if (!exit || !entrance) return null;
+
+  return {
+    from,
+    nextMap,
+    destination: to,
+    exit,
+    entrance,
+    remaining: route.slice(1)
+  };
+}
+
+export function findDoorApproach(
+  door,
+  collision,
+  occupied = () => false
+) {
+  if (
+    !door ||
+    !Number.isFinite(door.interactionX) ||
+    !Number.isFinite(door.interactionY) ||
+    typeof collision !== 'function'
+  ) return null;
+
+  for (const radius of [68, 76, 84, 96, 112]) {
+    const candidates = [];
+
+    for (let angle = 0; angle < 360; angle += 15) {
+      const rad = angle * Math.PI / 180;
+
+      const x = Math.round(
+        door.interactionX - 16 +
+        Math.cos(rad) * radius
+      );
+
+      const y = Math.round(
+        door.interactionY - 44 +
+        Math.sin(rad) * radius
+      );
+
+      if (
+        x < 32 || x > 576 ||
+        y < 44 || y > 292 ||
+        collision(x, y) ||
+        occupied(x, y)
+      ) continue;
+
+      const distance = Math.hypot(
+        x + 16 - door.interactionX,
+        y + 44 - door.interactionY
+      );
+
+      if (distance < 64) continue;
+
+      candidates.push({ x, y, distance });
+    }
+
+    if (candidates.length) {
+      candidates.sort(
+        (a, b) => a.distance - b.distance
+      );
+
+      const { x, y } = candidates[0];
+
+      return { x, y };
+    }
+  }
+
+  return null;
+}
+
+export function createNPCTravelState(from, destination) {
+  const route = findMapRoute(from, destination);
+
+  if (route.length < 2) return null;
+
+  return {
+    destination,
+    route,
+    phase: 'approach',
+    path: [],
+    blockedTime: 0
+  };
+}

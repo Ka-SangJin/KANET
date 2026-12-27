@@ -1,4 +1,12 @@
 import {
+  createRoomNPCStore,
+  getRoomNPCDialogue,
+  drawRoomNPC
+} from './room-npcs.mjs';
+
+const roomNPCStore = createRoomNPCStore();
+
+import {
   LOBBY_SPAWN,
   drawLobby,
   checkLobbyCollision
@@ -667,6 +675,18 @@ expFill.title = nextRank
 
 // 화면 출력
 function render() {
+  if (
+    titleScreen.hidden &&
+    !isTalking &&
+    !officeTransition.isActive()
+  ) {
+    roomNPCStore.syncLiveSchedule(
+      gameTime.hour + gameTime.minute / 60,
+      officeMapManager.getCurrentMapId(),
+      player
+    );
+  }
+
   if (isOutsideOfficeMap()) {
     const drawCurrentRoom = isServerRoomMap()
       ? (context, character, drawPlayer) => {
@@ -699,15 +719,7 @@ function render() {
       ctx,
       player,
       () => {
-        drawCharacter(
-          ctx,
-          Math.round(player.x),
-          Math.round(player.y),
-          player.avatar,
-          2,
-          player.direction,
-          player.walkFrame
-        );
+        drawRoomCharacters();
       }
     );
 
@@ -957,6 +969,17 @@ window.addEventListener('blur', () => {
 // 플레이어 이동
 // =============================
 function checkCollision(x, y) {
+  if (
+    isOutsideOfficeMap() &&
+    roomNPCStore.collides(
+      officeMapManager.getCurrentMapId(),
+      x,
+      y
+    )
+  ) {
+    return true;
+  }
+
   if (isLobbyMap()) {
     return checkLobbyCollision(x, y);
   }
@@ -1118,11 +1141,7 @@ function updateGameTime(dt) {
 
 function updateInteraction() {
   if (isOutsideOfficeMap()) {
-    nearbyNPC = null;
-    interactionUI.hidden = true;
-
-    updateDoorInteraction();
-
+    updateRoomNPCInteraction();
     return;
   }
 
@@ -1228,7 +1247,19 @@ function gameLoop(currentTime) {
     updatePlayer(dt);
     if (!isOutsideOfficeMap()) {
       updateNPCs(dt, player, obstacles);
+    } else {
+      roomNPCStore.updateMovement(
+        dt,
+        officeMapManager.getCurrentMapId(),
+        player
+      );
     }
+    roomNPCStore.updateTravel(
+      dt,
+      officeMapManager.getCurrentMapId(),
+      player
+    );
+
     updateGameTime(dt);
   }
 
@@ -1320,7 +1351,17 @@ async function startDialogue(npc) {
   const nickname = playerProfile.nickname;
 
   try {
-    const lines = await prepareDialogue(
+    const roomLines = getRoomNPCDialogue(
+      npc.id,
+      nickname,
+      {
+        activity: npc.activity,
+        hour: gameTime.hour + gameTime.minute / 60,
+        day: gameTime.day
+      }
+    );
+
+    const lines = roomLines ?? await prepareDialogue(
       npc.id,
       nickname,
       () => {
@@ -2364,6 +2405,7 @@ function resetGameProgress() {
   serverSignalCache.invalidate();
 
   officeMapManager.reset();
+  roomNPCStore.reset();
   officeTransition.reset();
   updateMapTransitionOverlay();
 
@@ -2593,6 +2635,8 @@ function handleDoorInteraction(event) {
     return;
   }
 
+  if (isTalking) return;
+
   const door = getNearbyOfficeDoor();
 
   if (!door) {
@@ -2609,6 +2653,22 @@ function handleDoorInteraction(event) {
 
         if (device) {
           serverDevicePanel.open(device.id);
+          return;
+        }
+      }
+
+      if (
+        !event.repeat &&
+        canInteractWithDoor(getDoorInteractionState())
+      ) {
+        const npc = roomNPCStore.getNearbyNPC(
+          officeMapManager.getCurrentMapId(),
+          player
+        );
+
+        if (npc) {
+          roomNPCStore.facePlayer(npc, player);
+          startDialogue(npc);
         }
       }
     }
@@ -3519,4 +3579,85 @@ function getFacilityReturnSpawn(mapId) {
 
 function isLobbyMap() {
   return officeMapManager.getCurrentMapId() === 'lobby';
+}
+
+function drawRoomCharacters() {
+  const characters = roomNPCStore
+    .getNPCs(officeMapManager.getCurrentMapId())
+    .map(npc => ({
+      depth: npc.y + 48,
+      draw: () => drawRoomNPC(ctx, npc)
+    }));
+
+  characters.push({
+    depth: player.y + 48,
+    draw: () => drawCharacter(
+      ctx,
+      Math.round(player.x),
+      Math.round(player.y),
+      player.avatar,
+      2,
+      player.direction,
+      player.walkFrame
+    )
+  });
+
+  characters.sort((a, b) => a.depth - b.depth);
+
+  for (const character of characters) {
+    character.draw();
+  }
+}
+
+function updateRoomNPCInteraction() {
+  nearbyNPC = null;
+  nearbyComputer = null;
+  interactionUI.hidden = true;
+
+  // Doors and server equipment have priority.
+  if (updateDoorInteraction()) return;
+
+  if (
+    serverDevicePanel.isOpen() ||
+    officeTransition.isActive() ||
+    !canInteractWithDoor(getDoorInteractionState())
+  ) {
+    return;
+  }
+
+  const npc = roomNPCStore.getNearbyNPC(
+    officeMapManager.getCurrentMapId(),
+    player
+  );
+
+  if (!npc) return;
+
+  nearbyNPC = npc;
+
+  roomNPCStore.facePlayer(npc, player);
+
+  const name = npc.activityLabel
+    ? `${npc.name} ${npc.rank} · ${npc.activityLabel}`
+    : `${npc.name} ${npc.rank}`;
+
+  if (npcNameUI.textContent !== name) {
+    npcNameUI.textContent = name;
+  }
+
+  const bounds = canvas.getBoundingClientRect();
+
+  const scaleX = bounds.width / canvas.width;
+  const scaleY = bounds.height / canvas.height;
+
+  const screenX =
+    bounds.left + (npc.x + 16) * scaleX;
+
+  const screenY =
+    bounds.top + (npc.y - 24) * scaleY;
+
+  interactionUI.style.left = `${screenX}px`;
+  interactionUI.style.top =
+    `${Math.max(90, screenY)}px`;
+
+  interactionUI.hidden = false;
 }
