@@ -32,6 +32,8 @@ function setup(mapId, position, options = {}) {
   };
 
   const context = vm.createContext({
+    WORLD_WIDTH: 640,
+    WORLD_HEIGHT: 360,
     minigamePanel: { hidden: true },
     roomNPCStore: store,
     officeMapManager: {

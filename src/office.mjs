@@ -1,4 +1,14 @@
 import {
+  drawDeskHD,
+  drawComputerHD,
+  drawChairHD,
+  drawPlantHD,
+  drawServerHD,
+  drawCupHD,
+  drawPaperHD
+} from './furniture-hd.mjs';
+
+import {
   createExecutiveAwardStore,
   getExecutiveRankDialogue,
   settleExecutiveAward
@@ -257,6 +267,19 @@ const dynamicMissionStore = createMissionStore();
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
+const WORLD_WIDTH = 640;
+const WORLD_HEIGHT = 360;
+const RENDER_SCALE = 3;
+
+canvas.width = WORLD_WIDTH * RENDER_SCALE;
+canvas.height = WORLD_HEIGHT * RENDER_SCALE;
+
+ctx.setTransform(
+  RENDER_SCALE, 0,
+  0, RENDER_SCALE,
+  0, 0
+);
+
 ctx.imageSmoothingEnabled = false;
 
 const TILE = 32;
@@ -476,130 +499,37 @@ function drawDoor() {
 
 // 사무용 책상
 function drawDesk(x, y) {
-  // 그림자
-  rect(x + 3, y + 6, 96, 49, '#579bb2');
-
-  // 책상 다리
-  rect(x + 3, y + 40, 6, 12, '#493e45');
-  rect(x + 87, y + 40, 6, 12, '#493e45');
-
-  // 책상 외곽선
-  rect(x, y, 96, 46, '#3b3945');
-
-  // 책상 앞면
-  rect(x + 2, y + 35, 92, 9, '#a67c58');
-  rect(x + 2, y + 36, 92, 3, '#c5986c');
-
-  // 상판
-  rect(x + 2, y + 2, 92, 33, '#e9e5dc');
-  rect(x + 2, y + 2, 92, 2, '#ffffff');
-  rect(x + 2, y + 33, 92, 2, '#c7c3bf');
+  drawDeskHD(ctx, x, y);
 }
 
 // 컴퓨터
 function drawComputer(x, y) {
-  // 받침대
-  rect(x + 11, y + 17, 6, 5, '#424954');
-  rect(x + 6, y + 21, 16, 2, '#303843');
-
-  // 모니터
-  rect(x, y, 28, 19, '#252c38');
-  rect(x + 2, y + 2, 24, 15, '#435867');
-  rect(x + 3, y + 3, 22, 12, '#183746');
-
-  // 화면 속 코드
-  rect(x + 5, y + 5, 10, 1, '#55dbc0');
-  rect(x + 5, y + 8, 14, 1, '#65afda');
-  rect(x + 5, y + 11, 7, 1, '#55dbc0');
-
-  // 전원 LED
-  rect(x + 24, y + 16, 2, 1, '#67ff98');
-
-  // 키보드
-  rect(x + 1, y + 25, 26, 8, '#333943');
-  rect(x + 2, y + 26, 24, 6, '#747e89');
-
-  for (let i = 0; i < 7; i++) {
-    rect(x + 3 + i * 3, y + 27, 2, 2, '#bdc5ce');
-  }
-
-  rect(x + 8, y + 30, 11, 1, '#bdc5ce');
-
-  // 마우스
-  rect(x + 32, y + 25, 6, 8, '#343a45');
-  rect(x + 33, y + 26, 4, 6, '#a4adb8');
+  drawComputerHD(ctx, x, y);
 }
 
 // 사무용 의자
 function drawChair(x, y) {
-  rect(x + 2, y + 5, 24, 23, '#579bb2');
-
-  // 바퀴
-  rect(x + 12, y + 18, 4, 8, '#30394a');
-  rect(x + 4, y + 24, 20, 3, '#30394a');
-
-  // 좌석
-  rect(x, y, 28, 19, '#283447');
-  rect(x + 2, y + 2, 24, 15, '#506786');
-  rect(x + 4, y + 3, 20, 4, '#7189a8');
-
-  // 등받이
-  rect(x + 1, y + 12, 26, 11, '#263447');
-  rect(x + 3, y + 14, 22, 7, '#425a78');
+  drawChairHD(ctx, x, y);
 }
 
 // 커피잔
 function drawCup(x, y) {
-  rect(x + 8, y + 2, 4, 6, '#50505a');
-  rect(x + 9, y + 3, 2, 4, '#f5f1e7');
-
-  rect(x, y, 10, 10, '#49454c');
-  rect(x + 1, y + 1, 8, 8, '#ffffff');
-  rect(x + 2, y + 2, 6, 4, '#835337');
+  drawCupHD(ctx, x, y);
 }
 
 // 서류
 function drawPaper(x, y) {
-  rect(x + 3, y + 3, 15, 19, '#8b929b');
-  rect(x, y, 15, 19, '#666e7c');
-  rect(x + 1, y + 1, 13, 17, '#ffffff');
-
-  for (let i = 0; i < 4; i++) {
-    rect(x + 3, y + 4 + i * 3, 9, 1, '#a5b4c5');
-  }
+  drawPaperHD(ctx, x, y);
 }
 
 // 화분
 function drawPlant(x, y) {
-  rect(x, y + 15, 22, 14, '#914c37');
-  rect(x + 2, y + 17, 18, 10, '#c77d52');
-  rect(x - 2, y + 13, 26, 5, '#e0a16d');
-
-  // 잎사귀
-  rect(x + 5, y - 7, 12, 22, '#287252');
-  rect(x - 3, y, 12, 12, '#318c59');
-  rect(x + 13, y, 12, 12, '#318c59');
-  rect(x + 3, y - 3, 7, 9, '#57b873');
-  rect(x + 12, y - 5, 6, 9, '#75cf82');
-  rect(x + 7, y + 4, 8, 8, '#49a967');
+  drawPlantHD(ctx, x, y);
 }
 
 // 서버 랙
 function drawServer(x, y) {
-  rect(x + 3, y + 4, 32, 44, '#579bb2');
-  rect(x, y, 32, 44, '#202b39');
-  rect(x + 2, y + 2, 28, 40, '#445365');
-
-  for (let i = 0; i < 4; i++) {
-    const sy = y + 4 + i * 9;
-
-    rect(x + 4, sy, 24, 7, '#1d2935');
-    rect(x + 6, sy + 2, 11, 1, '#66798a');
-    rect(x + 6, sy + 4, 11, 1, '#66798a');
-
-    rect(x + 21, sy + 2, 2, 2, '#54f399');
-    rect(x + 25, sy + 2, 2, 2, '#ffc85a');
-  }
+  drawServerHD(ctx, x, y);
 }
 
 // 가구 전체 출력
@@ -796,7 +726,7 @@ function render() {
     return;
   }
 
-  rect(0, 0, canvas.width, canvas.height, '#172332');
+  rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, '#172332');
 
   drawFloor();
   drawWalls();
@@ -1302,8 +1232,8 @@ function updateInteraction() {
   // Canvas 좌표를 실제 브라우저 좌표로 변환
   const bounds = canvas.getBoundingClientRect();
 
-  const scaleX = bounds.width / canvas.width;
-  const scaleY = bounds.height / canvas.height;
+  const scaleX = bounds.width / WORLD_WIDTH;
+  const scaleY = bounds.height / WORLD_HEIGHT;
 
   const screenX =
     bounds.left + (nearbyNPC.x + 16) * scaleX;
@@ -3704,7 +3634,8 @@ async function startDialogue(npc) {
     npc.avatar,
     4,
     'down',
-    0
+    0,
+    npc.id
   );
 
   isDialogueLoading = true;
@@ -5259,8 +5190,8 @@ function updateDoorInteraction() {
       if (device) {
         const bounds = canvas.getBoundingClientRect();
 
-        const scaleX = bounds.width / canvas.width;
-        const scaleY = bounds.height / canvas.height;
+        const scaleX = bounds.width / WORLD_WIDTH;
+        const scaleY = bounds.height / WORLD_HEIGHT;
 
         const screenX =
           bounds.left + (player.x + 16) * scaleX;
@@ -5301,8 +5232,8 @@ function updateDoorInteraction() {
 
   const bounds = canvas.getBoundingClientRect();
 
-  const scaleX = bounds.width / canvas.width;
-  const scaleY = bounds.height / canvas.height;
+  const scaleX = bounds.width / WORLD_WIDTH;
+  const scaleY = bounds.height / WORLD_HEIGHT;
 
   const screenX =
     bounds.left + door.interactionX * scaleX;
@@ -6390,8 +6321,8 @@ function updateRoomNPCInteraction() {
 
   const bounds = canvas.getBoundingClientRect();
 
-  const scaleX = bounds.width / canvas.width;
-  const scaleY = bounds.height / canvas.height;
+  const scaleX = bounds.width / WORLD_WIDTH;
+  const scaleY = bounds.height / WORLD_HEIGHT;
 
   const screenX =
     bounds.left + (npc.x + 16) * scaleX;

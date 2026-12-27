@@ -856,6 +856,7 @@ export function drawRoomNPC(ctx, npc) {
     npc.avatar,
     2,
     npc.direction,
-    npc.walkFrame
+    npc.walkFrame,
+    npc.id
   );
 }

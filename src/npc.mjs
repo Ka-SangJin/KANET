@@ -74,7 +74,8 @@ export function drawNPC(ctx, npc) {
     npc.avatar,
     2,
     npc.direction,
-    npc.walkFrame
+    npc.walkFrame,
+    npc.id
   );
 
   const state = getNPCQuestState(npc.id);

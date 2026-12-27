@@ -161,6 +161,7 @@ if (isDeploy) {
     'mobile-lab.mjs',
     'mobile-lab.css',
     'office.mjs',
+    'furniture-hd.mjs',
     'pwa-client.mjs',
     'pwa.css',
     'map-manager.mjs',
