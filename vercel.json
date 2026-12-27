@@ -1,7 +1,17 @@
-
 {
-  "framework": null,
-  "buildCommand": "npm run build:deploy",
-  "outputDirectory": "dist",
-  "cleanUrls": false
+    "framework":  null,
+    "buildCommand":  "npm run build:deploy",
+    "outputDirectory":  "dist",
+    "cleanUrls":  false,
+    "headers":  [
+                    {
+                        "headers":  [
+                                        {
+                                            "key":  "Cache-Control",
+                                            "value":  "no-cache, no-store, must-revalidate"
+                                        }
+                                    ],
+                        "source":  "/sw.js"
+                    }
+                ]
 }

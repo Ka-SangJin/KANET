@@ -1,0 +1,56 @@
+#kanet-pwa-panel {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(560px, 92vw);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px;
+  box-sizing: border-box;
+  background: rgba(12, 20, 34, 0.94);
+  border: 1px solid #40536d;
+  border-radius: 10px;
+  color: #cbd5e1;
+  font: 12px/1.5 system-ui, sans-serif;
+}
+
+#kanet-pwa-panel [data-online="true"],
+#kanet-pwa-panel [data-ready="true"] {
+  color: #86efac;
+}
+
+#kanet-pwa-panel [data-online="false"] {
+  color: #fbbf24;
+}
+
+#kanet-pwa-panel button {
+  padding: 6px 10px;
+  border: 1px solid #52647c;
+  border-radius: 5px;
+  background: #24354b;
+  color: #f1f5f9;
+  font: inherit;
+  cursor: pointer;
+}
+
+#kanet-pwa-panel button[hidden] {
+  display: none !important;
+}
+
+#kanet-pwa-panel button:disabled {
+  opacity: 0.5;
+}
+
+@media (max-height: 500px) {
+  #kanet-pwa-panel {
+    bottom: 4px;
+    padding: 4px;
+    font-size: 10px;
+    gap: 4px;
+  }
+}

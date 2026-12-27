@@ -1,8 +1,32 @@
+import { createLocalHint, isOffline } from './offline-mentor.mjs';
+
 const API_URL = '/api/gemini';
 
 const REQUEST_TIMEOUT = 30000;
 
 async function requestAI(type, context) {
+  if (isOffline()) {
+    return {
+      success: false,
+      text: null,
+      source: null,
+      status: null,
+      reason: 'offline',
+      error: '오프라인 상태입니다.'
+    };
+  }
+
+  const controller = new AbortController();
+
+  const disconnect = () => controller.abort();
+
+  globalThis.addEventListener?.('offline', disconnect);
+
+  const timer = setTimeout(
+    () => controller.abort(),
+    REQUEST_TIMEOUT
+  );
+
   try {
     const response = await fetch(API_URL, {
       method: 'POST',
@@ -11,9 +35,7 @@ async function requestAI(type, context) {
         'Content-Type': 'application/json'
       },
 
-      signal: AbortSignal.timeout(
-        REQUEST_TIMEOUT
-      ),
+      signal: controller.signal,
 
       body: JSON.stringify({
         type,
@@ -120,6 +142,9 @@ async function requestAI(type, context) {
         ? 'AI 분석 시간이 초과되었습니다.'
         : 'AI 서버에 연결할 수 없습니다.'
     };
+  } finally {
+    clearTimeout(timer);
+    globalThis.removeEventListener?.('offline', disconnect);
   }
 }
 
@@ -135,10 +160,29 @@ export async function generateMissionStory(
 export async function generateHint(
   context
 ) {
-  return requestAI(
+  const result = await requestAI(
     'hint',
     context
   );
+
+  if (result.success) {
+    return result;
+  }
+
+  const text = createLocalHint(context);
+
+  if (!text) {
+    return result;
+  }
+
+  return {
+    success: true,
+    source: 'local',
+    text,
+    status: result.status,
+    reason: result.reason ?? 'ai-unavailable',
+    error: null
+  };
 }
 
 export async function generateReview(

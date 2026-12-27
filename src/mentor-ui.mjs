@@ -640,7 +640,7 @@ export function createMentorUI({
 
         currentResult = savedResult;
 
-        displayedSource = 'gemini';
+        displayedSource = savedResult.source;
 
         markOutdated();
 

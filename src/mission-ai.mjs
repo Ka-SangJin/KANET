@@ -1,3 +1,5 @@
+import { isOffline } from './offline-mentor.mjs';
+
 
 import {
   generateMissionStory
@@ -89,7 +91,7 @@ export async function prepareMissionStory(
         return record.aiStory;
       }
 
-      if (record.aiStoryAttempted) {
+      if (record.aiStoryAttempted || isOffline()) {
         return fallback;
       }
 

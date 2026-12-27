@@ -732,7 +732,25 @@ export function createReviewUI({
           }
         }
 
-        showAIError(message);
+        if (result.reason === 'offline') {
+          displayedSource = 'local';
+
+          setAIStatus(
+            '오프라인 자체 평가',
+            'success'
+          );
+
+          setAIMessage(
+            '인터넷 연결 없이도 위의 업무 점수, 강점, 개선 사항 및 추천 명령어를 확인할 수 있습니다. 연결 복구 후 AI 평가를 요청하세요.',
+            'success'
+          );
+
+          setAISource(
+            '게임 엔진 기반 자체 평가'
+          );
+        } else {
+          showAIError(message);
+        }
 
         return result;
       }

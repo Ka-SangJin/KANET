@@ -1,3 +1,5 @@
+import { buildOfflineSupport } from './pwa-build.mjs';
+
 
 import {
   readFileSync,
@@ -136,6 +138,7 @@ if (isDeploy) {
 
   const sourceFiles = [
     'ai-client.mjs',
+    'offline-mentor.mjs',
     'ai-dialogue.mjs',
     'career.mjs',
     'command-history.mjs',
@@ -158,6 +161,8 @@ if (isDeploy) {
     'mobile-lab.mjs',
     'mobile-lab.css',
     'office.mjs',
+    'pwa-client.mjs',
+    'pwa.css',
     'map-manager.mjs',
     'hallway.mjs',
     'server-room.mjs',
@@ -179,6 +184,7 @@ if (isDeploy) {
     'minigame-cabling.mjs',
     'minigame-diagnosis.mjs',
     'minigame-security.mjs',
+    'minigame-hallway.mjs',
     'lounge.mjs',
     'facility-room.mjs',
     'cafeteria.mjs',
@@ -250,6 +256,25 @@ if (isDeploy) {
 
   console.log('');
   console.log('====================================');
+  copyFileSync(
+    resolvePath('manifest.webmanifest'),
+    resolvePath('dist/manifest.webmanifest')
+  );
+
+  cpSync(
+    resolvePath('icons/'),
+    resolvePath('dist/icons/'),
+    { recursive: true }
+  );
+
+  const offline = buildOfflineSupport(
+    fileURLToPath(dist),
+    read('tools/sw-template.js')
+  );
+
+  console.log(` Offline version: ${offline.version}`);
+  console.log(` Offline assets: ${offline.files.length}`);
+
   console.log(' KANET Deployment Build');
   console.log('====================================');
   console.log(' Static output: dist/');

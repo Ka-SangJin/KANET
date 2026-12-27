@@ -14,6 +14,7 @@ import {
 } from './quest.mjs';
 
 import { createSecurityController } from './minigame-security.mjs';
+import { createHallwayController } from './minigame-hallway.mjs';
 import { createDiagnosisController } from './minigame-diagnosis.mjs';
 import { createCablingController } from './minigame-cabling.mjs';
 import { createQuizController } from './minigame-quiz.mjs';
@@ -1512,6 +1513,7 @@ registerMinigameController('cafeteria-order', createCafeteriaController);
 registerMinigameController('lounge-memory', createMemoryController);
 registerMinigameController('lounge-coffee', createCoffeeController);
 registerMinigameController('lobby-security', createSecurityController);
+registerMinigameController('hallway-event', createHallwayController);
 registerMinigameController('server-diagnosis', createDiagnosisController);
 registerMinigameController('server-cabling', createCablingController);
 registerMinigameController('meeting-quiz', createQuizController);
