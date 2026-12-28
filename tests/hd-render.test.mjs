@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { renderOfficeFrame } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(
@@ -31,24 +32,23 @@ test('Canvas transformation configured', () => {
 });
 
 test('Logical background dimensions preserved', () => {
-  assert.ok(source.includes(
-    "rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT, '#172332');"
-  ));
+  const {background, width, height} = renderOfficeFrame(source);
+  assert.equal(width, 640);
+  assert.equal(height, 360);
+  assert.deepEqual(background, [[0, 0, width, height, '#172332']]);
 });
 
-test('All four interaction coordinate systems preserved', () => {
+test('All five interaction coordinate systems preserved', () => {
   assert.equal(
     [...source.matchAll(
       /bounds\.width \/ WORLD_WIDTH/g
-    )].length,
-    4
+    )].length, 5
   );
 
   assert.equal(
     [...source.matchAll(
       /bounds\.height \/ WORLD_HEIGHT/g
-    )].length,
-    4
+    )].length, 5
   );
 });
 

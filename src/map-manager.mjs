@@ -12,7 +12,9 @@ export const MAP_IDS = Object.freeze({
   RESTROOM: 'restroom',
   LOBBY: 'lobby',
   CEO_OFFICE: 'ceo-office',
-  OUTSIDE: 'outside'
+  OUTSIDE: 'outside',
+  CAFE: 'cafe',
+  HOME: 'home'
 });
 
 function defineMap(id, name, englishName, connections) {
@@ -101,7 +103,18 @@ export const MAPS = Object.freeze({
     'outside',
     '회사 외부',
     'OUTSIDE',
-    ['lobby']
+    ['lobby','cafe','home']
+  ),
+
+  cafe: defineMap(
+    'cafe',
+    '아틀리에 커피',
+    'ATELIER COFFEE',
+    ['outside']
+  ),
+
+  home: defineMap(
+    'home','우리 집','THE RESIDENCE',['outside']
   )
 });
 
@@ -263,6 +276,18 @@ export function createMapManager({
 
   // 화면 전환 완료
 
+  function beginWarp(destination) {
+    if(transitioning ||
+       !isAvailable(destination) ||
+       destination===currentMapId) {
+      return false;
+    }
+
+    transitioning=true;
+    pendingMapId=destination;
+    return true;
+  }
+
   function finishTransition() {
     if (!transitioning || !pendingMapId) {
       return false;
@@ -369,6 +394,7 @@ export function createMapManager({
     canTravel,
 
     beginTransition,
+    beginWarp,
     finishTransition,
     cancelTransition,
     isTransitioning,

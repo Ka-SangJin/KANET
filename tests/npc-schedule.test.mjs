@@ -23,11 +23,12 @@ const validMaps = [
   'cafeteria',
   'restroom',
   'lobby',
-  'ceo-office'
+  'ceo-office',
+  'cafe'
 ];
 
-test('Seven NPC schedules', () => {
-  assert.equal(Object.keys(NPC_SCHEDULES).length, 7);
+test('Eight NPC schedules', () => {
+  assert.equal(Object.keys(NPC_SCHEDULES).length, 8);
 });
 
 for (const npc of ROOM_NPC_DEFINITIONS) {

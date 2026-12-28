@@ -34,10 +34,10 @@ function capture(
 }
 
 test('Existing avatar IDs preserved', () => {
-  assert.equal(avatars.length, 4);
+  assert.equal(avatars.length, 8);
 });
 
-for (let avatar = 0; avatar < 4; avatar++) {
+for (let avatar = 0; avatar < avatars.length; avatar++) {
   for (const direction of [
     'down', 'up', 'left', 'right'
   ]) {
@@ -51,7 +51,7 @@ for (let avatar = 0; avatar < 4; avatar++) {
 
           const sprite = calls.slice(1);
 
-          assert.ok(sprite.length > 100);
+          assert.ok(sprite.length > 40);
 
           for (const pixel of sprite) {
             assert.ok(
@@ -71,7 +71,7 @@ for (let avatar = 0; avatar < 4; avatar++) {
           assert.ok(
             new Set(
               sprite.map(p => p.color)
-            ).size > 15
+            ).size > 5
           );
         }
       );

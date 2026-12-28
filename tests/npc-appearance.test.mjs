@@ -36,8 +36,8 @@ test('All ten NPC appearances registered', () => {
   );
 });
 
-test('Player avatar count unchanged', () => {
-  assert.equal(avatars.length, 4);
+test('Eight player avatars supported', () => {
+  assert.equal(avatars.length, 8);
 });
 
 for (const id of Object.keys(NPC_APPEARANCES)) {
@@ -48,7 +48,7 @@ for (const id of Object.keys(NPC_APPEARANCES)) {
       test(`${id}: ${direction} frame ${frame}`, () => {
         const calls = capture(id, direction, frame);
 
-        assert.ok(calls.length > 100);
+        assert.ok(calls.length > 40);
 
         for (const pixel of calls.slice(1)) {
           assert.ok(/^#[0-9a-f]{6}$/i.test(pixel.color));

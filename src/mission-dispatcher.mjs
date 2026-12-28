@@ -1,3 +1,4 @@
+import {getDepartmentRequester} from './department-system.mjs';
 import {
   getExecutiveMissionAccess
 } from './mission-generator.mjs';
@@ -32,6 +33,11 @@ function getRequester(lab) {
       name: '가상진 대표이사',
       department: '경영진'
     };
+  }
+
+  const staff=getDepartmentRequester(lab.templateId);
+  if(staff&&staff.id===lab.requesterId){
+    return {npcId:staff.id,name:staff.name+' '+staff.rank,department:staff.department};
   }
 
   switch (lab.templateId) {
@@ -99,7 +105,7 @@ export function createMissionDispatcher(
     };
   }
 
-  function dispatch(xp = 0) {
+  function dispatch(xp = 0, departments = false) {
     const active = store.list('active')[0];
 
     if (active) {
@@ -113,7 +119,9 @@ export function createMissionDispatcher(
       return toQuest(available);
     }
 
-    return toQuest(store.create(xp));
+    // Alternate future departmental and original requesters.
+    const count=store.list().filter(r=>r.executive!==true).length;
+    return toQuest(store.create(xp,departments===true&&count%2===0));
   }
 
   function dispatchExecutive(id, xp, affinity) {

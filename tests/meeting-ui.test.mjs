@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { renderOfficeFrame } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(
@@ -59,7 +60,10 @@ const checks = [
   ],
   [
     'Render access update',
-    /function render\(\)\s*\{\s*updateMeetingAccess\(\)/
+    () => {
+      const {calls} = renderOfficeFrame(source);
+      assert.equal(calls.filter(name => name === 'updateMeetingAccess').length, 1);
+    }
   ],
   [
     'Close handler',
@@ -73,6 +77,7 @@ const checks = [
 
 for (const [name, pattern] of checks) {
   test(name, () => {
-    assert.ok(pattern.test(source), name);
+    if (typeof pattern === 'function') pattern();
+    else assert.ok(pattern.test(source), name);
   });
 }

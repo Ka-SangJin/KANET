@@ -1,3 +1,4 @@
+import { checkCafeCollision } from '../src/cafe.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -15,6 +16,7 @@ import { checkLobbyCollision } from '../src/lobby.mjs';
 import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 
 const checks = {
+  cafe: checkCafeCollision,
   'server-room': checkServerRoomCollision,
   'meeting-room': checkMeetingRoomCollision,
   lounge: checkLoungeCollision,
@@ -23,8 +25,8 @@ const checks = {
   'ceo-office': checkCEOOfficeCollision
 };
 
-test('Seven additional NPCs', () => {
-  assert.equal(ROOM_NPC_DEFINITIONS.length, 7);
+test('Eight additional NPCs', () => {
+  assert.equal(ROOM_NPC_DEFINITIONS.length, 8);
 });
 
 test('Unique NPC IDs', () => {

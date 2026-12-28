@@ -1,4 +1,5 @@
 import { drawCharacter } from './character.mjs';
+import {createDepartmentNPCs} from './department-system.mjs';
 import { getNPCQuestState } from './quest.mjs';
 export const npcs = [
   {
@@ -58,6 +59,38 @@ export const npcs = [
 ];
 
 // NPC 공통 초기 설정
+
+const expandedRoutes={
+  sales:[
+    {x:184,y:130},
+    {x:216,y:130},
+    {x:216,y:310},
+    {x:184,y:310}
+  ],
+  developer:[
+    {x:824,y:130},
+    {x:856,y:130},
+    {x:856,y:310},
+    {x:824,y:310}
+  ],
+  manager:[
+    {x:620,y:110},
+    {x:636,y:110},
+    {x:636,y:310},
+    {x:620,y:310}
+  ]
+};
+
+for(const npc of npcs) {
+  const route=expandedRoutes[npc.id];
+
+  if(route) {
+    npc.route=route;
+    npc.x=route[0].x;
+    npc.y=route[0].y;
+  }
+}
+
 npcs.forEach(npc => {
   npc.routeIndex = 1;
   npc.waitTime = Math.random() * 4;
@@ -66,6 +99,13 @@ npcs.forEach(npc => {
   npc.moving = false;
 });
 
+export function installDepartmentNPCs(){
+  for(const npc of createDepartmentNPCs()){
+    if(npcs.some(n=>n.id===npc.id))continue;
+    npcs.push({...npc,routeIndex:1,waitTime:Math.random()*4,walkTime:0,walkFrame:0,moving:false});
+  }
+  return npcs;
+}
 export function drawNPC(ctx, npc) {
   drawCharacter(
     ctx,

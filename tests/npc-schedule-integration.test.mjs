@@ -1,3 +1,4 @@
+import { checkCafeCollision } from '../src/cafe.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,6 +15,7 @@ import { checkLobbyCollision } from '../src/lobby.mjs';
 import { checkCEOOfficeCollision } from '../src/ceo-office.mjs';
 
 const checks = {
+  cafe: checkCafeCollision,
   hallway: checkHallwayCollision,
   'server-room': checkServerRoomCollision,
   'meeting-room': checkMeetingRoomCollision,

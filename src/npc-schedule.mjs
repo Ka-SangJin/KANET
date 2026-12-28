@@ -1,4 +1,9 @@
 const schedules = {
+  barista: [
+    [0, 'cafe', 'cafe-closed'],
+    [8, 'cafe', 'barista-service'],
+    [22, 'cafe', 'cafe-closed']
+  ],
   ceo: [
     [0, 'ceo-office', 'standby'],
     [9, 'ceo-office', 'executive'],
@@ -73,6 +78,8 @@ const schedules = {
 };
 
 export const ACTIVITY_LABELS = Object.freeze({
+  'barista-service': '음료 제조 및 주문 접수',
+  'cafe-closed': '영업 종료',
   executive: '경영 업무 중',
   standby: '대기 중',
   inspection: '장비 점검 중',

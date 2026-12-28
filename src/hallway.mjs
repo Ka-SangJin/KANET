@@ -109,7 +109,16 @@ export const HALLWAY_DOORS = Object.freeze([
   )
 ]);
 
+export const HALLWAY_ACTIVITY_BOARD = Object.freeze({
+  id: 'EVENT-BOARD-01',
+  x: 112,
+  y: 164,
+  width: 76,
+  height: 18
+});
+
 export const HALLWAY_OBSTACLES = Object.freeze([
+  HALLWAY_ACTIVITY_BOARD,
   Object.freeze({
     x: 40,
     y: 135,
@@ -188,13 +197,7 @@ export function checkHallwayCollision(x, y) {
 
 function rect(ctx, x, y, w, h, color) {
   ctx.fillStyle = color;
-
-  ctx.fillRect(
-    Math.round(x),
-    Math.round(y),
-    Math.round(w),
-    Math.round(h)
-  );
+  ctx.fillRect(x, y, w, h);
 }
 
 function text(
@@ -222,64 +225,69 @@ function text(
 // ========================================
 
 function drawHallwayFloor(ctx) {
-  rect(ctx, 0, 0, 640, 360, '#152331');
+  rect(ctx, 0, 0, 640, 360, '#17242f');
+  rect(ctx, 32, 20, 576, 320, '#b2c0c7');
 
-  rect(ctx, 32, 20, 576, 320, '#8c9eaa');
+  const colors = [
+    '#c2cdd3',
+    '#bac8d0',
+    '#c9d3d8',
+    '#becbd2'
+  ];
 
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 18; col++) {
       const x = 32 + col * 32;
       const y = 84 + row * 32;
 
-      const base = (row + col) % 2 === 0
-        ? '#a5b7c2'
-        : '#a0b2bd';
+      rect(ctx, x, y, 32, 32, '#96aab5');
+      rect(ctx, x + 1, y + 1, 30, 30,
+        colors[(row * 7 + col * 3) % 4]);
 
-      rect(ctx, x, y, 32, 32, base);
+      rect(ctx, x + 1, y + 1, 30, 0.7, '#ffffff70');
+      rect(ctx, x + 1, y + 2, 0.7, 29, '#ffffff40');
+      rect(ctx, x + 2, y + 30, 29, 1, '#9eafb8');
 
-      rect(ctx, x, y, 32, 1, '#b8c8d1');
-      rect(ctx, x, y, 1, 32, '#b1c2cd');
+      for (let i = 0; i < 4; i++) {
+        const dx = 4 + i * 6;
+        const dy = 5 + (row * 7 + col * 3 + i * 4) % 21;
 
-      rect(ctx, x, y + 31, 32, 1, '#91a5b0');
-      rect(ctx, x + 31, y, 1, 32, '#95a8b2');
-
-      if ((row * 7 + col * 3) % 9 === 0) {
-        rect(ctx, x + 8, y + 12, 5, 1, '#9cafba');
-        rect(ctx, x + 13, y + 13, 3, 1, '#9cafba');
+        rect(ctx, x + dx, y + dy, 5, 0.5, '#9baeb950');
       }
     }
   }
 
-  // 복도 양쪽 마감재
-  rect(ctx, 32, 84, 5, 256, '#728996');
-  rect(ctx, 603, 84, 5, 256, '#728996');
+  rect(ctx, 32, 84, 5, 256, '#667f8e');
+  rect(ctx, 37, 84, 1, 256, '#d2dce0');
+  rect(ctx, 603, 84, 5, 256, '#667f8e');
+  rect(ctx, 602, 84, 1, 256, '#d2dce0');
 
-  // 중앙 안내선
-  rect(ctx, 80, 188, 480, 3, '#7293a5');
-  rect(ctx, 80, 204, 480, 3, '#7293a5');
+  rect(ctx, 80, 188, 480, 19, '#a4b8c3');
+  rect(ctx, 80, 188, 480, 1.5, '#688c9e');
+  rect(ctx, 80, 205.5, 480, 1.5, '#688c9e');
 
   for (let x = 90; x < 560; x += 24) {
-    rect(ctx, x, 196, 10, 2, '#d0dce0');
+    rect(ctx, x, 196, 10, 1.5, '#e4ecee');
   }
 
-  // 사무실 방향 안내선
-  rect(ctx, 318, 109, 3, 79, '#7293a5');
+  rect(ctx, 317, 109, 5, 79, '#829fae');
+  rect(ctx, 319, 109, 1, 79, '#dce6e9');
 
-  // 로비 방향 안내선
-  rect(ctx, 462, 207, 3, 101, '#7293a5');
+  rect(ctx, 461, 207, 5, 101, '#829fae');
+  rect(ctx, 463, 207, 1, 101, '#dce6e9');
 
-  // 중앙 회사 표식
-  rect(ctx, 274, 184, 92, 27, '#7995a5');
-  rect(ctx, 276, 186, 88, 23, '#8da7b5');
+  for (const x of [220, 420]) {
+    rect(ctx, x, 194, 12, 3, '#e3ecee');
+    rect(ctx, x + 9, 191, 3, 9, '#e3ecee');
+    rect(ctx, x + 12, 193, 3, 5, '#e3ecee');
+  }
 
-  text(
-    ctx,
-    'K A N E T',
-    320,
-    198,
-    '#d7e5eb',
-    11
-  );
+  rect(ctx, 271, 181, 98, 33, '#6b8797');
+  rect(ctx, 273, 183, 94, 29, '#c0b18a');
+  rect(ctx, 275, 185, 90, 25, '#45677d');
+  rect(ctx, 277, 187, 86, 1, '#91b0c0');
+
+  text(ctx, 'K A N E T', 320, 198, '#e0edf2', 12);
 }
 
 // ========================================
@@ -287,38 +295,36 @@ function drawHallwayFloor(ctx) {
 // ========================================
 
 function drawHallwayWalls(ctx) {
-  rect(ctx, 32, 20, 576, 64, '#536d7e');
-
+  rect(ctx, 32, 20, 576, 64, '#637e8e');
   rect(ctx, 32, 20, 576, 5, '#263e50');
-  rect(ctx, 32, 25, 576, 3, '#87a4b2');
-
-  rect(ctx, 32, 28, 576, 36, '#7892a1');
-
-  rect(ctx, 32, 64, 576, 3, '#a3b8be');
-  rect(ctx, 32, 67, 576, 12, '#526b7b');
-
-  rect(ctx, 32, 79, 576, 5, '#344e5c');
+  rect(ctx, 32, 25, 576, 2, '#b4c7cf');
 
   for (let x = 32; x < 608; x += 32) {
-    rect(ctx, x, 28, 1, 36, '#6d8796');
+    rect(ctx, x, 27, 31, 37, '#839ca9');
+    rect(ctx, x, 27, 1, 37, '#627f90');
+    rect(ctx, x + 1, 27, 1, 37, '#b5c8d0');
   }
 
-  // 벽 그림자
-  rect(ctx, 32, 84, 576, 5, '#829aa7');
-  rect(ctx, 32, 89, 576, 3, '#91a7b2');
+  rect(ctx, 32, 64, 576, 2, '#c5d3d7');
+  rect(ctx, 32, 66, 576, 12, '#526e7e');
+  rect(ctx, 32, 78, 576, 2, '#91a9b5');
+  rect(ctx, 32, 80, 576, 4, '#344e5c');
 
-  // 하단 벽
+  for (let i = 0; i < 8; i++) {
+    rect(ctx, 32, 84 + i * 2, 576, 2,
+      `rgba(28,43,54,${0.12 - i * 0.014})`);
+  }
+
   rect(ctx, 32, 334, 576, 6, '#344c5c');
+  rect(ctx, 32, 334, 576, 1, '#9cb2be');
 
-  // 출입문 사이 벽 조명
   for (const x of [144, 256, 368, 480]) {
-    rect(ctx, x, 35, 16, 23, '#587180');
-
-    rect(ctx, x + 2, 37, 12, 19, '#d5d9bd');
-
-    rect(ctx, x + 4, 39, 8, 15, '#f0eed2');
-
-    rect(ctx, x + 3, 57, 10, 2, '#4b6473');
+    rect(ctx, x - 3, 31, 22, 31, '#ffffff08');
+    rect(ctx, x, 35, 16, 23, '#4c6778');
+    rect(ctx, x + 1, 36, 14, 21, '#8ca5b1');
+    rect(ctx, x + 3, 38, 10, 17, '#e1dfc6');
+    rect(ctx, x + 5, 40, 6, 13, '#fff7df');
+    rect(ctx, x + 3, 57, 10, 2, '#344f60');
   }
 }
 
@@ -327,98 +333,73 @@ function drawHallwayWalls(ctx) {
 // ========================================
 
 function drawTopDoor(ctx, door) {
-  const x = door.x;
-  const y = door.y;
-
+  const { x, y } = door;
   const office = door.destination === 'office';
 
-  const frame = office
-    ? '#365d57'
-    : '#354e61';
+  const frame = office ? '#365d57' : '#354e61';
+  const panel = office ? '#71978b' : '#7795a7';
 
-  const panel = office
-    ? '#527e74'
-    : '#466578';
-
-  // 출입문 그림자
-  rect(ctx, x - 3, y + 3, 70, 64, '#405b6b');
-
-  // 외곽 프레임
+  rect(ctx, x - 4, y + 3, 72, 65, '#00000020');
   rect(ctx, x - 2, y, 68, 64, frame);
-
-  // 내부
+  rect(ctx, x, y + 1, 64, 62, '#8ba5b1');
   rect(ctx, x + 2, y + 3, 60, 61, '#263d4d');
 
-  // 양쪽 문
-  rect(ctx, x + 5, y + 19, 26, 42, panel);
-  rect(ctx, x + 33, y + 19, 26, 42, panel);
+  for (const dx of [5, 33]) {
+    rect(ctx, x + dx, y + 19, 26, 42, frame);
+    rect(ctx, x + dx + 1, y + 20, 24, 40, panel);
+    rect(ctx, x + dx + 2, y + 21, 22, 1, '#c1d3d7');
+    rect(ctx, x + dx + 2, y + 58, 22, 1, '#456475');
 
-  // 유리창
-  rect(ctx, x + 9, y + 24, 18, 17, '#294655');
-  rect(ctx, x + 37, y + 24, 18, 17, '#294655');
+    rect(ctx, x + dx + 4, y + 24, 18, 18, '#314e5e');
+    rect(ctx, x + dx + 5, y + 25, 16, 16, '#a2c8d8');
+    rect(ctx, x + dx + 6, y + 26, 14, 2, '#d8ebef');
+    rect(ctx, x + dx + 6, y + 29, 1.5, 11, '#e1eef2');
+    rect(ctx, x + dx + 4, y + 56, 18, 2, '#5b7a8a');
+  }
 
-  rect(ctx, x + 11, y + 26, 14, 13, '#8cbbce');
-  rect(ctx, x + 39, y + 26, 14, 13, '#8cbbce');
+  for (const dx of [26, 35]) {
+    rect(ctx, x + dx - 1, y + 45, 5, 10, '#496776');
+    rect(ctx, x + dx, y + 46, 3, 8, '#d5e0e4');
+    rect(ctx, x + dx, y + 46, 1, 8, '#f4f7f7');
+  }
 
-  // 유리 반사광
-  rect(ctx, x + 12, y + 27, 10, 2, '#b1d7e2');
-  rect(ctx, x + 40, y + 27, 10, 2, '#b1d7e2');
-
-  // 손잡이
-  rect(ctx, x + 26, y + 45, 3, 9, '#c6d7dd');
-  rect(ctx, x + 35, y + 45, 3, 9, '#c6d7dd');
-
-  // 출입문 표지판
-  rect(ctx, x + 2, y + 2, 60, 15, '#1b3446');
-
+  rect(ctx, x + 2, y + 2, 60, 15, '#192f40');
+  rect(ctx, x + 3, y + 3, 58, 1, '#607d8e');
   rect(ctx, x + 2, y + 16, 60, 2, door.color);
 
-  text(
-    ctx,
-    door.label,
-    x + 32,
-    y + 10,
-    door.color,
-    10
-  );
+  text(ctx, door.label, x + 32, y + 10, door.color, 10);
 
-  // 문턱
   rect(ctx, x, y + 60, 64, 4, '#a3bdca');
+  rect(ctx, x + 1, y + 60, 62, 1, '#e0ebef');
 
-  // 출입 표시등
-  rect(
-    ctx,
-    x + 61,
-    y + 25,
-    4,
-    7,
-    office || door.destination === 'server-room' ? '#75edad' : '#d7ac67'
-  );
+  rect(ctx, x + 61, y + 24, 6, 13, '#243b4b');
+  rect(ctx, x + 62, y + 25, 4, 5, '#527383');
+
+  rect(ctx, x + 63, y + 26, 2, 3,
+    office || door.destination === 'server-room'
+      ? '#75edad' : '#d7ac67');
+
+  rect(ctx, x + 62, y + 32, 4, 2, '#9bb1bc');
 }
 
 function drawBottomDoor(ctx, door) {
-  const x = door.x;
-  const y = door.y;
+  const { x, y } = door;
 
-  rect(ctx, x - 3, y, 70, 24, '#334e60');
-
+  rect(ctx, x - 4, y - 1, 72, 25, '#344e60');
+  rect(ctx, x - 2, y, 68, 24, '#7895a5');
   rect(ctx, x, y + 2, 64, 22, '#203c50');
-
   rect(ctx, x, y, 64, 3, door.color);
+  rect(ctx, x + 2, y + 4, 60, 1, '#9eb4c1');
 
-  text(
-    ctx,
-    door.label,
-    x + 32,
-    y + 12,
-    door.color,
-    10
-  );
+  text(ctx, door.label, x + 32, y + 12, door.color, 10);
 
-  // 아래 방향 화살표
-  rect(ctx, x + 27, y - 9, 10, 2, '#e0ebef');
-  rect(ctx, x + 29, y - 7, 6, 2, '#e0ebef');
-  rect(ctx, x + 31, y - 5, 2, 2, '#e0ebef');
+  rect(ctx, x + 2, y + 20, 60, 3, '#8ba5b4');
+  rect(ctx, x + 3, y + 20, 58, 1, '#d6e4e9');
+
+  rect(ctx, x + 22, y - 13, 20, 11, '#7895a5');
+  rect(ctx, x + 27, y - 10, 10, 2, '#e5eef1');
+  rect(ctx, x + 29, y - 8, 6, 2, '#e5eef1');
+  rect(ctx, x + 31, y - 6, 2, 2, '#e5eef1');
 }
 
 // ========================================
@@ -426,23 +407,27 @@ function drawBottomDoor(ctx, door) {
 // ========================================
 
 function drawHallwayPlant(ctx, x, y) {
-  rect(ctx, x - 2, y + 28, 30, 6, '#8199a5');
+  rect(ctx, x - 2, y + 28, 30, 7, '#00000015');
+  rect(ctx, x, y + 29, 26, 5, '#00000020');
 
-  rect(ctx, x + 3, y + 18, 20, 14, '#795541');
-  rect(ctx, x + 5, y + 20, 16, 11, '#b7815b');
+  rect(ctx, x + 3, y + 18, 20, 14, '#6c797d');
+  rect(ctx, x + 5, y + 20, 16, 11, '#b5c0c3');
+  rect(ctx, x + 6, y + 21, 2, 9, '#e0e6e6');
+  rect(ctx, x + 1, y + 17, 24, 5, '#c5cfd0');
+  rect(ctx, x + 4, y + 18, 18, 2, '#655949');
+  rect(ctx, x + 12, y - 5, 2, 24, '#426e48');
 
-  rect(ctx, x + 1, y + 17, 24, 5, '#cc9671');
-
-  rect(ctx, x + 11, y + 4, 4, 15, '#416346');
-
-  rect(ctx, x + 1, y + 4, 10, 11, '#3f845f');
-  rect(ctx, x + 14, y + 3, 11, 12, '#438c65');
-
-  rect(ctx, x + 6, y - 5, 14, 15, '#4c9c70');
-
-  rect(ctx, x + 8, y - 7, 9, 7, '#74b68a');
-  rect(ctx, x + 1, y + 2, 7, 5, '#6cb887');
-  rect(ctx, x + 18, y + 2, 7, 5, '#6cb887');
+  for (const [dx, dy, w, h, color] of [
+    [1, 4, 10, 11, '#3f845f'],
+    [14, 3, 11, 12, '#438c65'],
+    [6, -5, 14, 15, '#4c9c70'],
+    [8, -9, 9, 9, '#74b68a'],
+    [0, 0, 8, 6, '#6cb887'],
+    [18, 0, 8, 7, '#6cb887']
+  ]) {
+    rect(ctx, x + dx, y + dy, w, h, color);
+    rect(ctx, x + dx + 1, y + dy, w - 2, 1, '#a0c6a5');
+  }
 }
 
 // ========================================
@@ -450,24 +435,36 @@ function drawHallwayPlant(ctx, x, y) {
 // ========================================
 
 function drawWaterDispenser(ctx, x, y) {
-  rect(ctx, x - 2, y + 46, 34, 7, '#8096a3');
+  rect(ctx, x - 2, y + 46, 34, 7, '#00000018');
 
-  rect(ctx, x + 5, y, 20, 18, '#4d86a5');
-  rect(ctx, x + 3, y + 3, 24, 13, '#76b8d6');
-
-  rect(ctx, x + 6, y + 3, 5, 11, '#b0e1ef');
+  rect(ctx, x + 5, y, 20, 18, '#477f9c');
+  rect(ctx, x + 3, y + 3, 24, 13, '#8ac3dc');
+  rect(ctx, x + 5, y + 4, 20, 4, '#a7d7e7');
+  rect(ctx, x + 6, y + 4, 3, 11, '#d3edf4');
+  rect(ctx, x + 21, y + 5, 3, 10, '#589bbd');
+  rect(ctx, x + 10, y + 15, 10, 4, '#4e819b');
 
   rect(ctx, x + 1, y + 17, 28, 34, '#536d7c');
-  rect(ctx, x + 3, y + 18, 24, 30, '#d0dce0');
+  rect(ctx, x + 2, y + 18, 26, 32, '#a6bac3');
+  rect(ctx, x + 4, y + 19, 22, 28, '#e1e8e9');
+  rect(ctx, x + 5, y + 20, 20, 1, '#ffffff');
 
-  rect(ctx, x + 6, y + 24, 18, 13, '#587788');
+  rect(ctx, x + 6, y + 25, 18, 14, '#425e6d');
+  rect(ctx, x + 7, y + 26, 16, 11, '#7796a5');
 
   rect(ctx, x + 8, y + 22, 5, 5, '#d86464');
   rect(ctx, x + 17, y + 22, 5, 5, '#5f9ed0');
+  rect(ctx, x + 9, y + 27, 3, 4, '#c4d4db');
+  rect(ctx, x + 18, y + 27, 3, 4, '#c4d4db');
+  rect(ctx, x + 7, y + 37, 16, 3, '#b6c8ce');
 
-  rect(ctx, x + 7, y + 37, 16, 3, '#90a7b3');
+  for (let i = 0; i < 6; i++) {
+    rect(ctx, x + 8 + i * 2.5, y + 38, 1, 1, '#526e7b');
+  }
 
+  rect(ctx, x + 6, y + 43, 18, 1, '#a4b6bf');
   rect(ctx, x + 5, y + 48, 20, 3, '#526a79');
+  rect(ctx, x + 23, y + 20, 2, 2, '#75d8a8');
 }
 
 // ========================================
@@ -475,21 +472,27 @@ function drawWaterDispenser(ctx, x, y) {
 // ========================================
 
 function drawFireExtinguisher(ctx, x, y) {
-  rect(ctx, x - 2, y + 26, 20, 5, '#8298a3');
+  rect(ctx, x - 2, y + 26, 20, 5, '#00000020');
 
   rect(ctx, x + 3, y + 4, 10, 23, '#863c3b');
+  rect(ctx, x + 1, y + 8, 14, 17, '#b94542');
+  rect(ctx, x + 2, y + 9, 12, 15, '#d45b52');
+  rect(ctx, x + 3, y + 9, 2, 14, '#ed8a78');
+  rect(ctx, x + 12, y + 9, 2, 14, '#963e3b');
 
-  rect(ctx, x + 1, y + 8, 14, 17, '#c64d49');
-
-  rect(ctx, x + 3, y + 9, 3, 14, '#e47868');
-
-  rect(ctx, x + 1, y + 14, 14, 6, '#e6e1cb');
+  rect(ctx, x + 2, y + 14, 12, 7, '#e9e5d3');
+  rect(ctx, x + 4, y + 16, 8, 1, '#8b8c80');
+  rect(ctx, x + 4, y + 18, 6, 1, '#8b8c80');
 
   rect(ctx, x + 5, y, 6, 6, '#344959');
-
   rect(ctx, x + 7, y - 2, 10, 3, '#263b4a');
-
+  rect(ctx, x + 7, y - 2, 9, 1, '#a8b7be');
   rect(ctx, x + 14, y + 1, 2, 13, '#344959');
+  rect(ctx, x + 15, y + 2, 1, 11, '#617782');
+
+  rect(ctx, x + 2, y + 2, 5, 5, '#354b58');
+  rect(ctx, x + 3, y + 3, 3, 3, '#e2e8de');
+  rect(ctx, x + 4, y + 4, 1, 2, '#56876a');
 }
 
 // ========================================
@@ -497,31 +500,78 @@ function drawFireExtinguisher(ctx, x, y) {
 // ========================================
 
 function drawBench(ctx, x, y) {
-  rect(ctx, x - 4, y + 29, 116, 8, '#8399a5');
+  rect(ctx, x - 4, y + 29, 116, 8, '#00000015');
+  rect(ctx, x, y + 30, 108, 6, '#00000018');
 
-  rect(ctx, x + 5, y + 16, 6, 19, '#495f70');
-  rect(ctx, x + 97, y + 16, 6, 19, '#495f70');
+  for (const dx of [5, 97]) {
+    rect(ctx, x + dx, y + 16, 6, 19, '#495f70');
+    rect(ctx, x + dx + 1, y + 17, 2, 17, '#9bafb9');
+  }
 
   rect(ctx, x, y, 108, 19, '#795744');
 
-  rect(ctx, x + 2, y + 2, 104, 7, '#b68b63');
-  rect(ctx, x + 2, y + 11, 104, 6, '#a77a57');
+  for (const dy of [2, 11, 20]) {
+    rect(ctx, x + 2, y + dy, 104, 7, '#ba9169');
+    rect(ctx, x + 3, y + dy, 102, 1, '#e1ba91');
 
-  rect(ctx, x - 1, y + 19, 110, 12, '#75513e');
+    for (let i = 0; i < 3; i++) {
+      rect(ctx, x + 6 + i * 8,
+        y + dy + 2 + i, 75, 0.5, '#a77b55');
+    }
+  }
 
-  rect(ctx, x, y + 19, 108, 8, '#c1976c');
-
-  rect(ctx, x, y + 27, 108, 3, '#9a6e4d');
+  rect(ctx, x, y + 27, 108, 3, '#8c6347');
 
   for (const offset of [1, 103]) {
     rect(ctx, x + offset, y + 13, 4, 17, '#506675');
     rect(ctx, x + offset - 1, y + 12, 6, 4, '#748c99');
+    rect(ctx, x + offset, y + 12, 4, 1, '#c0cdd2');
   }
 }
 
 // ========================================
 // 복도 렌더링
 // ========================================
+
+function drawActivityBoard(ctx) {
+  const { x, y, width: w } = HALLWAY_ACTIVITY_BOARD;
+
+  rect(ctx, x - 4, y + 14, w + 8, 8, '#00000020');
+
+  for (const dx of [8, w - 14]) {
+    rect(ctx, x + dx, y - 5, 6, 23, '#344957');
+    rect(ctx, x + dx + 1, y - 4, 2, 21, '#91a8b4');
+    rect(ctx, x + dx - 3, y + 15, 12, 3, '#536d7b');
+  }
+
+  rect(ctx, x, y - 40, w, 46, '#243947');
+  rect(ctx, x + 1, y - 39, w - 2, 44, '#8ba2ae');
+  rect(ctx, x + 3, y - 37, w - 6, 40, '#344d5d');
+  rect(ctx, x + 5, y - 35, w - 10, 36, '#132c3a');
+
+  rect(ctx, x + 6, y - 34, w - 12, 12, '#254b5d');
+
+  text(ctx, '업무 상황',
+    x + w / 2, y - 28, '#d6f2ff', 9);
+
+  rect(ctx, x + 7, y - 22, w - 14, 1, '#527e91');
+
+  const colors = ['#72d8a5', '#e7bd70', '#80b8ec'];
+
+  for (let i = 0; i < 3; i++) {
+    const row = y - 18 + i * 6;
+
+    rect(ctx, x + 8, row - 1, w - 16, 5, '#203e4e');
+    rect(ctx, x + 9, row, 4, 4, colors[i]);
+    rect(ctx, x + 10, row, 2, 1, '#ffffff70');
+    rect(ctx, x + 17, row, 34 + i * 3, 1.5, '#8caebd');
+    rect(ctx, x + 17, row + 3, 24, 0.8, '#52798b');
+    rect(ctx, x + w - 13, row + 1, 3, 2, colors[i]);
+  }
+
+  rect(ctx, x + 6, y - 35, 1, 36, '#ffffff20');
+  rect(ctx, x + w - 10, y + 2, 3, 2, '#6df0ac');
+}
 
 export function drawHallway(
   ctx,
@@ -545,6 +595,11 @@ export function drawHallway(
     }
 
     const objects = [
+      {
+        depth: HALLWAY_ACTIVITY_BOARD.y +
+          HALLWAY_ACTIVITY_BOARD.height,
+        draw: () => drawActivityBoard(ctx)
+      },
       {
         depth: 153,
         draw: () => drawHallwayPlant(ctx, 40, 121)

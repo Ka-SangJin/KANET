@@ -1,3 +1,4 @@
+import {withAPIMetrics} from '../server/api-metrics.mjs';
 
 import {
   consumeAIRequest
@@ -350,7 +351,7 @@ function getGenerationConfig(type) {
 // Gemini API Handler
 // =====================================
 
-export default async function handler(
+async function handler(
   req,
   res
 ) {
@@ -735,3 +736,5 @@ export default async function handler(
     });
   }
 }
+
+export default withAPIMetrics('gemini',handler);

@@ -144,17 +144,31 @@ function forward(lab,source,target) {
  if(!remote?.up||remote.ip!==hop||!inNet(remote.ip,d.ip,d.mask))return {ok:false,reason:source+'의 게이트웨이에 도달할 수 없습니다.',path:[source]};
  return nextRouter(lab,peer[0],target,[source]);
 }
-export function ping(lab,source,target){
+export function traceForward(lab,source,target){return forward(lab,source,target);}
+export function tracePacket(lab,source,target){
  const dest=lab.hosts.find(h=>h.ip===target)||lab.routers.find(r=>r.ports.some(p=>p.ip===target&&p.up));
- if(!dest)return {ok:false,reason:'대상 IP를 찾을 수 없습니다.',path:[]};
+ if(!dest){const f={ok:false,reason:'대상 IP를 찾을 수 없습니다.',path:[]};return {forward:f,reply:null,result:f};}
  const f=forward(lab,source,target);
- if(!f.ok)return f;
+ if(!f.ok)return {forward:f,reply:null,result:f};
  const from=dev(lab,source);
  const sourceRoute=from?.ports&&routeTable(lab,from).filter(r=>inNet(target,r.network,r.mask)).sort((a,b)=>prefix(b.mask)-prefix(a.mask)||(a.type==='C'?-1:1))[0];
  const replyIp=from?.ip||from?.ports?.find(p=>p.up&&p.ip===target)?.ip||from?.ports?.find(p=>p.up&&p.ip&&p.mask&&(sourceRoute?.type==='C'?p.name===sourceRoute.port:sourceRoute&&inNet(sourceRoute.via,p.ip,p.mask)))?.ip;
- if(!replyIp)return {ok:false,reason:'출발지 IP 없음',path:f.path};
+ if(!replyIp)return {forward:f,reply:null,result:{ok:false,reason:'출발지 IP 없음',path:f.path}};
  const b=forward(lab,dest.id,replyIp);
- return b.ok?f:{ok:false,reason:'응답 경로 실패: '+b.reason,path:f.path};
+ return {forward:f,reply:b,result:b.ok?f:{ok:false,reason:'응답 경로 실패: '+b.reason,path:f.path}};
+}
+export function ping(lab,source,target){return tracePacket(lab,source,target).result;}
+export function inspectRouter(lab,id){
+ const r=lab.routers.find(v=>v.id===id);if(!r)return null;
+ const routes=routeTable(lab,r);
+ return {id:r.id,hostname:r.hostname||r.id,saved:r.saved===true,
+  ports:r.ports.map(p=>({name:p.name,ip:p.ip,mask:p.mask,prefix:prefix(p.mask),
+   admin:p.up?'up':'down',protocol:linkStatus(lab,lab.links.find(l=>l.some(e=>e[0]===id&&e[1]===p.name))),
+   description:p.description||''})),
+  routes:routes.map(t=>({...t,prefix:prefix(t.mask)})),
+  inactive:r.routes.filter(t=>!routes.some(a=>a.type==='S'&&a.network===t.network&&a.mask===t.mask&&a.via===t.via))
+   .map(t=>({...t,prefix:prefix(t.mask)}))
+ };
 }
 function evaluateRequirements(lab) {
   const requirements = lab.requirements ?? {};

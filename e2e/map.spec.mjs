@@ -218,6 +218,21 @@ async function openRack(page, id) {
 
   await page.keyboard.press('e');
 
+  if (id === 'RACK-02') {
+    await expect(
+      page.locator('#minigame-panel')
+    ).toBeVisible();
+
+    const utility = page.locator('.minigame-utility-button');
+
+    await expect(utility).toBeVisible();
+    await utility.click();
+
+    await expect(
+      page.locator('#minigame-panel')
+    ).toBeHidden();
+  }
+
   await expect(
     page.locator('#device-panel')
   ).toBeVisible();

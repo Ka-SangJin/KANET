@@ -1,3 +1,4 @@
+import {getDepartmentRequester} from './department-system.mjs';
 
 import {
   generateMission,
@@ -62,8 +63,11 @@ export function createMissionStore(
   }
 
   // 새로운 미션 생성 및 등록
-  function create(xp = 0) {
-    return registerLab(generateMission(xp));
+  function create(xp = 0, department = false) {
+    const lab=generateMission(xp);
+    const staff=department===true?getDepartmentRequester(lab.templateId):null;
+    if(staff)lab.requesterId=staff.id;
+    return registerLab(lab);
   }
 
   function createExecutive(id, xp, affinity) {
@@ -102,6 +106,7 @@ export function createMissionStore(
         executiveType: lab.executiveType,
         requesterId: 'ceo'
       } : {}),
+      ...(lab.executive!==true&&lab.requesterId?{requesterId:lab.requesterId}:{}),
       title: lab.title,
       difficulty: lab.difficulty,
       xp: lab.xp,

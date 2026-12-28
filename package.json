@@ -10,7 +10,8 @@
     "build": "node tools/build.mjs",
     "build:deploy": "node tools/build.mjs --deploy",
     "test:e2e": "playwright test",
-    "test:all": "npm test && npm run test:e2e"
+    "test:all": "npm test && npm run test:e2e",
+    "pretest:e2e": "node tools/build.mjs --deploy"
   },
   "engines": {
     "node": ">=18"

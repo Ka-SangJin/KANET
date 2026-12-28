@@ -140,6 +140,7 @@ function setup() {
     minigameControllers: new Map(),
     currentMinigameController: null,
     currentMinigameToken: null,
+    selectedActivityGameId: null,
 
     console: {
       warn() {},
@@ -345,7 +346,7 @@ test('Closing menu restores access buttons', () => {
   game.context.closeMinigamePanel();
 
   assert.equal(game.minigamePanel.hidden, true);
-  assert.equal(game.minigameOpenButton.hidden, false);
+  assert.equal(game.minigameOpenButton.hidden, true);
   assert.equal(game.economyOpenButton.hidden, false);
   assert.equal(game.careerOpenButton.hidden, false);
 });

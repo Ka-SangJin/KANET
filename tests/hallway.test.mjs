@@ -44,8 +44,8 @@ test('Hallway 03 - eight doors', () => {
   assert.equal(HALLWAY_DOORS.length, 8);
 });
 
-test('Hallway 04 - five obstacles', () => {
-  assert.equal(HALLWAY_OBSTACLES.length, 5);
+test('Hallway 04 - six obstacles', () => {
+  assert.equal(HALLWAY_OBSTACLES.length, 6);
 });
 
 test('Hallway 05 - registered doors', () => {

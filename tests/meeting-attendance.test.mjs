@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { assertPanelPauses } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 
 import {
@@ -39,13 +40,14 @@ const checks = [
   ],
   [
     'Game paused during meeting',
-    /lastTime = currentTime;\s*if \(!cafeteriaPanel.hidden\)\s*\{[^}]*return;\s*\}\s*if \(!meetingPanel.hidden\)/
+    () => assertPanelPauses(source, 'meeting')
   ]
 ];
 
 for (const [name, pattern] of checks) {
   test(name, () => {
-    assert.ok(pattern.test(source), name);
+    if (typeof pattern === 'function') pattern();
+    else assert.ok(pattern.test(source), name);
   });
 }
 

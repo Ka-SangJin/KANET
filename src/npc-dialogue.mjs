@@ -1,4 +1,13 @@
 const activityDialogues = {
+  'barista-service': [
+    '어서 오세요! 어떤 음료를 드릴까요?',
+    '커피와 디저트 메뉴를 준비해 두었습니다.'
+  ],
+
+  'cafe-closed': [
+    '죄송합니다. 지금은 영업시간이 아닙니다.',
+    '오전 8시부터 오후 10시까지 운영합니다.'
+  ],
   executive: [
     '회사의 네트워크 인프라 운영 현황을 검토하고 있습니다.',
     '직원들이 성장할 수 있는 환경을 만드는 것도 제 역할입니다.'
@@ -187,6 +196,10 @@ export function createContextualDialogue({
 }
 
 const casualDialogues = Object.freeze({
+  barista: [
+    '근처 KANET 직원분들이 자주 찾아오세요.',
+    '바쁜 하루에도 커피 한잔의 여유를 가져 보세요.'
+  ],
   ceo: [
     '회사 생활은 잘 적응하고 있나요?',
     'KANET에서 많은 경험을 쌓고 훌륭한 엔지니어가 되길 바랍니다.'

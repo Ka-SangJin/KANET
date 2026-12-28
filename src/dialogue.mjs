@@ -1,3 +1,4 @@
+import {getDepartmentDialogue} from './department-system.mjs';
 import {
   getNPCQuestState,
   getQuestByNPC,
@@ -68,7 +69,7 @@ export function getDialogue(npcId, nickname) {
     ]
   };
 
-  return dialogues[npcId] ?? [
+  return dialogues[npcId] ?? getDepartmentDialogue(npcId,nickname) ?? [
     '안녕하세요!'
   ];
 }

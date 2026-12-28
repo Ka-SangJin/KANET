@@ -30,7 +30,22 @@ export default defineConfig({
     trace: 'retain-on-failure'
   },
 
-  webServer: {
+  projects: [
+    {
+      name: 'game',
+      testIgnore: /pwa\.spec\.mjs$/,
+      use: { baseURL: 'http://127.0.0.1:5174' }
+    },
+    {
+      name: 'pwa',
+      testMatch: /pwa\.spec\.mjs$/,
+      timeout: 60000,
+      use: { baseURL: 'http://127.0.0.1:5175' }
+    }
+  ],
+
+  webServer: [
+    {
     env: { KANET_PORT: '5174' },
     command: 'node tools/server.mjs',
 
@@ -39,5 +54,12 @@ export default defineConfig({
     reuseExistingServer: false,
 
     timeout: 30000
-  }
+  },
+    {
+      command: 'node tools/pwa-e2e-server.mjs',
+      url: 'http://127.0.0.1:5175/offline-assets.json',
+      reuseExistingServer: false,
+      timeout: 30000
+    }
+  ]
 });

@@ -1,3 +1,10 @@
+import { OFFICE_ENTRY } from '../src/office-expansion.mjs';
+import { CAFE_SPAWN, checkCafeCollision } from '../src/cafe.mjs';
+import { HOME_SPAWN, checkHomeCollision } from '../src/home.mjs';
+import { createCafeStore } from '../src/cafe-system.mjs';
+import { createLifeStore } from '../src/life-system.mjs';
+import { createWarpStore } from '../src/warp-system.mjs';
+import { OUTSIDE_SPAWN } from '../src/outside.mjs';
 import { createExecutiveAwardStore } from '../src/executive-awards.mjs';
 import { createAffinityStore } from '../src/npc-affinity.mjs';
 import { createMeetingStore } from '../src/meeting-system.mjs';
@@ -147,7 +154,7 @@ function extract(name) {
 }
 
 function restorePlayer(saved, collision = () => false) {
-  const map = manager();
+  const map = createMapManager({availableMaps:[...maps,'cafe','outside','home']});
   const player = { x: 394, y: 185, direction: 'down' };
 
   const spawn = {
@@ -159,6 +166,9 @@ function restorePlayer(saved, collision = () => false) {
   const restoreErrors = [];
 
   const context = vm.createContext({
+    warpStore: createWarpStore(),
+    cafeStore: createCafeStore(),
+    lifeStore: createLifeStore(),
     npcAffinityStore: createAffinityStore(),
     meetingStore: createMeetingStore(),
     conditionStore: createConditionStore(),
@@ -182,6 +192,10 @@ function restorePlayer(saved, collision = () => false) {
     RESTROOM_SPAWN: spawn,
     LOBBY_SPAWN: spawn,
     CEO_OFFICE_SPAWN: spawn,
+    OUTSIDE_SPAWN,
+    OFFICE_ENTRY,
+    CAFE_SPAWN,
+    HOME_SPAWN,
     checkCollision: collision,
     isOutsideOfficeMap: () =>
       map.getCurrentMapId() !== 'office',
@@ -238,8 +252,8 @@ test('Blocked office position returns to spawn', () => {
     player: { x: -100, y: -100 }
   }, (x, y) => x < 0 || y < 0);
 
-  assert.equal(result.player.x, 394);
-  assert.equal(result.player.y, 185);
+  assert.equal(result.player.x, OFFICE_ENTRY.x);
+  assert.equal(result.player.y, OFFICE_ENTRY.y);
 });
 
 test('Unknown map returns player to office spawn', () => {
@@ -250,7 +264,8 @@ test('Unknown map returns player to office spawn', () => {
   });
 
   assert.equal(result.map.getCurrentMapId(), 'office');
-  assert.equal(result.player.x, 394);
+  assert.equal(result.player.x, OFFICE_ENTRY.x);
+  assert.equal(result.player.y, OFFICE_ENTRY.y);
 });
 
 test('Invalid money does not overwrite career', () => {
@@ -310,4 +325,80 @@ test('CEO office invalid saved position recovers', () => {
   assert.equal(result.player.x, 304);
   assert.equal(result.player.y, 102);
   assert.equal(result.player.direction, 'down');
+});
+test('Cafe save and warp history restore',()=>{
+  const result=restorePlayer({
+    nickname:'Tester',
+    map:{version:MAP_VERSION,mapId:'cafe'},
+    player:CAFE_SPAWN,
+    warp:{
+      version:1,
+      visited:['office','lobby','outside','cafe']
+    }
+  },checkCafeCollision);
+
+  assert.equal(result.map.getCurrentMapId(),'cafe');
+  assert.equal(result.player.x,CAFE_SPAWN.x);
+  assert.equal(result.player.y,CAFE_SPAWN.y);
+  assert.equal(result.context.warpStore.has('outside'),true);
+  assert.equal(result.context.warpStore.has('cafe'),true);
+});
+
+
+test('Home save and warp history restore',()=>{
+
+  const result=restorePlayer({
+    nickname:'Tester',
+    map:{version:MAP_VERSION,mapId:'home'},
+    player:HOME_SPAWN,
+    warp:{
+      version:1,
+      visited:['office','lobby','outside','home']
+    }
+  },checkHomeCollision);
+
+  assert.equal(result.map.getCurrentMapId(),'home');
+  assert.equal(result.player.x,HOME_SPAWN.x);
+  assert.equal(result.player.y,HOME_SPAWN.y);
+  assert.equal(result.context.warpStore.has('home'),true);
+});
+
+test('Invalid home position recovers',()=>{
+
+  const result=restorePlayer({
+    nickname:'Tester',
+    map:{version:MAP_VERSION,mapId:'home'},
+    player:{x:-100,y:-100,direction:'invalid'}
+  },checkHomeCollision);
+
+  assert.equal(result.map.getCurrentMapId(),'home');
+  assert.equal(result.player.x,HOME_SPAWN.x);
+  assert.equal(result.player.y,HOME_SPAWN.y);
+});
+
+
+test('Life save restored by office loader',()=>{
+
+  const store=createLifeStore();
+  store.start(1);
+
+  const life=store.serialize();
+
+  life.stock.meal=5;
+  life.outfit='casual';
+
+  const result=restorePlayer({
+    nickname:'Tester',
+    life
+  });
+
+  assert.equal(
+    result.context.lifeStore.serialize().stock.meal,
+    5
+  );
+
+  assert.equal(
+    result.context.lifeStore.serialize().outfit,
+    'casual'
+  );
 });

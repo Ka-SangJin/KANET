@@ -20,8 +20,14 @@ function createWorld() {
   });
 }
 
-test('Map 01 - register ten maps', () => {
-  assert.equal(getAllMaps().length, 10);
+test('Map 01 - register twelve maps', () => {
+  assert.equal(getAllMaps().length, 12);
+  assert.deepEqual(
+    getAllMaps().map(m=>m.id).sort(),
+    ['cafe','cafeteria','ceo-office','hallway','home',
+     'lobby','lounge','meeting-room','office',
+     'outside','restroom','server-room']
+  );
 });
 
 test('Map 02 - default office', () => {

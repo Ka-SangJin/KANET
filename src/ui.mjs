@@ -1,3 +1,4 @@
+import {createObjectiveTrace,traceFromCommand,drawTraceOverlay,renderNetworkDetails} from './network-visual.mjs';
 import { normalizeCareerProgress } from './meeting-system.mjs';
 
 import {
@@ -115,6 +116,7 @@ let terminalLogs = {};
 let commandHistory = [];
 let historyIndex = 0;
 let testMessage = null;
+let topologyTrace = null;
 
 let activeReviewId = null;
 
@@ -380,6 +382,7 @@ function openMission(id) {
 
   hintsShown = 0;
   testMessage = null;
+  topologyTrace = null;
 
   terminalLogs = Object.fromEntries(
     lab.routers.map(r => [
@@ -583,7 +586,7 @@ function renderTopology(){
 const nodes = [
   lab.hosts[0],
   ...lab.routers,
-  lab.hosts[1]
+  ...lab.hosts.slice(1)
 ];
 
 const width = Math.max(
@@ -621,6 +624,7 @@ nodes.forEach((n, i) => {
   svg.append(svgEl('text',{x:(x1+x2)/2,y:55,fill:color,'text-anchor':'middle','font-size':11},status==='up'?'LINK UP':'LINK DOWN'));
   svg.append(svgEl('text',{x:x1+48,y:88,fill:'#91a3b8','font-size':10},ap),svgEl('text',{x:x2-48,y:88,fill:'#91a3b8','font-size':10,'text-anchor':'end'},bp));
  }
+ drawTraceOverlay(svg,positions,topologyTrace);
  for(const n of nodes){
   const isRouter=!!n.ports,x=positions[n.id],active=routerId===n.id;
   const g=svgEl('g',{class:isRouter?'device':'host',transform:'translate('+x+' 73)',role:isRouter?'button':'img',tabindex:isRouter?0:-1,'aria-label':n.id});
@@ -639,6 +643,7 @@ nodes.forEach((n, i) => {
   svg.append(g);
  }
  container.replaceChildren(svg);
+ renderNetworkDetails(container,lab,routerId,topologyTrace);
 }
 function renderTabs(){const tabs=$('router-tabs');tabs.replaceChildren();for(const r of lab.routers){const b=el('button',r.hostname||r.id,'router-tab'+(routerId===r.id?' active':''));b.onclick=()=>selectRouter(r.id);tabs.append(b);}}
 function renderTerminal(){const terminal=$('terminal');terminal.replaceChildren();for(const l of terminalLogs[routerId]||[]){terminal.append(el('div',l.text,l.type||''));}terminal.scrollTop=terminal.scrollHeight;setText('prompt',prompt(lab,routerId));
@@ -844,6 +849,7 @@ terminalLogs[routerId].push({
    });
  }
  if(terminalLogs[routerId].length>300)terminalLogs[routerId].splice(0,terminalLogs[routerId].length-300);
+ topologyTrace=traceFromCommand(lab,routerId,output);
  field.value='';testMessage=null;setText('feedback','');save();render();
 
  if (!mobileLab) {
@@ -853,7 +859,7 @@ terminalLogs[routerId].push({
 $('command-form').addEventListener('submit',e=>{e.preventDefault();submitCommand($('command').value.trim());});
 $('cli-help').onclick=()=>submitCommand('?');
 $('command').addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();historyIndex=Math.max(0,Math.min(commandHistory.length,historyIndex+(e.key==='ArrowUp'?-1:1)));e.currentTarget.value=commandHistory[historyIndex]||'';}});
-$('test-btn').onclick=()=>{const r=evaluate(lab).test;testMessage={ok:r.ok,text:r.ok?'PING 성공 (5/5) · '+r.path.map(id=>lab.routers.find(r=>r.id===id)?.hostname||id).join(' → '):'PING 실패 · '+r.reason};renderObjective();};
+$('test-btn').onclick=()=>{topologyTrace=createObjectiveTrace(lab);const r=evaluate(lab).test;testMessage={ok:r.ok,text:r.ok?'PING 성공 (5/5) · '+r.path.map(id=>lab.routers.find(r=>r.id===id)?.hostname||id).join(' → '):'PING 실패 · '+r.reason};renderObjective();renderTopology();};
 $('hint-btn').onclick=()=>{hintsShown++;renderObjective();};
 $('claim-btn').onclick = () => {
   if (!evaluate(lab).success) {

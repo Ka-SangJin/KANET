@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { avatars } from '../src/character.mjs';
+import { createLifeStore, getLifeAvatar, OUTFITS } from '../src/life-system.mjs';
 
 import {
   createRoomNPCStore,
@@ -26,16 +28,28 @@ function extract(name) {
 function setup(mapId, position, options = {}) {
   const store = createRoomNPCStore();
   const drawn = [];
+  const drawnAvatars = [];
+  const lifeStore = createLifeStore();
+  if (options.outfit) {
+    assert.ok(lifeStore.restore({
+      ...lifeStore.serialize(),
+      outfit: options.outfit
+    }));
+  }
   const interactionUI = {
     hidden: true,
     style: {}
   };
 
   const context = vm.createContext({
+    getWorldCamera: () => ({x:0,y:0}),
     WORLD_WIDTH: 640,
     WORLD_HEIGHT: 360,
     minigamePanel: { hidden: true },
     roomNPCStore: store,
+    avatars,
+    getLifeAvatar,
+    lifeStore,
     officeMapManager: {
       getCurrentMapId: () => mapId
     },
@@ -70,7 +84,10 @@ function setup(mapId, position, options = {}) {
     canInteractWithDoor: () => !options.blocked,
     getDoorInteractionState: () => ({}),
     drawRoomNPC: (ctx, npc) => drawn.push(npc.id),
-    drawCharacter: () => drawn.push('player')
+    drawCharacter: (ctx, x, y, avatar) => {
+      drawn.push('player');
+      drawnAvatars.push(avatar);
+    }
   });
 
   vm.runInContext(
@@ -82,6 +99,7 @@ function setup(mapId, position, options = {}) {
   return {
     context,
     drawn,
+    drawnAvatars,
     store,
     interactionUI
   };
@@ -98,6 +116,7 @@ for (const definition of ROOM_NPC_DEFINITIONS) {
 
     assert.ok(env.drawn.includes(definition.id));
     assert.ok(env.drawn.includes('player'));
+    assert.deepEqual(env.drawnAvatars, [avatars[0]]);
   });
 
   test(`${definition.id}: interaction prompt`, () => {
@@ -170,6 +189,18 @@ test('Restroom contains only player', () => {
   vm.runInContext('drawRoomCharacters()', env.context);
 
   assert.deepEqual(env.drawn, ['player']);
+  assert.deepEqual(env.drawnAvatars, [avatars[0]]);
+});
+
+test('Equipped casual outfit is rendered in an interior', () => {
+  const env = setup('restroom', { x: 304, y: 102 }, { outfit: 'casual' });
+  vm.runInContext('drawRoomCharacters()', env.context);
+  const outfit = OUTFITS.find(item => item.id === 'casual');
+  assert.ok(outfit);
+  assert.deepEqual(env.drawn, ['player']);
+  assert.deepEqual(env.drawnAvatars, [{
+    ...avatars[0], shirt: outfit.shirt, pants: outfit.pants
+  }]);
 });
 
 test('Room NPC collision is connected', () => {

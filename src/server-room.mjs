@@ -244,61 +244,118 @@ function led(ctx, x, y, color, active) {
 // ========================================
 
 function drawFloor(ctx) {
-  rect(ctx, 0, 0, 640, 360, '#0a111c');
+  rect(ctx, 0, 0, 640, 360, '#0b131d');
+  rect(ctx, 32, 20, 576, 320, '#263945');
 
-  rect(ctx, 32, 20, 576, 320, '#263949');
-
+  // Raised access floor
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 18; col++) {
       const x = 32 + col * 32;
       const y = 84 + row * 32;
 
-      const color = (row + col) % 2
-        ? '#304655'
-        : '#344b5b';
+      const tone = (row * 13 + col * 7) % 4;
 
-      rect(ctx, x, y, 32, 32, color);
+      const base = [
+        '#3c505e',
+        '#3e5260',
+        '#405461',
+        '#3d515f'
+      ][tone];
 
-      rect(ctx, x, y, 32, 1, '#415b6a');
-      rect(ctx, x, y, 1, 32, '#405967');
+      rect(ctx, x, y, 32, 32, '#243744');
+      rect(ctx, x + 1, y + 1, 30, 30, base);
 
-      rect(ctx, x + 31, y, 1, 32, '#243947');
-      rect(ctx, x, y + 31, 32, 1, '#243947');
+      rect(ctx, x + 1, y + 1, 30, 1, '#536976');
+      rect(ctx, x + 1, y + 2, 1, 29, '#4b626f');
 
-      rect(ctx, x + 3, y + 3, 2, 2, '#233643');
-      rect(ctx, x + 27, y + 27, 2, 2, '#233643');
+      rect(ctx, x + 2, y + 30, 29, 1, '#2c404d');
+      rect(ctx, x + 30, y + 2, 1, 29, '#2b3e4b');
 
-      // 이중 바닥 통풍구
+      // Panel fasteners
+      for (const dx of [3, 27]) {
+        for (const dy of [3, 27]) {
+          rect(ctx, x + dx, y + dy, 2, 2, '#293e4b');
+          rect(ctx, x + dx, y + dy, 1, 1, '#71838e');
+        }
+      }
 
+      // Ventilation tiles
       if (
         row === 3 &&
         [1, 3, 5, 12, 14, 16].includes(col)
       ) {
-        rect(ctx, x + 4, y + 4, 24, 24, '#253946');
+        rect(ctx, x + 3, y + 3, 26, 26, '#182c38');
+        rect(ctx, x + 4, y + 4, 24, 24, '#536b79');
 
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 8; i++) {
           rect(
             ctx,
-            x + 7,
-            y + 7 + i * 3,
-            18,
-            1,
-            '#132631'
+            x + 6,
+            y + 6 + i * 2.6,
+            20,
+            1.5,
+            '#172a35'
           );
         }
+
+        rect(ctx, x + 15, y + 5, 1, 22, '#607784');
       }
     }
   }
 
-  // 중앙 안전 통로
+  // Wall contact shadows
+  ctx.save();
 
-  rect(ctx, 276, 91, 2, 113, '#60899a');
-  rect(ctx, 362, 91, 2, 113, '#60899a');
+  try {
+    const shadow = ctx.createLinearGradient(0, 84, 0, 108);
+    shadow.addColorStop(0, 'rgba(5,15,24,0.38)');
+    shadow.addColorStop(1, 'rgba(5,15,24,0)');
 
-  rect(ctx, 75, 199, 490, 2, '#567a8d');
+    ctx.fillStyle = shadow;
+    ctx.fillRect(32, 84, 576, 24);
+
+    // Subtle cool lighting on the floor
+    for (const x of [96, 208, 432, 544]) {
+      const glow = ctx.createRadialGradient(
+        x, 112, 0,
+        x, 112, 68
+      );
+
+      glow.addColorStop(0, 'rgba(112,190,222,0.10)');
+      glow.addColorStop(1, 'rgba(112,190,222,0)');
+
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 64, 84, 128, 96);
+    }
+  } finally {
+    ctx.restore();
+  }
+
+  // Central safety corridor
+  for (const x of [276, 362]) {
+    rect(ctx, x, 92, 3, 105, '#243b49');
+    rect(ctx, x + 1, 92, 1, 105, '#84a6b3');
+  }
+
+  rect(ctx, 75, 199, 490, 1, '#7393a2');
+  rect(ctx, 75, 200, 490, 1, '#283f4d');
 
   for (let x = 78; x < 563; x += 14) {
-    rect(ctx, x, 202, 7, 2, '#7594a0');
+    rect(ctx, x, 203, 7, 2, '#c0ae7b');
+  }
+
+  // Equipment zone markings
+  for (const x of [82, 174, 382, 474]) {
+    rect(ctx, x, 180, 84, 1, '#718b98');
+    rect(ctx, x, 176, 1, 5, '#718b98');
+    rect(ctx, x + 83, 176, 1, 5, '#718b98');
+  }
+
+  // Direction markings
+  for (const x of [120, 520]) {
+    rect(ctx, x - 9, 307, 18, 2, '#8da4af');
+    rect(ctx, x - 5, 304, 10, 2, '#8da4af');
+    rect(ctx, x - 2, 301, 4, 3, '#8da4af');
   }
 
   label(
@@ -306,11 +363,12 @@ function drawFloor(ctx) {
     'AUTHORIZED ACCESS ONLY',
     320,
     320,
-    '#879fa7',
+    '#a2b4bd',
     9
   );
 
-  rect(ctx, 32, 335, 576, 5, '#182c39');
+  rect(ctx, 32, 335, 576, 5, '#192d39');
+  rect(ctx, 32, 335, 576, 1, '#536a77');
 }
 
 // ========================================
@@ -318,54 +376,96 @@ function drawFloor(ctx) {
 // ========================================
 
 function drawWalls(ctx) {
-  rect(ctx, 32, 20, 576, 64, '#24394a');
+  rect(ctx, 32, 20, 576, 64, '#263d4d');
 
-  rect(ctx, 32, 20, 576, 6, '#152633');
-  rect(ctx, 32, 26, 576, 3, '#435d70');
+  // Industrial wall panels
+  for (let x = 32; x < 608; x += 48) {
+    rect(ctx, x, 28, 48, 50, '#2b4353');
+    rect(ctx, x + 1, 29, 46, 48, '#354d5d');
+    rect(ctx, x + 1, 29, 46, 1, '#4c6574');
+    rect(ctx, x + 47, 29, 1, 48, '#1d303d');
 
-  for (let x = 32; x < 608; x += 32) {
-    rect(ctx, x, 29, 1, 49, '#314c60');
+    rect(ctx, x + 4, 32, 2, 2, '#80949f');
+    rect(ctx, x + 42, 73, 2, 2, '#627b89');
   }
 
-  rect(ctx, 32, 78, 576, 6, '#172b39');
+  rect(ctx, 32, 20, 576, 6, '#142632');
+  rect(ctx, 32, 26, 576, 2, '#536d7e');
 
-  // 상단 케이블 트레이
+  // Overhead cable trays
+  const cableColors = [
+    '#548cbb',
+    '#72a28d',
+    '#c5aa68',
+    '#9676a8',
+    '#8c9ea9'
+  ];
 
   for (const x of [44, 365]) {
-    rect(ctx, x, 36, 230, 14, '#142632');
+    rect(ctx, x - 2, 35, 234, 18, '#172c39');
+    rect(ctx, x, 36, 230, 15, '#243946');
 
-    const cables = [
-      '#5391bc',
-      '#568c76',
-      '#b89e5e',
-      '#805e91'
-    ];
+    rect(ctx, x, 36, 230, 1, '#738a98');
+    rect(ctx, x, 50, 230, 2, '#4d6676');
 
-    cables.forEach((color, i) => {
-      rect(ctx, x, 38 + i * 3, 230, 2, color);
+    cableColors.forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 1, 38 + i * 2.3, 228, 1.5);
     });
 
-    for (let i = 0; i < 7; i++) {
-      rect(ctx, x + 6 + i * 34, 35, 4, 17, '#4a6171');
+    for (let i = 0; i < 10; i++) {
+      const bx = x + 4 + i * 24;
+
+      rect(ctx, bx, 35, 3, 17, '#647d8b');
+      rect(ctx, bx, 35, 1, 17, '#9aadb7');
     }
   }
 
-  // 서버 랙 연결 배선
-
+  // Vertical cable conduits
   for (const x of [118, 210, 418, 510]) {
-    rect(ctx, x, 49, 12, 34, '#192d39');
-    rect(ctx, x + 2, 49, 2, 34, '#4d8dbb');
-    rect(ctx, x + 5, 49, 2, 34, '#b9a568');
-    rect(ctx, x + 8, 49, 2, 34, '#509580');
+    rect(ctx, x - 1, 51, 14, 33, '#152a37');
+    rect(ctx, x, 51, 12, 32, '#344e5e');
+
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = cableColors[i];
+      ctx.fillRect(x + 1 + i * 2.7, 52, 1.7, 31);
+    }
+
+    for (const y of [55, 68, 80]) {
+      rect(ctx, x - 1, y, 14, 2, '#78909d');
+    }
   }
 
-  // 벽 조명
-
+  // Industrial lighting
   for (const x of [55, 164, 255, 365, 466, 569]) {
-    rect(ctx, x, 58, 20, 8, '#182d3b');
-    rect(ctx, x + 2, 59, 16, 5, '#82b8ce');
-    rect(ctx, x + 4, 60, 12, 3, '#c3ecf4');
+    ctx.save();
+
+    try {
+      const glow = ctx.createRadialGradient(
+        x + 10, 62, 0,
+        x + 10, 62, 23
+      );
+
+      glow.addColorStop(0, 'rgba(146,218,241,0.23)');
+      glow.addColorStop(1, 'rgba(146,218,241,0)');
+
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 13, 39, 46, 39);
+    } finally {
+      ctx.restore();
+    }
+
+    rect(ctx, x - 1, 57, 22, 10, '#172c38');
+    rect(ctx, x, 58, 20, 8, '#526e7e');
+    rect(ctx, x + 2, 59, 16, 5, '#9acfe0');
+    rect(ctx, x + 4, 60, 12, 2, '#d9f6fa');
+
+    rect(ctx, x + 1, 65, 18, 1, '#304a59');
   }
+
+  // Lower wall trim
+  rect(ctx, 32, 77, 576, 2, '#526d7b');
+  rect(ctx, 32, 79, 576, 5, '#182d3a');
 }
 
 // ========================================
@@ -411,146 +511,172 @@ function drawRack(ctx, item, time, index) {
   const x = item.x;
   const y = item.bottom - 96;
 
-  // 바닥 그림자
+  function r(dx, dy, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx, y + dy, w, h);
+  }
 
-  rect(ctx, x - 4, y + 90, 80, 12, '#1d303d');
+  const color =
+    item.type === 'router' ? '#69b5e8' :
+    item.type === 'switch' ? '#62d6bc' :
+    '#9eacce';
 
-  // 외곽 하우징
+  // Soft floor shadow
+  r(-5, 91, 82, 10, '#293e4a');
+  r(-3, 92, 78, 7, '#20323f');
+  r(0, 93, 72, 5, '#152631');
 
-  rect(ctx, x, y, 72, 96, '#101b26');
+  // Cabinet
+  r(0, 0, 72, 96, '#101923');
+  r(1, 1, 70, 94, '#3c5263');
+  r(2, 2, 68, 2, '#718897');
+  r(2, 4, 2, 87, '#536b7c');
+  r(4, 4, 64, 88, '#15232e');
+  r(68, 4, 2, 88, '#233746');
 
-  rect(ctx, x + 2, y + 2, 68, 91, '#40576a');
+  // Upper metal panel
+  r(5, 3, 62, 12, '#354b5a');
+  r(6, 4, 60, 1, '#587180');
+  r(8, 5, 56, 8, '#1a2e3d');
 
-  rect(ctx, x + 5, y + 4, 62, 87, '#142331');
+  label(ctx, item.id, x + 36, y + 9, '#d1e5ef', 7);
 
-  // 양측 장착 레일
+  r(9, 13, 54, 2, color);
+  r(9, 13, 54, 0.5, '#b5d8e7');
 
-  for (const offset of [6, 63]) {
-    rect(ctx, x + offset, y + 14, 3, 75, '#506677');
+  // Mounting rails
+  for (const rail of [6, 63]) {
+    r(rail, 16, 3, 74, '#526b7b');
+    r(rail, 16, 0.7, 74, '#8095a3');
 
     for (let i = 0; i < 12; i++) {
-      rect(
-        ctx,
-        x + offset + 1,
-        y + 16 + i * 6,
-        1,
-        2,
-        '#182c38'
-      );
+      r(rail + 1, 17 + i * 6, 1.5, 2, '#14232d');
     }
   }
 
-  // 랙 식별표
-
-  rect(ctx, x + 8, y + 4, 56, 9, '#273d50');
-
-  label(
-    ctx,
-    item.id,
-    x + 36,
-    y + 9,
-    '#b7cfdd',
-    7
-  );
-
-  const color =
-    item.type === 'router'
-      ? '#69b5e8'
-      : item.type === 'switch'
-        ? '#62d6bc'
-        : '#9eacce';
-
-  rect(ctx, x + 9, y + 13, 54, 2, color);
-
-  // 장비 슬롯
-
+  // Six equipment units
   for (let row = 0; row < 6; row++) {
-    const sy = y + 17 + row * 11;
+    const sy = 17 + row * 11;
 
-    rect(ctx, x + 10, sy, 52, 10, '#0c1720');
+    r(10, sy, 52, 10, '#0b151e');
+    r(11, sy + 1, 50, 8, '#394d5c');
+    r(12, sy + 1, 48, 0.7, '#718895');
+    r(12, sy + 8, 48, 0.7, '#1d303e');
 
-    rect(ctx, x + 11, sy + 1, 50, 8, '#354957');
-
-    rect(ctx, x + 12, sy + 2, 48, 1, '#4c6371');
+    // Rack screws
+    r(11.5, sy + 3.5, 1.2, 1.2, '#a2b2bc');
+    r(59.5, sy + 6.5, 1.2, 1.2, '#a2b2bc');
 
     if (item.type === 'server') {
-      // 서버 디스크 베이
-
+      // Hot-swappable storage bays
       for (let disk = 0; disk < 5; disk++) {
-        const dx = x + 13 + disk * 8;
+        const dx = 14 + disk * 8;
 
-        rect(ctx, dx, sy + 3, 7, 5, '#182731');
-        rect(ctx, dx + 1, sy + 4, 4, 2, '#415465');
+        r(dx, sy + 2, 7, 6, '#14232e');
+        r(dx + 0.7, sy + 2.7, 5.6, 4.6, '#435967');
+        r(dx + 1, sy + 3, 5, 0.6, '#8297a3');
+        r(dx + 1, sy + 5, 4, 1.4, '#263b49');
+        r(dx + 5, sy + 5, 1, 2, '#9badb6');
+
+        const active =
+          Math.floor(time / (220 + disk * 31) + row) % 4 !== 0;
+
+        r(
+          dx + 1,
+          sy + 7,
+          1.5,
+          0.8,
+          active ? '#64e8a5' : '#2c5449'
+        );
       }
-
     } else {
-      // 라우터 및 스위치 포트
+      const router = item.type === 'router';
+      const count = router ? 4 : 8;
+      const gap = router ? 9 : 5;
 
-      const count = item.type === 'router' ? 4 : 8;
-
-      const gap = item.type === 'router' ? 9 : 5;
-
+      // Interface ports
       for (let port = 0; port < count; port++) {
-        const px = x + 13 + port * gap;
+        const px = 14 + port * gap;
 
-        rect(ctx, px, sy + 4, 4, 4, '#101b24');
+        r(px, sy + 3.5, 4.5, 4.5, '#8597a2');
+        r(px + 0.5, sy + 4, 3.5, 3.5, '#0b1720');
+
+        // Connector contacts
+        for (let pin = 0; pin < 3; pin++) {
+          r(
+            px + 0.9 + pin * 0.9,
+            sy + 4.3,
+            0.5,
+            1.1,
+            '#bba46d'
+          );
+        }
+
+        r(px + 1.5, sy + 6.5, 1.5, 0.8, '#415665');
 
         const active =
           Math.floor(
             time / (120 + index * 17 + port * 6)
           ) % 4 !== 0;
 
-        led(
-          ctx,
-          px + 1,
+        r(
+          px + 0.5,
           sy + 2,
-          '#62e6a4',
-          active
+          1.5,
+          1,
+          active ? '#62e6a4' : '#29483e'
         );
+
+        // Decorative patch cable connectors
+        if (!router && (port + row) % 3 === 0) {
+          const cable = [
+            '#6599cc',
+            '#d5b66d',
+            '#73aa91'
+          ][(port + row) % 3];
+
+          r(px + 0.7, sy + 5, 3.1, 2.5, cable);
+          r(px + 1.6, sy + 7, 1.3, 2, cable);
+        }
+      }
+
+      if (router) {
+        r(51, sy + 3, 3, 4, '#152630');
+        r(51.5, sy + 3.5, 2, 2, '#607d8b');
       }
     }
 
     const blinking =
-      Math.floor(
-        time / (160 + row * 37 + index * 20)
-      ) % 3 !== 0;
+      Math.floor(time / (160 + row * 37 + index * 20)) % 3 !== 0;
 
-    led(ctx, x + 55, sy + 3, '#59efa6', true);
-
-    led(
-      ctx,
-      x + 58,
-      sy + 3,
-      '#70cfff',
-      blinking
-    );
-
+    led(ctx, x + 55, y + sy + 3, '#59efa6', true);
+    led(ctx, x + 58, y + sy + 3, '#70cfff', blinking);
     led(
       ctx,
       x + 55,
-      sy + 6,
+      y + sy + 6,
       '#e9be66',
       blinking && row % 2 === 0
     );
   }
 
-  // 하단 통풍구
+  // Lower ventilation panel
+  r(9, 84, 54, 7, '#243744');
+  r(10, 84, 52, 0.7, '#6b8290');
 
-  for (let i = 0; i < 10; i++) {
-    rect(
-      ctx,
-      x + 12 + i * 5,
-      y + 85,
-      3,
-      4,
-      '#526a7c'
-    );
+  for (let i = 0; i < 13; i++) {
+    r(11 + i * 4, 86, 2.5, 3.5, '#0e202b');
+    r(11 + i * 4, 86, 0.5, 3.5, '#607987');
   }
 
-  // 받침대
+  // Base and feet
+  r(3, 91, 66, 3, '#314655');
+  r(5, 94, 12, 3, '#0d1720');
+  r(55, 94, 12, 3, '#0d1720');
 
-  rect(ctx, x + 5, y + 93, 12, 4, '#101a24');
-  rect(ctx, x + 55, y + 93, 12, 4, '#101a24');
+  // Cabinet side highlights
+  r(1, 5, 0.8, 84, '#647b89');
+  r(70, 5, 1, 84, '#0b1720');
 }
 
 // ========================================
@@ -561,43 +687,86 @@ function drawCooling(ctx, item, time) {
   const x = item.x;
   const y = item.bottom - 72;
 
-  rect(ctx, x - 3, y + 67, 58, 10, '#20313e');
+  function r(dx, dy, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx, y + dy, w, h);
+  }
 
-  rect(ctx, x, y, 52, 72, '#637987');
-  rect(ctx, x + 3, y + 3, 46, 65, '#94aab3');
+  // Shadow
+  r(-4, 67, 60, 10, '#293e4b');
+  r(-2, 69, 56, 6, '#192d39');
 
-  rect(ctx, x + 7, y + 6, 38, 12, '#193d4a');
+  // Metal housing
+  r(0, 0, 52, 72, '#415765');
+  r(1, 1, 50, 69, '#91a5af');
+  r(2, 2, 48, 2, '#c5d4da');
+  r(2, 4, 2, 63, '#b4c6ce');
+  r(48, 4, 2, 63, '#637d8b');
 
-  label(ctx, '22 C', x + 26, y + 12, '#7ce2ec', 9);
+  r(5, 5, 42, 15, '#506b79');
+  r(7, 7, 38, 11, '#102e3b');
 
-  rect(ctx, x + 7, y + 22, 38, 35, '#364f5c');
+  label(ctx, '22 C', x + 26, y + 12, '#80e9ed', 9);
+
+  r(8, 18, 36, 1, '#a7c0c9');
+
+  // Fan housing
+  r(5, 22, 42, 37, '#536d7a');
+  r(7, 24, 38, 33, '#203744');
 
   const cx = x + 26;
-  const cy = y + 39;
+  const cy = y + 40;
 
-  for (let blade = 0; blade < 4; blade++) {
-    const angle =
-      time * 0.003 + blade * Math.PI / 2;
+  ctx.save();
 
-    for (let r = 4; r < 14; r += 2) {
-      rect(
-        ctx,
-        cx + Math.cos(angle) * r - 2,
-        cy + Math.sin(angle) * r - 2,
-        4,
-        4,
-        '#839da9'
-      );
+  try {
+    ctx.fillStyle = '#102630';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(cx, cy);
+    ctx.rotate(time * 0.003);
+
+    for (let blade = 0; blade < 5; blade++) {
+      ctx.rotate(Math.PI * 2 / 5);
+
+      ctx.fillStyle = '#8faab5';
+      ctx.beginPath();
+      ctx.moveTo(1, 2);
+      ctx.lineTo(4, -2);
+      ctx.lineTo(13, -5);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(8, 5);
+      ctx.closePath();
+      ctx.fill();
     }
+
+    ctx.fillStyle = '#607c8a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b9ced6';
+    ctx.fillRect(-2, -2, 4, 4);
+
+  } finally {
+    ctx.restore();
   }
 
-  rect(ctx, cx - 3, cy - 3, 7, 7, '#bed0d7');
-
-  for (let i = 0; i < 7; i++) {
-    rect(ctx, x + 7, y + 24 + i * 5, 38, 1, '#263f4d');
+  // Protective grille
+  for (let i = 0; i < 9; i++) {
+    r(7, 25 + i * 3.5, 38, 0.8, '#415b68');
   }
 
-  label(ctx, 'COOL-01', x + 26, y + 63, '#253c48', 7);
+  r(7, 24, 1, 33, '#718b98');
+  r(44, 24, 1, 33, '#718b98');
+
+  label(ctx, 'COOL-01', x + 26, y + 63, '#29434f', 7);
+
+  led(ctx, x + 44, y + 62, '#68efad', true);
+
+  r(4, 69, 44, 2, '#405965');
 }
 
 // ========================================
@@ -608,26 +777,49 @@ function drawUPS(ctx, item) {
   const x = item.x;
   const y = item.bottom - 65;
 
-  rect(ctx, x - 3, y + 60, 58, 10, '#1b303d');
+  function r(dx, dy, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx, y + dy, w, h);
+  }
 
-  rect(ctx, x, y, 52, 65, '#111e2a');
-  rect(ctx, x + 3, y + 3, 46, 58, '#3b5262');
+  r(-4, 60, 60, 10, '#293e4a');
+  r(-2, 62, 56, 6, '#182b37');
 
-  label(ctx, 'UPS-01', x + 26, y + 10, '#b9d3e0', 8);
+  // Cabinet
+  r(0, 0, 52, 65, '#101b25');
+  r(1, 1, 50, 62, '#3d5363');
+  r(2, 2, 48, 1.5, '#728995');
+  r(2, 4, 2, 56, '#526c7b');
+  r(48, 4, 2, 56, '#1c303e');
 
-  rect(ctx, x + 7, y + 17, 38, 16, '#112c30');
+  label(ctx, 'UPS-01', x + 26, y + 9, '#d1e3eb', 8);
 
-  label(ctx, '100%', x + 26, y + 24, '#77e5ad', 9);
+  // LCD
+  r(6, 15, 40, 20, '#14242f');
+  r(7, 16, 38, 18, '#112f33');
+  r(8, 17, 36, 1, '#315b58');
+
+  label(ctx, '100%', x + 26, y + 24, '#82f0b7', 10);
+
+  // Battery gauge
+  r(7, 37, 38, 7, '#162c36');
 
   for (let i = 0; i < 5; i++) {
-    rect(ctx, x + 8 + i * 7, y + 36, 5, 4, '#65cf9b');
+    r(9 + i * 7, 38, 5, 5, '#5dc894');
+    r(9 + i * 7, 38, 5, 1, '#a0e9c2');
   }
 
-  for (let i = 0; i < 4; i++) {
-    rect(ctx, x + 8, y + 44 + i * 3, 36, 1, '#172c39');
+  // Ventilation grille
+  r(6, 47, 40, 12, '#243946');
+
+  for (let i = 0; i < 5; i++) {
+    r(8, 48 + i * 2, 36, 0.8, '#101f2b');
   }
 
-  led(ctx, x + 44, y + 8, '#60eda5', true);
+  led(ctx, x + 44, y + 7, '#60eda5', true);
+
+  r(5, 62, 10, 3, '#101b25');
+  r(37, 62, 10, 3, '#101b25');
 }
 
 // ========================================
@@ -638,23 +830,39 @@ function drawConsole(ctx, item, time) {
   const x = item.x;
   const y = item.bottom - 63;
 
-  rect(ctx, x - 4, y + 57, 128, 11, '#1b303c');
+  function r(dx, dy, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + dx, y + dy, w, h);
+  }
 
-  rect(ctx, x + 5, y + 43, 8, 20, '#172835');
-  rect(ctx, x + 107, y + 43, 8, 20, '#172835');
+  // Floor shadow
+  r(-5, 57, 130, 11, '#293e49');
+  r(-2, 59, 124, 7, '#192e3a');
 
-  rect(ctx, x, y + 35, 120, 18, '#253d4c');
-  rect(ctx, x, y + 35, 120, 12, '#617989');
+  // Desk frame
+  for (const leg of [5, 107]) {
+    r(leg, 43, 8, 20, '#172835');
+    r(leg + 1, 44, 2, 18, '#506b7a');
+  }
+
+  // Work surface
+  r(0, 35, 120, 18, '#253d4c');
+  r(0, 35, 120, 12, '#718995');
+  r(1, 35, 118, 1, '#a3b8c2');
+  r(1, 46, 118, 2, '#3e5968');
 
   for (let i = 0; i < 3; i++) {
-    const mx = x + 3 + i * 39;
+    const mx = 3 + i * 39;
 
-    rect(ctx, mx + 15, y + 24, 6, 12, '#243643');
+    // Monitor stand
+    r(mx + 15, 24, 6, 12, '#243643');
+    r(mx + 16, 26, 2, 8, '#607b89');
+    r(mx + 9, 34, 18, 3, '#21333f');
 
-    rect(ctx, mx + 9, y + 34, 18, 3, '#21333f');
-
-    rect(ctx, mx, y, 36, 28, '#101b25');
-    rect(ctx, mx + 2, y + 2, 32, 23, '#123443');
+    // Monitor frame
+    r(mx, 0, 36, 28, '#0b1720');
+    r(mx + 1, 1, 34, 26, '#415968');
+    r(mx + 2, 2, 32, 23, '#102e3b');
 
     const graphColor = [
       '#66dcba',
@@ -662,47 +870,87 @@ function drawConsole(ctx, item, time) {
       '#e1b86a'
     ][i];
 
+    // Grid
     for (let line = 0; line < 4; line++) {
-      rect(
-        ctx,
-        mx + 3,
-        y + 5 + line * 5,
-        30,
-        1,
-        '#1c4855'
-      );
+      r(mx + 3, 5 + line * 5, 30, 0.5, '#244854');
     }
 
-    for (let j = 0; j < 28; j++) {
-      const value =
-        Math.sin(j * 0.45 + time * 0.002 + i) * 4 +
-        Math.cos(j * 0.8 + time * 0.001) * 2;
-
-      rect(
-        ctx,
-        mx + 4 + j,
-        y + 13 + value,
-        1,
-        2,
-        graphColor
-      );
+    for (let col = 0; col < 6; col++) {
+      r(mx + 4 + col * 5, 5, 0.5, 17, '#1d404d');
     }
 
-    led(ctx, mx + 31, y + 25, '#63e5b2', true);
+    // Monitor heading
+    r(mx + 4, 3, 12, 1, graphColor);
+    r(mx + 26, 3, 5, 1, '#597e8b');
+
+    if (i === 0) {
+      // Traffic waveform
+      ctx.save();
+
+      ctx.strokeStyle = graphColor;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+
+      for (let j = 0; j < 28; j++) {
+        const value =
+          Math.sin(j * 0.45 + time * 0.002) * 4 +
+          Math.cos(j * 0.8 + time * 0.001) * 2;
+
+        const gx = x + mx + 4 + j;
+        const gy = y + 13 + value;
+
+        if (j === 0) ctx.moveTo(gx, gy);
+        else ctx.lineTo(gx, gy);
+      }
+
+      ctx.stroke();
+      ctx.restore();
+
+    } else if (i === 1) {
+      // Network utilization
+      for (let j = 0; j < 9; j++) {
+        const h = 4 + Math.abs(
+          Math.sin(j * 0.8 + time * 0.001)
+        ) * 11;
+
+        r(mx + 4 + j * 3, 22 - h, 2, h, graphColor);
+      }
+
+    } else {
+      // Decorative event log
+      for (let j = 0; j < 5; j++) {
+        r(mx + 4, 7 + j * 3, 2, 1.5, graphColor);
+        r(mx + 8, 7 + j * 3, 16 + j % 3 * 3, 1, '#628e9c');
+      }
+    }
+
+    led(ctx, x + mx + 31, y + 25, '#63e5b2', true);
   }
 
-  // 키보드
+  // Keyboard
+  r(39, 38, 41, 9, '#142630');
+  r(40, 39, 39, 7, '#354c59');
 
-  rect(ctx, x + 40, y + 39, 39, 7, '#192c37');
-
-  for (let i = 0; i < 9; i++) {
-    rect(ctx, x + 42 + i * 4, y + 40, 3, 2, '#627984');
-    rect(ctx, x + 42 + i * 4, y + 43, 3, 2, '#627984');
+  for (let row = 0; row < 3; row++) {
+    for (let key = 0; key < 12; key++) {
+      r(
+        41 + key * 3,
+        39.5 + row * 2,
+        2.2,
+        1.4,
+        '#8196a0'
+      );
+    }
   }
 
-  rect(ctx, x + 85, y + 39, 6, 7, '#253b47');
+  r(52, 44, 15, 1.5, '#b1c0c7');
 
-  label(ctx, 'NOC-01', x + 60, y + 50, '#adc9d5', 7);
+  // Mouse and pad
+  r(84, 37, 11, 10, '#405965');
+  r(87, 38, 5, 8, '#1b303c');
+  r(89, 39, 1, 3, '#91a7b0');
+
+  label(ctx, 'NOC-01', x + 60, y + 50, '#c2d8e1', 7);
 }
 
 // ========================================

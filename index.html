@@ -186,6 +186,55 @@
   font-size: 12px;
 }
 
+#title-screen .avatar-gender-selector {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px auto;
+}
+
+#title-screen .avatar-gender-selector button {
+  width: 104px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #42607d;
+  border-radius: 7px;
+  background: #102638;
+  color: #a7bdcf;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#title-screen .avatar-gender-selector button[aria-pressed="true"] {
+  color: #55f4ce;
+  border-color: #55f4ce;
+  background: #163d42;
+}
+
+#title-screen .avatar-gender-selector button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+#profile-screen .avatar-selector {
+  margin-top: 8px;
+}
+
+@media (max-height: 500px) {
+  #title-screen .avatar-gender-selector {
+    margin: 4px auto;
+  }
+
+  #title-screen .avatar-gender-selector button {
+    height: 28px;
+  }
+
+  #profile-screen .avatar-selector {
+    margin-top: 4px;
+  }
+}
+
 #profile-screen h2 {
   color: #55f4ce;
   font-size: 22px;
@@ -4956,6 +5005,28 @@ html.kanet-hud-active.kanet-quest-expanded
 <meta name="theme-color" content="#101827">
 <link rel="apple-touch-icon" href="./icons/kanet-192.png">
 <link rel="stylesheet" href="./src/pwa.css">
+<style>
+#minigame-open {
+  display: none !important;
+}
+
+.minigame-utility-button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  background: #263749;
+  color: #e2e8f0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.minigame-utility-button:hover {
+  background: #354b61;
+}
+</style>
 </head>
 
 <body>
@@ -4979,12 +5050,24 @@ html.kanet-hud-active.kanet-quest-expanded
     <div id="main-menu">
       <button id="new-game">새 게임</button>
       <button id="continue-game" disabled>이어하기</button>
+      <button id="cloud-save-open" type="button">게임 저장 관리</button>
       <button id="settings" disabled>설정 · 준비 중</button>
     </div>
 
     <div id="profile-screen" hidden>
       <h2>신입사원 등록</h2>
-      <div class="avatar-selector">
+      <div class="avatar-gender-selector"
+     role="group"
+     aria-label="캐릭터 성별">
+  <button type="button"
+          id="avatar-male"
+          aria-pressed="true">남성</button>
+  <button type="button"
+          id="avatar-female"
+          aria-pressed="false">여성</button>
+</div>
+
+<div class="avatar-selector">
   <button id="prev-avatar">◀</button>
 
   <canvas
@@ -5828,5 +5911,6 @@ html.kanet-hud-active.kanet-quest-expanded
 </button>
 
 <script type="module" src="./src/pwa-client.mjs"></script>
+<script type="module" src="./src/cloud-save-ui.mjs"></script>
 </body>
 </html>

@@ -16,6 +16,9 @@ import {
 import { fileURLToPath } from 'node:url';
 
 import geminiHandler from '../api/gemini.mjs';
+import cloudHandler from '../api/cloud-save.mjs';
+import {MAX_CLOUD_BODY_BYTES} from '../src/cloud-schema.mjs';
+import {withAPIMetrics} from '../server/api-metrics.mjs';
 
 const root = fileURLToPath(
   new URL('../', import.meta.url)
@@ -71,14 +74,20 @@ function sendJSON(res, status, data) {
 // 요청 데이터 읽기
 // =============================
 
-async function readBody(req) {
+async function readBody(req, maxSize = MAX_BODY_SIZE) {
+  if (Number(req.headers['content-length']) > maxSize) {
+    const error = new Error('Request body too large');
+    error.statusCode = 413;
+    req.resume();
+    throw error;
+  }
   const chunks = [];
   let size = 0;
 
   for await (const chunk of req) {
     size += chunk.length;
 
-    if (size > MAX_BODY_SIZE) {
+    if (size > maxSize) {
       const error = new Error(
         'Request body too large'
       );
@@ -141,18 +150,13 @@ async function handleGemini(req, res) {
     );
 
   } catch (error) {
-    console.error('API error:', error.message);
+    console.error('API error:', error.name);
 
     if (!res.headersSent) {
-      sendJSON(
-        res,
-        error.statusCode ??
-          (error instanceof SyntaxError ? 400 : 500),
-        {
-          success: false,
-          error: 'API 요청을 처리하지 못했습니다.'
-        }
-      );
+      await sendMeasuredError('gemini',req,res,error.statusCode ??
+        (error instanceof SyntaxError ? 400 : 500),{
+          success:false,error:'API 요청을 처리하지 못했습니다.'
+        });
     }
   }
 }
@@ -160,6 +164,29 @@ async function handleGemini(req, res) {
 // =============================
 // 정적 파일 제공
 // =============================
+
+async function sendMeasuredError(endpoint,req,res,status,payload){
+  const measured=withAPIMetrics(endpoint,(_request,response)=>{
+    response.setHeader('Cache-Control','no-store');
+    return response.status(status).json(payload);
+  });
+  return measured(req,createAPIResponse(res));
+}
+
+async function handleCloud(req,res){
+  try {
+    if(req.method==='POST')req.body=await readBody(req,MAX_CLOUD_BODY_BYTES);
+    await cloudHandler(req,createAPIResponse(res));
+  }catch(error){
+    if(!res.headersSent){
+      const status=error.statusCode??(error instanceof SyntaxError?400:500);
+      await sendMeasuredError('cloud',req,res,status,{
+        success:false,code:status===413?'SAVE_TOO_LARGE':status===400?'INVALID_JSON':'INTERNAL_ERROR',
+        error:'클라우드 요청을 처리하지 못했습니다.'
+      });
+    }
+  }
+}
 
 function serveStatic(req, res, pathname) {
   const requestedPath =
@@ -229,12 +256,19 @@ const server = http.createServer(
         'http://localhost'
       );
 
+      if (url.pathname === '/api/cloud-save') {
+        if(preview.lan){
+          await sendMeasuredError('cloud',req,res,503,{success:false,code:'LAN_PREVIEW',error:'LAN preview: Cloud disabled'});
+          return;
+        }
+        await handleCloud(req,res);
+        return;
+      }
+
       if (url.pathname === '/api/gemini') {
         if (preview.lan) {
-          sendJSON(res, 503, {
-            success: false,
-            reason: 'lan-preview',
-            error: 'LAN preview: AI disabled'
+          await sendMeasuredError('gemini',req,res,503,{
+            success:false,reason:'lan-preview',error:'LAN preview: AI disabled'
           });
 
           return;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { assertPanelPauses } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(
@@ -42,14 +43,15 @@ const checks = [
   ['Save rollback warning', /!result.rollbackSaved/],
   ['Safe text rendering', /name.textContent = food.name/],
   ['Access updated', /updateConditionHUD\(\);\s*updateCafeteriaAccess\(\);/],
-  ['Game paused during order', /lastTime = currentTime;\s*if \(!cafeteriaPanel.hidden\)/],
+  ['Game paused during order', () => assertPanelPauses(source, 'cafeteria')],
   ['Open event', /cafeteriaOpenButton.addEventListener\(\s*'click',\s*openCafeteria/],
   ['Close event', /addEventListener\('click', closeCafeteria\)/]
 ];
 
 for (const [name, pattern] of checks) {
   test(name, () => {
-    assert.ok(pattern.test(source), name);
+    if (typeof pattern === 'function') pattern();
+    else assert.ok(pattern.test(source), name);
   });
 }
 

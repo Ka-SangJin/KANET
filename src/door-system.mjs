@@ -1,3 +1,10 @@
+import {
+  CAFE_DOORS,
+  CAFE_OUTSIDE_DOOR
+} from './cafe.mjs';
+
+import { OUTSIDE_DOORS } from './outside.mjs';
+import { HOME_DOORS, HOME_OUTSIDE_DOOR } from './home.mjs';
 import { LOBBY_DOORS } from './lobby.mjs';
 import { CEO_OFFICE_DOORS } from './ceo-office.mjs';
 
@@ -37,6 +44,13 @@ export const DOORS = Object.freeze({
   cafeteria: CAFETERIA_DOORS,
   restroom: RESTROOM_DOORS,
   lobby: LOBBY_DOORS,
+  outside: Object.freeze([
+    ...OUTSIDE_DOORS,
+    CAFE_OUTSIDE_DOOR,
+    HOME_OUTSIDE_DOOR
+  ]),
+  cafe: CAFE_DOORS,
+  home: HOME_DOORS,
   'ceo-office': CEO_OFFICE_DOORS,
   office: Object.freeze([
     Object.freeze({

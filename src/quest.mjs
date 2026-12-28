@@ -15,6 +15,8 @@ import {
 
 const QUEST_SAVE_KEY = 'router-academy-quests-v1';
 const dispatcher = createMissionDispatcher();
+let departmentAssignments=false;
+export function enableDepartmentAssignments(){departmentAssignments=true;}
 const missionStore = createMissionStore();
 
 const CAREER_SAVE_KEY = 'router-academy-v1';
@@ -154,7 +156,7 @@ export function ensureDynamicQuest() {
     return null;
   }
 
-  const quest = dispatcher.dispatch(getCareerXP());
+  const quest = dispatcher.dispatch(getCareerXP(),departmentAssignments);
 
   return canAccessQuest(quest) ? quest : null;
 }
@@ -270,7 +272,7 @@ export function requestExecutiveQuest(id, affinity = 0) {
 }
 
 export function getQuestByNPC(npcId) {
-  if (npcId === 'ceo') {
+  if (npcId === 'ceo'||npcId === 'academy_tutor') {
     return null;
   }
   if (activeQuest) {

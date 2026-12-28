@@ -998,3 +998,21 @@ test('Review UI 15 - stored AI review restored without API request', () => {
 
   assert.equal(apiCalls, 0);
 });
+
+test('Live topology follows actual configuration and ping',()=>{
+  const {ids,runCommands}=createTestEnvironment();
+  const topology=ids.topology;
+  assert.ok(topology.children.some(n=>n.id==='network-live-details'));
+  runCommands(['en','conf t','int g0/0','no shut','end']);
+  ids['test-btn'].onclick();
+  assert.match(ids['path-result'].textContent,/PING 성공/);
+  const svg=topology.children[0];
+  assert.ok(svg.children.some(n=>n.attributes.stroke==='#eac66d'));
+  assert.ok(svg.children.some(n=>n.attributes.stroke==='#7acbff'));
+  const detail=topology.children.find(n=>n.id==='network-live-details');
+  assert.ok(detail.children.some(n=>n.textContent.includes('응답 (파란색)')));
+  runCommands(['conf t','int g0/0','shutdown','end']);
+  ids['test-btn'].onclick();
+  assert.match(ids['path-result'].textContent,/PING 실패/);
+  assert.equal(topology.children[0].children.some(n=>n.attributes.stroke==='#7acbff'),false);
+});

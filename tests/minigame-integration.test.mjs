@@ -583,6 +583,7 @@ function setupOffice() {
   const economyPanel = { hidden: true };
 
   const context = vm.createContext({
+    selectedActivityGameId: null,
     minigamePanel: { hidden: true },
     minigameStore: game.minigameStore,
     economyStore: game.economyStore,

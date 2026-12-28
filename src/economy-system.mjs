@@ -5,6 +5,10 @@ export const ECONOMY_CATEGORIES = Object.freeze({
   coffee: '커피',
   minigame: '미니게임',
   bonus: '보너스',
+  groceries: '장보기',
+  clothing: '의류',
+  furniture: '가구',
+  living: '생활비',
   other: '기타'
 });
 

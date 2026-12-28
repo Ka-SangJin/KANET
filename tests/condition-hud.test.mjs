@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { renderOfficeFrame } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -195,9 +196,10 @@ test('HUD toggle hides condition', () => {
 });
 
 test('HUD updates in render loop', () => {
-  assert.ok(
-    /function render\(\)\s*\{\s*updateMeetingAccess\(\);\s*updateConditionHUD\(\);/.test(source)
-  );
+  const {calls} = renderOfficeFrame(source);
+  assert.equal(calls.filter(name => name === 'updateConditionHUD').length, 1);
+  assert.equal(calls.filter(name => name === 'updateMeetingAccess').length, 1);
+  assert.ok(calls.indexOf('updateMeetingAccess') < calls.indexOf('updateConditionHUD'));
 });
 
 test('Mobile styling included', () => {

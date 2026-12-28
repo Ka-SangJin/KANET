@@ -1,3 +1,5 @@
+import { checkCafeCollision } from './cafe.mjs';
+import { checkOutsideCollision } from './outside.mjs';
 import { createContextualDialogue } from './npc-dialogue.mjs';
 import {
   getTravelLeg,
@@ -18,10 +20,30 @@ import { checkServerRoomCollision } from './server-room.mjs';
 import { checkMeetingRoomCollision } from './meeting-room.mjs';
 import { checkLoungeCollision } from './lounge.mjs';
 import { checkCafeteriaCollision } from './cafeteria.mjs';
-import { checkLobbyCollision } from './lobby.mjs';
+import {
+  checkLobbyCollision,
+  LOBBY_RECEPTION_POSITION,
+  getLobbyReceptionInteractionDistance
+} from './lobby.mjs';
 import { checkCEOOfficeCollision } from './ceo-office.mjs';
 
 const definitions = [
+  {
+    id: 'barista',
+    mapId: 'cafe',
+    name: '서하린',
+    rank: '바리스타',
+    department: 'ATELIER COFFEE',
+    avatar: 5,
+    x: 320,
+    y: 108,
+    direction: 'down',
+    dialogue: [
+      '어서 오세요! 아틀리에 커피입니다.',
+      '향긋한 커피와 디저트를 준비하고 있어요.',
+      '메뉴를 확인하고 주문해 주세요.'
+    ]
+  },
   {
     id: 'ceo',
     mapId: 'ceo-office',
@@ -109,9 +131,7 @@ const definitions = [
     rank: '사원',
     department: '경영지원팀',
     avatar: 2,
-    x: 140,
-    y: 54,
-    direction: 'down',
+    ...LOBBY_RECEPTION_POSITION,
     dialogue: [
       '안녕하세요. KANET 안내 데스크입니다.',
       '중앙 복도를 통해 각 부서로 이동할 수 있습니다.',
@@ -143,7 +163,9 @@ const collisionChecks = {
   lounge: checkLoungeCollision,
   cafeteria: checkCafeteriaCollision,
   lobby: checkLobbyCollision,
-  'ceo-office': checkCEOOfficeCollision
+  'ceo-office': checkCEOOfficeCollision,
+  cafe: checkCafeCollision,
+  outside: checkOutsideCollision
 };
 
 function findSafePosition(npc) {
@@ -483,12 +505,15 @@ export function createRoomNPCStore() {
     for (const npc of active) {
       if (traveling.has(npc.id)) continue;
 
+      const deskDuty = npc.id === 'receptionist' && mapId === 'lobby' &&
+        (npc.activity === 'reception' || npc.activity === 'standby' || npc.activity == null);
+
       let state = movement.get(npc.id);
 
       if (!state) {
         state = {
           path: [],
-          wait: 2 + random() * 4,
+          wait: deskDuty ? 0 : 2 + random() * 4,
           blocked: 0
         };
 
@@ -518,8 +543,14 @@ export function createRoomNPCStore() {
         'serving'
       ].includes(npc.activity);
 
-      if (stationary) {
+      const atDesk = deskDuty && Math.hypot(
+        npc.x - LOBBY_RECEPTION_POSITION.x,
+        npc.y - LOBBY_RECEPTION_POSITION.y
+      ) <= 0.1;
+
+      if (atDesk || (stationary && !deskDuty)) {
         state.path = [];
+        if (atDesk) npc.direction = 'down';
         continue;
       }
 
@@ -556,7 +587,17 @@ export function createRoomNPCStore() {
         continue;
       }
 
-      if (!state.path.length) {
+      if (!state.path.length && deskDuty) {
+        // Walk back to the counter after lunch instead of staying at the doorway.
+        const goal = LOBBY_RECEPTION_POSITION;
+        if (!collision(goal.x, goal.y)) {
+          state.path = findNPCPath(npc, goal, collision, { grid: 4 });
+        }
+        if (!state.path.length) {
+          state.wait = 1;
+          continue;
+        }
+      } else if (!state.path.length) {
         const radius = npc.activity === 'patrol'
           ? 180
           : 90;
@@ -741,10 +782,11 @@ export function createRoomNPCStore() {
     let distance = range;
 
     for (const npc of getNPCs(mapId)) {
-      const current = Math.hypot(
-        player.x - npc.x,
-        player.y - npc.y
-      );
+      const direct = Math.hypot(player.x - npc.x, player.y - npc.y);
+      const counter = mapId === 'lobby'
+        ? getLobbyReceptionInteractionDistance(npc, player)
+        : Infinity;
+      const current = Math.min(direct, counter);
 
       if (current < distance) {
         nearest = npc;

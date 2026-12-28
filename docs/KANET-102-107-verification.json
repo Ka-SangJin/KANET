@@ -1,0 +1,51 @@
+{
+    "verifiedAt":  "2026-12-28T12:29:45.4082016Z",
+    "offlineVersion":  "d758eb935ca3add19825",
+    "actualBrowserVerified":  false,
+    "offlineAssets":  112,
+    "step":  "102-107",
+    "metricsScope":  "focused test logs; synthetic fixtures, NOT production latency",
+    "liveRedisVerified":  false,
+    "relatedTestFiles":  13,
+    "testCount":  null,
+    "metrics":  {
+                    "version":  1,
+                    "requests":  7,
+                    "endpoints":  {
+                                      "gemini":  {
+                                                     "requests":  6,
+                                                     "success":  1,
+                                                     "rateLimited":  1,
+                                                     "p50Ms":  0.1,
+                                                     "p95Ms":  6.3,
+                                                     "statusCounts":  {
+                                                                          "200":  1,
+                                                                          "400":  3,
+                                                                          "405":  1,
+                                                                          "429":  1
+                                                                      },
+                                                     "codeCounts":  {
+                                                                        "AI_DAILY_LIMIT":  1,
+                                                                        "METHOD_NOT_ALLOWED":  1,
+                                                                        "INVALID_REQUEST":  3,
+                                                                        "OK":  1
+                                                                    }
+                                                 },
+                                      "cloud":  {
+                                                    "requests":  1,
+                                                    "success":  0,
+                                                    "rateLimited":  1,
+                                                    "p50Ms":  1,
+                                                    "p95Ms":  1,
+                                                    "statusCounts":  {
+                                                                         "429":  1
+                                                                     },
+                                                    "codeCounts":  {
+                                                                       "RATE_LIMIT":  1
+                                                                   }
+                                                }
+                                  }
+                },
+    "status":  "PASS",
+    "newCloudModulesPrecached":  true
+}

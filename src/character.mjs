@@ -30,6 +30,73 @@ export const avatars = [
   }
 ];
 
+avatars.push(
+  {
+    name: '단발 · 네이비',
+    gender: 'female',
+    hairstyle: 'bob',
+    hair: '#49312d',
+    highlight: '#916b50',
+    shirt: '#597ba9',
+    pants: '#35435d'
+  },
+  {
+    name: '긴 머리 · 아이보리',
+    gender: 'female',
+    hairstyle: 'long',
+    hair: '#302b38',
+    highlight: '#65566c',
+    shirt: '#d9cbb5',
+    pants: '#5b5368'
+  },
+  {
+    name: '포니테일 · 민트',
+    gender: 'female',
+    hairstyle: 'ponytail',
+    hair: '#795034',
+    highlight: '#b88a5e',
+    shirt: '#559e91',
+    pants: '#374c59'
+  },
+  {
+    name: '웨이브 · 로즈',
+    gender: 'female',
+    hairstyle: 'wave',
+    hair: '#65404a',
+    highlight: '#ac7580',
+    shirt: '#b77d91',
+    pants: '#4c4058'
+  }
+);
+
+export function getAvatarGender(id) {
+  return avatars[id]?.gender === 'female'
+    ? 'female'
+    : 'male';
+}
+
+export function getAvatarIds(gender) {
+  return avatars
+    .map((avatar, id) => id)
+    .filter(id => getAvatarGender(id) === gender);
+}
+
+export function cycleAvatar(id, gender, step) {
+  const ids = getAvatarIds(gender);
+
+  if (!ids.length) return 0;
+
+  const current = ids.indexOf(id);
+
+  if (current < 0) return ids[0];
+
+  const next =
+    ((current + step) % ids.length + ids.length)
+    % ids.length;
+
+  return ids[next];
+}
+
 // 정면 캐릭터 픽셀 데이터
 const frontSprite = [
   '.....OOOOOO.....',
@@ -189,14 +256,25 @@ function buildDetailedSprite(sprite, colors, direction) {
 
   const at = (x, y) => sprite[y]?.[x] || '.';
 
+  function material(symbol) {
+    if (symbol === 'O' || symbol === 'o') return 'outline';
+    if (symbol === 'H' || symbol === 'L') return 'hair';
+    if (symbol === 'S' || symbol === 'R' || symbol === 'M') return 'skin';
+    if (symbol === 'B' || symbol === 'J') return 'shirt';
+    if (symbol === 'P') return 'pants';
+    if (symbol === 'K') return 'shoes';
+
+    return symbol;
+  }
+
   const palette = {};
 
   for (const [symbol, color] of Object.entries(colors)) {
     palette[symbol] = {
       base: color,
-      light: shadeColor(color, 15),
-      dark: shadeColor(color, -20),
-      deep: shadeColor(color, -32)
+      light: shadeColor(color, 12),
+      dark: shadeColor(color, -14),
+      deep: shadeColor(color, -24)
     };
   }
 
@@ -205,80 +283,91 @@ function buildDetailedSprite(sprite, colors, direction) {
       if (symbol === '.') return;
 
       const tone = palette[symbol];
+
       if (!tone) return;
 
-      const left = at(x - 1, y);
-      const right = at(x + 1, y);
-      const above = at(x, y - 1);
-      const below = at(x, y + 1);
+      const group = material(symbol);
 
-      let shades = [
+      const left = material(at(x - 1, y));
+      const right = material(at(x + 1, y));
+      const above = material(at(x, y - 1));
+      const below = material(at(x, y + 1));
+
+      const shades = [
         tone.base,
         tone.base,
         tone.base,
         tone.base
       ];
 
-      if (symbol === 'O' || symbol === 'o') {
-        shades = [
-          tone.light,
-          tone.base,
-          tone.base,
-          tone.dark
-        ];
-      }
+      const edge = neighbor =>
+        neighbor === 'outline' || neighbor === '.';
 
-      if (symbol === 'H' || symbol === 'L') {
-        shades[0] = (x + y) % 3 === 0
-          ? tone.light
-          : tone.base;
-
-        shades[3] = tone.dark;
-
-        if (above === 'O' || above === '.') {
+      if (group === 'hair') {
+        if (edge(above)) {
           shades[0] = tone.light;
           shades[1] = tone.light;
         }
-      }
 
-      if (symbol === 'S') {
-        shades[0] = tone.light;
-
-        if (
-          right === 'O' ||
-          right === 'o' ||
-          below === 'O' ||
-          below === 'o'
-        ) {
-          shades[3] = tone.dark;
-        }
-      }
-
-      if (symbol === 'B' || symbol === 'P') {
-        if (left !== symbol) {
+        if (edge(left)) {
           shades[0] = tone.light;
           shades[2] = tone.light;
         }
 
-        if (right !== symbol) {
+        if (edge(right)) {
           shades[1] = tone.dark;
           shades[3] = tone.dark;
         }
 
-        if (below !== symbol) {
+        if (below !== group) {
           shades[2] = tone.dark;
-          shades[3] = tone.deep;
-        }
-
-        if ((x * 3 + y) % 7 === 0) {
           shades[3] = tone.dark;
         }
       }
 
-      if (symbol === 'K') {
-        shades[0] = tone.light;
-        shades[2] = tone.dark;
-        shades[3] = tone.deep;
+      if (symbol === 'S') {
+        if (edge(left)) {
+          shades[0] = tone.light;
+          shades[2] = tone.light;
+        }
+
+        if (edge(right)) {
+          shades[1] = tone.dark;
+          shades[3] = tone.dark;
+        }
+
+        if (below === 'outline') {
+          shades[2] = tone.dark;
+          shades[3] = tone.dark;
+        }
+      }
+
+      if (
+        group === 'shirt' ||
+        group === 'pants' ||
+        group === 'shoes'
+      ) {
+        if (edge(above)) {
+          shades[0] = tone.light;
+          shades[1] = tone.light;
+        }
+
+        if (edge(left)) {
+          shades[0] = tone.light;
+          shades[2] = tone.light;
+        }
+
+        if (edge(right)) {
+          shades[1] = tone.dark;
+          shades[3] = tone.dark;
+        }
+
+        if (below !== group) {
+          shades[2] = tone.dark;
+          shades[3] = edge(right)
+            ? tone.deep
+            : tone.dark;
+        }
       }
 
       for (let i = 0; i < 4; i++) {
@@ -291,7 +380,6 @@ function buildDetailedSprite(sprite, colors, direction) {
     });
   });
 
-  // Combine adjacent pixels into horizontal runs.
   pixels.sort((a, b) => a.y - b.y || a.x - b.x);
 
   const runs = [];
@@ -314,7 +402,7 @@ function buildDetailedSprite(sprite, colors, direction) {
     }
   }
 
-  if (spriteCache.size >= 128) {
+  if (spriteCache.size >= 256) {
     spriteCache.delete(
       spriteCache.keys().next().value
     );
@@ -594,6 +682,197 @@ function applyNPCOutfit(sprite, appearance, direction) {
   }
 }
 
+function applyFemaleAppearance(sprite, avatar, direction) {
+  if (avatar.gender !== 'female') return;
+
+  const rows = sprite.map(row => [...row]);
+
+  const side =
+    direction === 'left' ||
+    direction === 'right';
+
+  const back = direction === 'up';
+
+  const mirror = direction === 'left';
+
+  function paint(x, y, symbol) {
+    const px = mirror ? 15 - x : x;
+
+    if (
+      rows[y] &&
+      px >= 0 &&
+      px < 16
+    ) {
+      rows[y][px] = symbol;
+    }
+  }
+
+  function hairSection(x, y, width) {
+    for (let i = 0; i < width; i++) {
+      paint(x+i,y,
+        i === 0 || i === width-1
+          ? 'O'
+          : 'H'
+      );
+    }
+  }
+
+  // Soft side-parted fringe.
+  if (!back && !side) {
+    for (let x = 3; x <= 7; x++) {
+      paint(x,5,'H');
+    }
+
+    paint(4,6,'H');
+    paint(5,6,'H');
+    paint(3,7,'H');
+    paint(12,7,'H');
+    paint(4,3,'L');
+    paint(5,3,'L');
+    paint(6,4,'L');
+  }
+
+  if (avatar.hairstyle === 'bob') {
+    if (side) {
+      hairSection(1,9,5);
+      hairSection(1,10,5);
+      hairSection(2,11,4);
+      hairSection(2,12,4);
+    } else {
+      for (let y=9;y<=12;y++) {
+        hairSection(1,y,4);
+        hairSection(11,y,4);
+      }
+
+      hairSection(2,13,3);
+      hairSection(11,13,3);
+    }
+  }
+
+  if (avatar.hairstyle === 'long') {
+    if (side) {
+      for (let y=8;y<=16;y++) {
+        hairSection(1,y,5);
+      }
+
+      hairSection(2,17,4);
+      paint(3,10,'L');
+      paint(3,11,'L');
+      paint(3,12,'L');
+    } else {
+      for (let y=9;y<=16;y++) {
+        hairSection(1,y,4);
+        hairSection(11,y,4);
+      }
+
+      hairSection(2,17,3);
+      hairSection(11,17,3);
+
+      if (back) {
+        for (let y=12;y<=16;y++) {
+          hairSection(3,y,10);
+          paint(5,y,'L');
+        }
+      } else {
+        for (let y=10;y<=15;y++) {
+          paint(2,y,'L');
+          paint(13,y,'L');
+        }
+      }
+    }
+  }
+
+  if (avatar.hairstyle === 'ponytail') {
+    if (side) {
+      for (let y=5;y<=12;y++) {
+        hairSection(0,y,4);
+      }
+
+      hairSection(1,13,4);
+      hairSection(2,14,3);
+      paint(2,5,'A');
+      paint(1,8,'L');
+      paint(1,9,'L');
+    } else if (back) {
+      for (let y=8;y<=15;y++) {
+        hairSection(5,y,6);
+        paint(6,y,'L');
+      }
+
+      hairSection(6,16,4);
+      paint(7,8,'A');
+      paint(8,8,'A');
+    } else {
+      for (let y=7;y<=12;y++) {
+        hairSection(12,y,4);
+      }
+
+      hairSection(11,13,4);
+      paint(13,7,'A');
+    }
+  }
+
+  if (avatar.hairstyle === 'wave') {
+    if (side) {
+      for (let y=8;y<=16;y++) {
+        const offset =
+          [10,11,14,15].includes(y) ? 1 : 0;
+
+        hairSection(offset,y,5);
+        paint(offset+2,y,'L');
+      }
+    } else {
+      for (let y=8;y<=16;y++) {
+        const offset =
+          [10,11,14,15].includes(y) ? 1 : 0;
+
+        hairSection(offset,y,5);
+        hairSection(11-offset,y,5);
+
+        paint(offset+2,y,'L');
+        paint(13-offset,y,'L');
+      }
+
+      if (back) {
+        for (let y=12;y<=15;y++) {
+          hairSection(4,y,8);
+          paint(6,y,'L');
+          paint(9,y,'L');
+        }
+      }
+    }
+  }
+
+  // Alternative office clothing without the default tie.
+  for (let y=14;y<=18;y++) {
+    rows[y] = rows[y].map(pixel =>
+      pixel === 'T' || pixel === 'W'
+        ? 'B'
+        : pixel
+    );
+  }
+
+  if (!back && !side) {
+    paint(7,14,'W');
+    paint(8,14,'W');
+    paint(6,15,'J');
+    paint(9,15,'J');
+    paint(7,15,'W');
+    paint(8,15,'W');
+    paint(7,16,'J');
+    paint(10,16,'A');
+  }
+
+  if (side) {
+    paint(9,14,'W');
+    paint(9,15,'J');
+  }
+
+  for (let y=0;y<rows.length;y++) {
+    sprite[y] = rows[y].join('');
+  }
+}
+
 export function drawCharacter(
   ctx,
   x,
@@ -609,7 +888,7 @@ export function drawCharacter(
     : null;
 
   const avatar = appearance ||
-    avatars[avatarId] ||
+    (avatarId&&typeof avatarId==='object'?avatarId:avatars[avatarId]) ||
     avatars[0];
 
   const colors = {
@@ -643,6 +922,16 @@ export function drawCharacter(
       const baseSprite = sprites[direction] || frontSprite;
 
   const sprite = [...baseSprite];
+
+  if (!appearance) {
+    applyFemaleAppearance(
+      sprite,
+      avatar,
+      Object.hasOwn(sprites, direction)
+        ? direction
+        : 'down'
+    );
+  }
 
   applyNPCOutfit(
     sprite,

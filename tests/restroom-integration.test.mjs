@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { assertNewGameReset } from './office-regression-helpers.mjs';
 import { readFileSync } from 'node:fs';
 
 import {
@@ -73,13 +74,14 @@ const integration = [
   ['Store initialized', /const restroomStore = createRestroomStore\(\);/],
   ['Store saved', /restroom: restroomStore.serialize\(\)/],
   ['Store restored', /restroomStore.restore\(saved.restroom \?\? null\)/],
-  ['New game reset', /loungeStore.reset\(\);\s*restroomStore.reset\(\);/],
+  ['New game reset', () => assertNewGameReset(source)],
   ['Render access', /updateLoungeAccess\(\);\s*updateRestroomAccess\(\);/]
 ];
 
 for (const [name, pattern] of integration) {
   test(name, () => {
-    assert.ok(pattern.test(source), name);
+    if (typeof pattern === 'function') pattern();
+    else assert.ok(pattern.test(source), name);
   });
 }
 
