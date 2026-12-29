@@ -1,5 +1,6 @@
 import {
   isMobilePhone,
+  isTouchGameDevice,
   installMobileViewport,
   getMobileViewport
 } from './mobile-controls.mjs';
@@ -13,6 +14,14 @@ export function isMobileLab(
       .get('mobilePreview') === '1' ||
     isMobilePhone(nav)
   );
+}
+
+// Preserve the original phone-only helper; actual touch controls also support tablets.
+export function shouldEnableMobileLabControls(
+  nav = globalThis.navigator,
+  search = ''
+) {
+  return isMobileLab(nav, search) || isTouchGameDevice(nav);
 }
 
 export function getMobileHistoryKey(
@@ -54,7 +63,7 @@ export function installMobileLabControls() {
     return false;
   }
 
-  if (!isMobileLab(
+  if (!shouldEnableMobileLabControls(
     globalThis.navigator,
     globalThis.window.location?.search ?? ''
   )) {

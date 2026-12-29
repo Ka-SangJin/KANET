@@ -26,6 +26,18 @@ export function isMobilePhone(
   return nav.userAgentData?.mobile === true;
 }
 
+// Touch gameplay policy: phones and tablets, but not touch laptops.
+export function isTouchGameDevice(nav = globalThis.navigator) {
+  if (!nav || !(nav.maxTouchPoints > 0)) return false;
+  const ua = nav.userAgent || '';
+  if (/Windows NT|CrOS/i.test(ua)) return false;
+  if (isMobilePhone(nav)) return true;
+  if (/iPad|Android/i.test(ua)) return true;
+  if (/^Android$/i.test(nav.userAgentData?.platform || '')) return true;
+  // iPadOS desktop sites commonly identify as Macintosh.
+  return /Macintosh/i.test(ua) && nav.maxTouchPoints > 1;
+}
+
 export function getJoystickDirection(
   dx,
   dy,
@@ -89,7 +101,7 @@ export function installMobileControls({
     window.location.search
   ).get('mobilePreview') === '1';
 
-  if (!preview && !isMobilePhone()) {
+  if (!preview && !isTouchGameDevice()) {
     return null;
   }
 
