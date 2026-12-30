@@ -1,3 +1,4 @@
+import {getIncidentDiagnostics} from './mission-generator.mjs';
 import {createObjectiveTrace,traceFromCommand,drawTraceOverlay,renderNetworkDetails} from './network-visual.mjs';
 import { normalizeCareerProgress } from './meeting-system.mjs';
 
@@ -653,6 +654,88 @@ $('command').type = isAuth ? 'password' : 'text';
 $('command').placeholder = isAuth ? '비밀번호 입력' : '명령어 입력';
 $('cli-help').disabled = isAuth;
 }
+
+function renderIncidentDiagnostics(){
+  let panel=document.getElementById('incident-diagnostics');
+
+  if(!panel){
+    panel=document.createElement('details');
+    panel.id='incident-diagnostics';
+
+    panel.style.cssText=
+      'border:1px solid #52738c;border-radius:8px;'+
+      'padding:12px;margin:12px 0;font-size:13px;'+
+      'overflow-wrap:anywhere';
+
+    document.getElementById('mission-brief')
+      .insertAdjacentElement('afterend',panel);
+  }
+
+  const state=getIncidentDiagnostics(lab);
+
+  panel.replaceChildren();
+
+  const line=(text,color)=>{
+    const node=document.createElement('p');
+
+    node.textContent=text;
+    node.style.margin='7px 0';
+
+    if(color)node.style.color=color;
+
+    panel.append(node);
+  };
+
+  const title=document.createElement('summary');
+
+  title.style.cursor='pointer';
+  title.textContent='실시간 장애 진단 · '+
+    (state.success?'복구 완료':'점검 현황');
+
+  panel.append(title);
+
+  if(state.incident){
+    line(
+      state.incident.severity+' · '+state.incident.title
+    );
+  }
+
+  line(
+    '활성 링크 '+state.activeLinks+'/'+state.links
+  );
+
+  for(const r of state.devices){
+    line(
+      r.hostname+
+      ' · 인터페이스 '+r.active+'/'+r.interfaces+
+      ' · 정적 경로 '+r.routes+
+      ' · '+(r.saved?'저장 완료':'미저장')
+    );
+  }
+
+  for(const [label,trace] of [
+    ['PC → 서버',state.forward],
+    ['서버 → PC',state.reverse]
+  ]){
+    line(
+      label+' · '+(trace.ok?'경로 정상':'경로 실패'),
+      trace.ok?'#55d7a0':'#f2a1a1'
+    );
+
+    if(trace.path?.length){
+      line(trace.path.join(' → '));
+    }
+
+    if(!trace.ok&&trace.reason){
+      line(trace.reason);
+    }
+  }
+
+  line('양방향 통신: '+(state.connected?'정상':'실패'));
+  line('필수 구성: '+(state.configOK?'충족':'미충족'));
+  line('설정 저장: '+(state.saved?'완료':'미완료'));
+}
+
 function renderObjective() {
   const ev = evaluate(lab);
 
@@ -680,6 +763,8 @@ function renderObjective() {
   setText('mission-title', lab.title);
   setText('mission-brief', lab.brief);
   setText('objective-text', lab.objective);
+
+  renderIncidentDiagnostics();
   setText('reward', '+' + lab.xp + ' XP');
 
   const pill = $('mission-status');

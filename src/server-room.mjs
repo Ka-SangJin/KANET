@@ -1,3 +1,5 @@
+import { drawCompanyRoomPanel } from './office-expansion.mjs';
+
 
 import {
   drawRackSignal,
@@ -303,6 +305,31 @@ function drawFloor(ctx) {
     }
   }
 
+
+  // Non-blocking equipment bay markings.
+  for(const x of [76,376]){
+    rect(ctx,x,102,188,81,'#152e4030');
+
+    rect(ctx,x,102,188,2,'#7eb1c0');
+    rect(ctx,x,181,188,2,'#5e8797');
+    rect(ctx,x,102,2,81,'#5e8797');
+    rect(ctx,x+186,102,2,81,'#5e8797');
+
+    for(let px=x+8;px<x+180;px+=16){
+      rect(ctx,px,185,8,2,'#bba56b');
+    }
+  }
+
+  // Anti-static service mats.
+  for(const x of [44,536]){
+    rect(ctx,x,291,60,18,'#253845');
+    rect(ctx,x+2,293,56,14,'#53636a');
+
+    for(let px=x+4;px<x+56;px+=4){
+      rect(ctx,px,294,1,12,'#77858a');
+    }
+  }
+
   // Wall contact shadows
   ctx.save();
 
@@ -419,6 +446,16 @@ function drawWalls(ctx) {
       rect(ctx, bx, 35, 3, 17, '#647d8b');
       rect(ctx, bx, 35, 1, 17, '#9aadb7');
     }
+  }
+
+
+  // Rack identification plates below the cable tray.
+  for(const [x,number] of [
+    [88,1],[180,2],[388,3],[480,4]
+  ]){
+    drawCompanyRoomPanel(ctx,x+14,55,44,13,'#506b7b');
+
+    label(ctx,'RACK 0'+number,x+36,62,'#d3e3ea',7);
   }
 
   // Vertical cable conduits

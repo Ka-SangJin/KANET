@@ -1,3 +1,4 @@
+import {HQ_BOTTOM} from '../src/hq-world.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -51,7 +52,7 @@ test('Outdoor spawn remains safe',()=>{
 });
 
 test('Central entrance path remains clear',()=>{
-  for(let y=72;y<=312;y+=2) {
+  for(let y=Math.ceil(HQ_BOTTOM-HQ_OFFSET_Y-40);y<=312;y+=2) {
     assert.equal(checkOutsideCollision(304+HQ_OFFSET_X,y+HQ_OFFSET_Y),false);
   }
 });

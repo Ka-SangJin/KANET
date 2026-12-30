@@ -14,7 +14,18 @@ export const MAP_IDS = Object.freeze({
   CEO_OFFICE: 'ceo-office',
   OUTSIDE: 'outside',
   CAFE: 'cafe',
-  HOME: 'home'
+  HOME: 'home',
+  MARKET: 'market',
+  SHOPS: 'shops',
+  RESTAURANT: 'restaurant',
+  FINANCE: 'finance',
+  HOTEL: 'hotel',
+  HOTEL_ROOM: 'hotel-room',
+  TOWER_LOBBY: 'tower-lobby',
+  TOWER_OFFICE: 'tower-office',
+  TOWER_SERVER: 'tower-server',
+  PLAZA: 'plaza',
+  GALLERY: 'gallery'
 });
 
 function defineMap(id, name, englishName, connections) {
@@ -103,7 +114,7 @@ export const MAPS = Object.freeze({
     'outside',
     '회사 외부',
     'OUTSIDE',
-    ['lobby','cafe','home']
+    ['lobby','cafe','home','market','shops','restaurant','finance','hotel','tower-lobby','plaza','gallery']
   ),
 
   cafe: defineMap(
@@ -115,7 +126,18 @@ export const MAPS = Object.freeze({
 
   home: defineMap(
     'home','우리 집','THE RESIDENCE',['outside']
-  )
+  ),
+  market: defineMap('market','편의점','URBAN MARKET',['outside']),
+  shops: defineMap('shops','쇼핑센터','LIVING AVENUE',['outside']),
+  restaurant: defineMap('restaurant','레스토랑','KANET BISTRO',['outside']),
+  finance: defineMap('finance','은행','CENTRAL FINANCE',['outside']),
+  hotel: defineMap('hotel','호텔 로비','THE GRAND',['outside','hotel-room']),
+  'hotel-room': defineMap('hotel-room','호텔 객실','SUITE 201',['hotel']),
+  'tower-lobby': defineMap('tower-lobby','스카이 타워 로비','SKY TOWER',['outside','tower-office']),
+  'tower-office': defineMap('tower-office','고객사 사무실','CLIENT OFFICE',['tower-lobby','tower-server']),
+  'tower-server': defineMap('tower-server','고객사 서버실','CLIENT SERVER ROOM',['tower-office']),
+  plaza: defineMap('plaza','복합문화센터','METRO SQUARE',['outside']),
+  gallery: defineMap('gallery','디자인 갤러리','DESIGN GALLERY',['outside'])
 });
 
 // 맵 존재 여부

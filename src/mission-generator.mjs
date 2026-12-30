@@ -1,4 +1,6 @@
-import { makeLab } from './engine.mjs';
+import {
+  makeLab,traceForward,linkStatus,evaluate
+} from './engine.mjs';
 import { getRank } from './career.mjs';
 
 function randomInt(min, max) {
@@ -449,6 +451,392 @@ export function generateMission(xp = 0) {
   return lab;
 }
 
+
+export const INCIDENT_TYPES=Object.freeze([
+  Object.freeze({
+    id:'reverse-path',
+    title:'응답 경로 누락',
+    difficulty:2,
+    severity:'P2',
+    xp:380,
+    symptom:'서버로 요청은 전달되지만 응답 패킷이 돌아오지 않습니다.'
+  }),
+  Object.freeze({
+    id:'wrong-next-hop',
+    title:'잘못된 다음 홉 설정',
+    difficulty:2,
+    severity:'P2',
+    xp:420,
+    symptom:'라우팅 테이블에 경로가 있지만 지사 서버에 접속할 수 없습니다.'
+  }),
+  Object.freeze({
+    id:'transit-mask',
+    title:'전송 구간 서브넷 불일치',
+    difficulty:2,
+    severity:'P2',
+    xp:400,
+    symptom:'장비 포트는 활성화됐지만 라우터 사이의 IP 통신에 장애가 있습니다.'
+  }),
+  Object.freeze({
+    id:'default-gateway',
+    title:'외부망 기본 경로 누락',
+    difficulty:2,
+    severity:'P2',
+    xp:410,
+    symptom:'내부 연결은 유지되지만 협력사 네트워크에 접근할 수 없습니다.'
+  }),
+  Object.freeze({
+    id:'shadow-route',
+    title:'호스트 경로 충돌',
+    difficulty:3,
+    severity:'P1',
+    xp:580,
+    symptom:'정상 목적지 네트워크 경로가 있는데 특정 파일 서버의 통신만 실패합니다.'
+  }),
+  Object.freeze({
+    id:'dual-interface',
+    title:'복합 인터페이스 및 라우팅 장애',
+    difficulty:3,
+    severity:'P1',
+    xp:720,
+    symptom:'유지보수 이후 여러 네트워크 구간이 동시에 중단됐습니다.'
+  }),
+  Object.freeze({
+    id:'core-address',
+    title:'코어 라우터 설정 복합 장애',
+    difficulty:4,
+    severity:'P1',
+    xp:980,
+    symptom:'코어 네트워크 변경 작업 이후 본사와 지사 연결이 중단됐습니다.'
+  })
+]);
+
+export function getIncidentAccess(xp=0){
+  const rank=getRank(xp);
+
+  return INCIDENT_TYPES.filter(
+    item=>item.difficulty<=rank.difficulty
+  );
+}
+
+function addIncidentRoutes(lab,excluded=()=>false){
+  for(const router of lab.routers){
+    router.routes=[];
+  }
+
+  for(const req of lab.requirements.routes??[]){
+    if(excluded(req))continue;
+
+    const router=lab.routers.find(r=>r.id===req.routerId);
+
+    router.routes.push({
+      network:req.network,
+      mask:req.mask,
+      via:req.via
+    });
+  }
+}
+
+function incidentPort(lab,id,name){
+  return lab.routers.find(r=>r.id===id)
+    .ports.find(p=>p.name===name);
+}
+
+function incidentTransit29(lab){
+  incidentPort(lab,'R1','g0/1').mask='255.255.255.248';
+  incidentPort(lab,'R2','g0/0').mask='255.255.255.248';
+}
+
+export function generateDepartmentIncident(
+  xp=0,type=null
+){
+  const available=getIncidentAccess(xp);
+
+  if(!available.length&&type===null)
+    return generateMission(xp);
+
+  const def=type===null
+    ?pick(available)
+    :available.find(d=>d.id===type);
+
+  if(!def)
+    throw Error('Incident unavailable for current rank');
+
+  let lab;
+
+  if(def.id==='dual-interface'){
+    lab=createMultiRouterMission(3);
+  }else if(def.id==='core-address'){
+    lab=createMultiRouterMission(4);
+  }else{
+    lab=createRoutingMission();
+  }
+
+  lab.templateId=lab.templateId??lab.id;
+
+  const requirements=lab.requirements;
+
+  requirements.interfaces??=[];
+  requirements.routes??=[];
+
+  switch(def.id){
+
+    case 'reverse-path':{
+      // Forward route exists, return route does not.
+      addIncidentRoutes(lab,r=>r.routerId==='R2');
+      break;
+    }
+
+    case 'wrong-next-hop':{
+      incidentTransit29(lab);
+      addIncidentRoutes(lab);
+
+      const r1=lab.routers[0];
+      const via=r1.ports[1].ip
+        .split('.').slice(0,3).join('.')+'.3';
+
+      r1.routes[0].via=via;
+      break;
+    }
+
+    case 'transit-mask':{
+      addIncidentRoutes(lab);
+
+      const port=incidentPort(lab,'R1','g0/1');
+      const originalMask=port.mask;
+
+      requirements.interfaces.push({
+        routerId:'R1',
+        port:'g0/1',
+        ip:port.ip,
+        mask:originalMask,
+        up:true
+      });
+
+      port.mask='255.255.255.255';
+      break;
+    }
+
+    case 'default-gateway':{
+      const forward=requirements.routes.find(
+        r=>r.routerId==='R1'
+      );
+
+      requirements.routes=requirements.routes
+        .filter(r=>r.routerId!=='R1');
+
+      requirements.routes.push({
+        routerId:'R1',
+        network:'0.0.0.0',
+        mask:'0.0.0.0',
+        via:forward.via
+      });
+
+      addIncidentRoutes(lab,r=>r.routerId==='R1');
+      break;
+    }
+
+    case 'shadow-route':{
+      incidentTransit29(lab);
+      addIncidentRoutes(lab);
+
+      const host=lab.hosts.find(h=>h.id==='FILE-SRV');
+
+      const via=incidentPort(lab,'R1','g0/1').ip
+        .split('.').slice(0,3).join('.')+'.3';
+
+      const wrong={
+        network:host.ip,
+        mask:'255.255.255.255',
+        via
+      };
+
+      lab.routers[0].routes.push(wrong);
+
+      requirements.absentRoutes=[{
+        routerId:'R1',
+        network:wrong.network,
+        mask:wrong.mask
+      }];
+
+      break;
+    }
+
+    case 'dual-interface':{
+      for(const r of lab.routers){
+        for(const p of r.ports)p.up=true;
+      }
+
+      addIncidentRoutes(lab,r=>
+        r.routerId==='R2'&&
+        r.network===lab.hosts[1].ip
+          .split('.').slice(0,3).join('.')+'.0'
+      );
+
+      const faults=[
+        {routerId:'R1',port:'g0/0',up:true},
+        {routerId:'R3',port:'g0/1',up:true}
+      ];
+
+      requirements.interfaces=faults;
+
+      for(const fault of faults){
+        incidentPort(
+          lab,fault.routerId,fault.port
+        ).up=false;
+      }
+
+      break;
+    }
+
+    case 'core-address':{
+      for(const r of lab.routers){
+        for(const p of r.ports)p.up=true;
+      }
+
+      const omitted=requirements.routes.find(
+        r=>r.routerId==='R3'
+      );
+
+      addIncidentRoutes(lab,r=>r===omitted);
+
+      const port=incidentPort(lab,'R2','g0/1');
+
+      requirements.interfaces=[{
+        routerId:'R2',
+        port:'g0/1',
+        ip:port.ip,
+        mask:port.mask,
+        up:true
+      }];
+
+      port.ip='10.255.254.1';
+
+      break;
+    }
+  }
+
+  lab.id=createMissionId();
+  lab.dynamic=true;
+  lab.completed=false;
+
+  lab.incident={
+    id:def.id,
+    severity:def.severity,
+    title:def.title
+  };
+
+  lab.title=def.title;
+
+  lab.brief=def.symptom+
+    ' 실제 인터페이스와 라우팅 상태를 점검하여 원인을 찾아 복구하세요.';
+
+  lab.objective=
+    '장애 원인 제거, 양방향 통신 복원 및 모든 필수 장비 설정 저장';
+
+  lab.difficulty=def.difficulty;
+  lab.level=getRank(xp).name;
+  lab.xp=def.xp;
+  lab.money=lab.xp*200;
+  lab.createdAt=Date.now();
+
+  const solutions=[];
+
+  for(const req of requirements.interfaces??[]){
+    solutions.push(
+      req.routerId+': interface '+req.port
+    );
+
+    if(req.ip&&req.mask){
+      solutions.push(
+        'ip address '+req.ip+' '+req.mask
+      );
+    }
+
+    if(req.up)solutions.push('no shutdown');
+  }
+
+  for(const req of requirements.absentRoutes??[]){
+    const r=lab.routers.find(r=>r.id===req.routerId);
+
+    for(const route of r.routes){
+      if(route.network===req.network&&route.mask===req.mask){
+        solutions.push(
+          req.routerId+': no ip route '+
+          route.network+' '+route.mask+' '+route.via
+        );
+      }
+    }
+  }
+
+  for(const req of requirements.routes??[]){
+    solutions.push(
+      req.routerId+': ip route '+
+      req.network+' '+req.mask+' '+req.via
+    );
+  }
+
+  lab.hints=[
+    'show ip interface brief와 show ip route를 확인하고 양방향 패킷 경로를 비교하세요.',
+    def.id==='shadow-route'
+      ?'더 구체적인 목적지 경로가 정상 네트워크 경로보다 우선되는지 확인하세요.'
+      :'직접 연결 주소, 서브넷 및 원격 네트워크의 다음 홉을 확인하세요.',
+    solutions.join('\n')+'\n모든 필수 라우터에서 write memory'
+  ];
+
+  for(const r of lab.routers){
+    r.saved=false;
+    r.startup=null;
+  }
+
+  if(evaluate(lab).connected){
+    throw Error('Incident must start disconnected: '+def.id);
+  }
+
+  return lab;
+}
+
+// ========================================
+// STEP 274: Live diagnosis snapshot
+// ========================================
+
+export function getIncidentDiagnostics(lab){
+  const [a,b]=lab.endpoints;
+
+  const left=lab.hosts.find(h=>h.id===a);
+  const right=lab.hosts.find(h=>h.id===b);
+
+  const forward=traceForward(lab,a,right.ip);
+  const reverse=traceForward(lab,b,left.ip);
+  const evaluation=evaluate(lab);
+
+  const devices=lab.routers.map(r=>({
+    id:r.id,
+    hostname:r.hostname||r.id,
+    interfaces:r.ports.length,
+    active:r.ports.filter(p=>p.up).length,
+    addresses:r.ports.filter(p=>p.ip&&p.mask).length,
+    routes:r.routes.length,
+    saved:r.saved===true
+  }));
+
+  return {
+    incident:lab.incident??null,
+    devices,
+    links:lab.links.length,
+    activeLinks:lab.links.filter(
+      link=>linkStatus(lab,link)==='up'
+    ).length,
+    forward,
+    reverse,
+    connected:evaluation.connected,
+    configOK:evaluation.configOK,
+    saved:evaluation.saved,
+    success:evaluation.success
+  };
+}
+
+
 export const EXECUTIVE_MISSIONS = Object.freeze([
   Object.freeze({
     id: 'emergency',
@@ -564,6 +952,59 @@ export function generateExecutiveMission(
   lab.completed = false;
   lab.level = getRank(xp).name;
   lab.createdAt = Date.now();
+
+  return lab;
+}
+
+export function generateClientMission(xp=0,sequence=0){
+  const rank=getRank(xp);
+
+  const types=[
+    ['link',createLinkMission,'고객사 접속 장애'],
+    ['address',createAddressMission,'고객사 서버 주소 오류']
+  ];
+
+  if(rank.difficulty>=2){
+    types.push([
+      'routing',createRoutingMission,'고객사 지사 연결 장애'
+    ]);
+  }
+
+  if(rank.difficulty>=3){
+    types.push(
+      ['complex',createComplexMission,'고객사 복합 장애'],
+      ['multi-3',()=>createMultiRouterMission(3),'고객사 3개 라우터 장애']
+    );
+  }
+
+  if(rank.difficulty>=4){
+    types.push([
+      'multi-4',()=>createMultiRouterMission(4),'고객사 4개 라우터 장애'
+    ]);
+  }
+
+  const index=Number.isSafeInteger(sequence)&&sequence>=0
+    ?sequence%types.length:0;
+
+  const [type,generate,title]=types[index];
+  const lab=generate();
+
+  lab.templateId=type;
+  lab.id=createMissionId();
+  lab.dynamic=true;
+  lab.completed=false;
+  lab.clientId='sky-tower';
+  lab.requesterId='tower_client';
+  lab.level=rank.name;
+
+  lab.title='[SKY TOWER] '+title;
+
+  lab.brief='SKY TOWER 네트워크 담당자의 요청입니다. '+
+    lab.brief+
+    ' 고객사 서버실에서 장비를 복구한 뒤 담당자에게 보고하세요.';
+
+  lab.money=lab.xp*250;
+  lab.createdAt=Date.now();
 
   return lab;
 }

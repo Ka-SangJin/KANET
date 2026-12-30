@@ -56,3 +56,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
+
+Modern Interiors v41.4
+Creator: LimeZu
+https://limezu.itch.io/moderninteriors
+Local development artwork used under the purchased asset license.
+Original licensed files are excluded from the public repository.
+
+LimeZu - Modern Exteriors
+https://limezu.itch.io/modernexteriors
+Purchased graphical assets used in local development.
+Original license retained in the private art directory.
+Raw assets excluded from the public source repository.

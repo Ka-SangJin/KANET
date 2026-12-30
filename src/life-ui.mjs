@@ -1,10 +1,56 @@
+
 import {
-  FOOD,OUTFITS,FURNITURE,
+  getCommunityState,getCommunityAchievements,
+  communityWeek,getSeminar,isSeminarOpen,
+  isCommunityOpen,GALLERY_ART
+} from './community.mjs';
+
+import {
+  HOTEL_PRICE,getHotelState,hasHotelBooking,canHotelSleep
+} from './hotel.mjs';
+import {
+  getBankState,getSavingInterest,isBankOpen
+} from './finance.mjs';
+import {RESTAURANT_MENU,isRestaurantOpen} from './restaurant.mjs';
+import {CONDITION_ACTIONS} from './condition-system.mjs';
+import {drawCharacter,avatars} from './character.mjs';
+import {
+  MARKET_FOOD,OUTFITS,FURNITURE,
+  MARKET_DEPARTMENT_NAMES,getStockCount,
   STATION_NAMES,WEEKLY_BILL,
-  billDue,isShopOpen
+  billDue,isShopOpen,
+  getShoppingState,getShopProduct,getShopProducts,
+  getShoppingShop,getCartTotal,isCheckoutStation
 } from './life-system.mjs';
 
+
+function effectText(item){
+  const effect=CONDITION_ACTIONS[item.action];
+
+  if(!effect)return '';
+
+  return '체력 +'+effect.energy+
+    ' · 피로도 '+effect.fatigue;
+}
+
 const errors={
+  'seminar-completed':'이번 주 세미나를 완료했습니다.',
+  'incorrect-answer':'정답이 아닙니다. 내용을 다시 확인하세요.',
+  'already-viewed':'이미 관람 기록이 있습니다.',
+  'community-rest-used':'오늘 휴식을 이미 이용했습니다.',
+  'hotel-already-booked':'이미 예약한 객실이 있습니다.',
+  'hotel-no-booking':'유효한 객실 예약이 없습니다.',
+  'hotel-sleep-unavailable':'이미 휴식했거나 체크아웃 시간을 초과합니다.',
+  'bank-balance':'예금 잔액이 부족합니다.',
+  'bank-plan-exists':'이미 가입한 적금이 있습니다.',
+  'bank-no-plan':'가입한 적금이 없습니다.',
+  'bank-paid':'오늘 납입을 완료했습니다.',
+  'bank-matured':'만기일이 되었습니다.',
+  'bank-teller-only':'은행 창구에서 이용해 주세요.',
+  'bank-invalid-amount':'거래 금액을 확인해 주세요.',
+  'invalid-quantity':'수량을 확인해 주세요.',
+  'empty-cart':'장바구니가 비어 있습니다.',
+  'checkout-required':'계산대에서 결제해 주세요.',
   'wrong-location':'상호작용 위치를 확인해 주세요.',
   'closed':'영업 시간이 아닙니다.',
   'insufficient-money':'잔액이 부족합니다.',
@@ -22,7 +68,9 @@ const money=n=>n.toLocaleString('ko-KR')+'원';
 
 export function installLifeUI({
   getStation,canOpen,getState,getTime,
-  getMoney,onOpen,onStudy,onAction
+  getMoney,onOpen,onStudy,onAction,
+  getAvatar=()=>avatars[0],getDepartment=()=>null,
+  getRestaurantSeating=()=>null
 }){
 
   const dialog=document.createElement('dialog');
@@ -75,6 +123,37 @@ export function installLifeUI({
     #life-open[hidden]{
       display:none!important;
     }
+
+    #life-inventory{
+      position:fixed;
+      right:12px;
+      top:45%;
+      z-index:35;
+      color:#e7f2f9;
+      background:#193448;
+      border:1px solid #7594a5;
+      border-radius:8px;
+      padding:9px 12px;
+      cursor:pointer;
+      font-size:13px;
+    }
+
+    #life-inventory[hidden]{
+      display:none!important;
+    }
+
+    #life-panel button{
+      min-height:40px;
+    }
+
+    @media(max-width:600px){
+      #life-inventory{
+        padding:8px;
+        right:6px;
+        font-size:12px;
+      }
+    }
+
     #life-panel h2,#life-panel h3{
       margin:8px 0;
     }
@@ -88,7 +167,14 @@ export function installLifeUI({
   trigger.id='life-open';
   trigger.hidden=true;
 
-  document.body.append(trigger,dialog);
+  const inventoryTrigger=document.createElement('button');
+
+  inventoryTrigger.type='button';
+  inventoryTrigger.id='life-inventory';
+  inventoryTrigger.textContent='소지품 [I]';
+  inventoryTrigger.hidden=true;
+
+  document.body.append(trigger,inventoryTrigger,dialog);
 
   let station=null;
   let busy=false;
@@ -133,8 +219,18 @@ export function installLifeUI({
 
       const result=onAction(action,id);
 
+      if(result.success&&[
+        'restaurantSit','restaurantStand'
+      ].includes(action)){
+        dialog.close();
+        return;
+      }
+
       feedback=result.success
-        ?'완료되었습니다.'
+        ?['cartAdd','cartAddMany'].includes(action)?'장바구니에 담았습니다.'
+        :action==='checkout'?'결제가 완료되었습니다.'
+        :result.xpAwarded?'세미나 완료! +'+result.xpAwarded+' XP'
+        :'완료되었습니다.'
         :errors[result.reason]??'처리할 수 없습니다.';
 
       if(result.rollbackSaved===false){
@@ -148,6 +244,302 @@ export function installLifeUI({
     paint();
   }
 
+
+  function preview(item){
+    const canvas=document.createElement('canvas');
+
+    canvas.width=120;
+    canvas.height=80;
+
+    canvas.style.width='120px';
+    canvas.style.height='80px';
+    canvas.style.imageRendering='pixelated';
+    canvas.style.background='#243b4d';
+    canvas.style.borderRadius='6px';
+
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',item.name+' 미리보기');
+
+    dialog.append(canvas);
+
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+
+    ctx.imageSmoothingEnabled=false;
+
+    if(item.category==='clothing'){
+      const avatar={
+        ...getAvatar(),
+        shirt:item.shirt,
+        pants:item.pants
+      };
+
+      let direction=0;
+      const directions=['down','right','up','left'];
+      const names=['정면','오른쪽','후면','왼쪽'];
+
+      function renderPreview(){
+        ctx.clearRect(0,0,120,80);
+
+        drawCharacter(
+          ctx,44,13,avatar,2,directions[direction],0
+        );
+      }
+
+      renderPreview();
+
+      const rotate=button(
+        '방향 변경 · '+names[direction],
+        ()=>{
+          direction=(direction+1)%directions.length;
+          renderPreview();
+
+          rotate.textContent=
+            '방향 변경 · '+names[direction];
+        }
+      );
+      return;
+    }
+
+    const r=(x,y,w,h,c)=>{
+      ctx.fillStyle=c;
+      ctx.fillRect(x,y,w,h);
+    };
+
+    r(8,8,104,64,'#c6b89e');
+
+    if(item.id==='bed'){
+      r(35,12,50,56,'#584e46');
+      r(39,16,42,13,'#f9f1e5');
+      r(39,31,42,32,item.color);
+
+    }else if(item.id==='sofa'){
+      r(16,22,88,44,'#5d4a42');
+      r(20,25,80,14,item.color);
+      r(26,43,68,18,item.color);
+      r(18,39,7,23,item.color);
+      r(95,39,7,23,item.color);
+
+    }else if(item.id==='desk'){
+      r(20,42,80,20,'#8d6b50');
+      r(38,13,44,31,'#293747');
+      r(42,17,36,23,item.color);
+
+    }else{
+      r(18,12,84,56,'#645144');
+      r(22,16,76,48,item.color);
+      r(28,22,64,36,'#d7c6a4');
+      r(34,28,52,24,item.color);
+    }
+
+    el('small','가구 색상 미리보기');
+  }
+
+  function paintShopping(s,t){
+
+    const shop=getShoppingShop(station);
+    const shopping=getShoppingState(s);
+    const cart=shopping.carts[shop];
+    const total=getCartTotal(s,shop);
+    const open=isShopOpen(station,t.hour);
+
+    el('p',
+      (shop==='market'?'08:00–23:00':'10:00–20:00')+
+      ' · '+(open?'영업 중':'영업 종료')
+    );
+
+    if(isCheckoutStation(station)){
+      const staff={
+        'market-checkout':'김하늘',
+        'clothing-checkout':'윤서연',
+        'furniture-checkout':'박준호'
+      };
+
+      el('h3',staff[station]+' 직원');
+      el('p',open
+        ?'어서 오세요! 장바구니 상품을 계산해 드릴게요.'
+        :'죄송합니다. 영업시간이 아닙니다.');
+
+    }else{
+      const department=station==='market'
+        ?getDepartment():null;
+
+      if(department){
+        el('h3',MARKET_DEPARTMENT_NAMES[department]);
+      }
+
+      const products=getShopProducts(
+        station,station==='market'
+          ?department||'all':null
+      );
+
+      for(const item of products){
+        const count=cart.find(i=>i.id===item.id)?.qty||0;
+
+        const groceries=item.category==='groceries';
+
+        const owned=groceries?false:
+          item.category==='clothing'
+            ?s.outfits.includes(item.id)
+            :s.owned.includes(item.id);
+
+        el('h3',item.name+' · '+money(item.price));
+
+        if(!groceries)preview(item);
+
+        if(groceries){
+          el('p','보유 '+getStockCount(s,item.id)+'개');
+          el('small',effectText(item));
+        }
+
+        button(
+          owned?'이미 보유 중':
+            '장바구니 담기 (+1) · '+count+'개',
+          ()=>act('cartAdd',item.id),
+          !open||owned||
+          (groceries?getStockCount(s,item.id)+count>=99:count>0)
+        );
+
+        if(groceries){
+          button(
+            '5개 담기 · '+money(item.price*5),
+            ()=>act('cartAddMany',{id:item.id,qty:5}),
+            !open||getStockCount(s,item.id)+count+5>99
+          );
+        }
+      }
+    }
+
+    el('h3','장바구니');
+
+    if(!cart.length)
+      el('p','아직 담은 상품이 없습니다.');
+
+    for(const line of cart){
+      const item=getShopProduct(line.id);
+
+      el('p',item.name+' x'+line.qty+
+        ' · '+money(item.price*line.qty));
+
+      button('수량 줄이기 (-1)',
+        ()=>act('cartRemove',line.id));
+
+      if(line.qty>=5){
+        button(
+          '5개 빼기',
+          ()=>act('cartRemoveMany',{id:line.id,qty:5})
+        );
+      }
+    }
+
+    el('h3','합계 '+money(total));
+
+    button('장바구니 비우기',
+      ()=>act('cartClear'),
+      !cart.length
+    );
+
+    if(isCheckoutStation(station)){
+      button('결제하기 · '+money(total),
+        ()=>act('checkout'),
+        !open||!cart.length||getMoney()<total
+      );
+
+      const receipts=shopping.receipts
+        .filter(r=>r.shop===shop)
+        .reverse();
+
+      if(receipts.length){
+        const details=el('details','');
+        const summary=document.createElement('summary');
+
+        summary.textContent='구매 영수증 ('+receipts.length+')';
+        details.append(summary);
+
+        for(const receipt of receipts){
+          const p=document.createElement('p');
+
+          p.textContent=receipt.day+'일차 · '+money(receipt.total)+
+            ' / '+receipt.lines.map(line=>
+              getShopProduct(line.id).name+' x'+line.qty
+            ).join(', ');
+
+          details.append(p);
+        }
+      }
+    }else{
+      el('p','상품을 모두 고른 후 계산대로 이동하세요.');
+    }
+  }
+
+
+  function paintInventory(s){
+
+    const bank=getBankState(s);
+    const saving=bank.saving?.principal||0;
+
+    el('h3','보유 금융 자산');
+    el('p','현금 '+money(getMoney()));
+    el('p','예금 '+money(bank.balance));
+    el('p','적금 원금 '+money(saving));
+    el('p','총 금융 자산 '+money(getMoney()+bank.balance+saving));
+
+    const foods=MARKET_FOOD.filter(
+      item=>getStockCount(s,item.id)>0
+    );
+
+    const count=foods.reduce(
+      (n,item)=>n+getStockCount(s,item.id),0
+    );
+
+    el('h3','보유 음식 · '+count+'개');
+
+    if(!foods.length)el('p','보유 음식 없음');
+
+    for(const item of foods){
+      el('p',item.name+' × '+getStockCount(s,item.id));
+      el('small',effectText(item));
+    }
+
+    el('p','음식은 집 냉장고에서 사용할 수 있습니다.');
+
+    el('h3','보유 의류 · '+s.outfits.length+'종');
+
+    for(const item of OUTFITS.filter(
+      i=>s.outfits.includes(i.id)
+    )){
+      el('p',item.name+
+        (s.outfit===item.id?' · 착용 중':''));
+    }
+
+    el('h3','보유 가구 · '+s.owned.length+'종');
+
+    if(!s.owned.length)el('p','보유 가구 없음');
+
+    for(const item of FURNITURE.filter(
+      i=>s.owned.includes(i.id)
+    )){
+      el('p',item.name+
+        (s.decor.includes(item.id)?' · 설치됨':' · 보관 중'));
+    }
+
+    el('h3','장바구니');
+
+    el('p','편의점 · '+money(getCartTotal(s,'market')));
+    el('p','생활용품점 · '+money(getCartTotal(s,'shops')));
+
+    el('h3','최근 구매 기록');
+
+    for(const receipt of getShoppingState(s).receipts
+      .slice(-5).reverse()){
+      el('p',receipt.day+'일차 · '+money(receipt.total));
+
+      el('small',receipt.lines.map(line=>
+        getShopProduct(line.id).name+' × '+line.qty
+      ).join(', '));
+    }
+  }
+
   function paint(){
 
     dialog.replaceChildren();
@@ -155,80 +547,287 @@ export function installLifeUI({
     const s=getState();
     const t=getTime();
 
-    el('h2',STATION_NAMES[station]);
+    el('h2',station==='inventory'?'내 소지품':STATION_NAMES[station]);
     el('p','잔액 '+money(getMoney()));
 
     const status=el('p',feedback);
 
     status.setAttribute('role','status');
 
-    if(station==='market'||station==='shops'){
+    if(station==='inventory'){
 
-      const open=isShopOpen(station,t.hour);
+      paintInventory(s);
 
-      el(
-        'p',
-        (station==='market'?'08:00–23:00':'10:00–20:00')+
-        ' · '+(open?'영업 중':'영업 종료')
-      );
+    }else if(getShoppingShop(station)){
 
-      if(station==='market'){
+      paintShopping(s,t);
 
-        for(const i of FOOD){
+    }else if(station.startsWith('plaza-')||
+              station.startsWith('gallery-')){
 
+      const community=getCommunityState(s);
+      const week=communityWeek(t.day);
+      const seminar=getSeminar(t.day);
+
+      if(station==='plaza-info'){
+        el('p','운영 시간 09:00 ~ 20:00');
+        el('h3','이번 주 기술 행사');
+        el('p',seminar.title);
+        el('p','세미나 운영 10:00 ~ 18:00');
+        el('p','누적 세미나 '+community.seminars+'회');
+        el('p','획득 경험치 '+community.seminarXP+' XP');
+
+      }else if(station==='plaza-seminar'){
+        el('h3',seminar.title);
+        el('p',seminar.text);
+        el('p','보상 '+seminar.xp+' XP · 주 1회');
+        el('h3',seminar.question);
+
+        const completed=community.seminarWeek>=week;
+        const open=isSeminarOpen(t.hour);
+
+        if(completed)el('p','이번 주 참여 완료');
+        if(!open)el('p','세미나 운영 시간 10:00 ~ 18:00');
+
+        seminar.options.forEach((answer,index)=>{
           button(
-            i.name+' · '+money(i.price)+
-            ' · 보유 '+s.stock[i.id],
-            ()=>act('buyFood',i.id),
-            !open||
-            s.stock[i.id]>=99||
-            getMoney()<i.price
+            answer,
+            ()=>act('communitySeminar',index),
+            completed||!open
           );
+        });
+
+      }else if(station==='plaza-expo'){
+        el('h3',seminar.topic);
+        el('p',seminar.text);
+        el('p','누적 관람 '+community.expoVisits+'회');
+
+        button(
+          '이번 주 기술 전시 관람',
+          ()=>act('communityExpo'),
+          community.expoWeek>=week||
+            !isCommunityOpen('plaza',t.hour)
+        );
+
+      }else if(station==='plaza-rest'){
+        el('p','휴식 공간 · 하루 한 번 이용');
+        el('p','체력 +7.5 / 피로도 -12.5');
+
+        button(
+          '잠시 쉬기',
+          ()=>act('communityRest'),
+          community.lastRestDay>=t.day||
+            !isCommunityOpen('plaza',t.hour)
+        );
+
+      }else if(station==='gallery-career'){
+        const achievements=getCommunityAchievements();
+
+        el('h3','나의 경력');
+        el('p',achievements.rank+' · '+achievements.xp+' XP');
+        el('p','완료한 교육 업무 '+achievements.trainingCompleted+'개');
+        el('p','완료한 동적 업무 '+achievements.dynamicCompleted+'개');
+        el('p','참여 세미나 '+community.seminars+'회');
+
+        el('h3','게임 내 자격증');
+
+        for(const cert of achievements.certificates){
+          el('p',cert.name+' · '+(
+            cert.earned?'획득 완료':'학습 중'
+          ));
         }
+
+        el('small','실제 국가자격증이 아닌 KANET 학습 업적입니다.');
 
       }else{
+        const item=GALLERY_ART.find(
+          a=>station==='gallery-'+a.id
+        );
 
-        el('h3','의류');
+        if(item){
+          el('h3',item.name);
+          el('p',item.description);
 
-        for(const i of OUTFITS.filter(i=>i.price)){
-
-          button(
-            i.name+' · '+(
-              s.outfits.includes(i.id)
-                ?'보유 중':money(i.price)
-            ),
-            ()=>act('buyOutfit',i.id),
-            !open||
-            s.outfits.includes(i.id)||
-            getMoney()<i.price
-          );
-        }
-
-        el('h3','가구');
-
-        for(const i of FURNITURE){
+          el('p','운영 시간 10:00 ~ 19:00');
+          el('p','갤러리 방문 기록 '+community.galleryVisits+'회');
+          el('p','감상한 작품 '+community.viewed.length+'/3');
 
           button(
-            i.name+' · '+(
-              s.owned.includes(i.id)
-                ?'보유 중':money(i.price)
-            ),
-            ()=>act('buyFurniture',i.id),
-            !open||
-            s.owned.includes(i.id)||
-            getMoney()<i.price
+            '작품 감상하기',
+            ()=>act('communityView',item.id),
+            !isCommunityOpen('gallery',t.hour)||
+            (
+              community.lastGalleryDay===t.day&&
+              community.viewed.includes(item.id)
+            )
           );
         }
       }
 
-    }else if(station==='fridge'){
+    }else if(station==='hotel-reception'){
 
-      for(const i of FOOD){
+      const hotel=getHotelState(s);
+      const booked=hasHotelBooking(s,t);
+
+      el('p','프런트 데스크 24시간 운영');
+      el('p','누적 숙박 '+hotel.stays+'회');
+      el('p','숙박비 '+money(HOTEL_PRICE));
+      el('p','다음 날 오전 11시 체크아웃');
+
+      if(booked){
+        el('h3','객실 201호 예약 완료');
+        el('p','DAY '+(hotel.booking.day+1)+' 11:00까지 이용 가능');
+        el('p','오른쪽 객실 출입문을 이용해 주세요.');
+
+        button('체크아웃',()=>act('hotelCheckout'));
+      }else{
+        button(
+          '객실 예약',
+          ()=>act('hotelBook'),
+          getMoney()<HOTEL_PRICE
+        );
+      }
+
+    }else if(station==='hotel-bed'){
+
+      el('h3','객실에서 휴식하기');
+      el('p','숙박당 한 번 휴식할 수 있습니다.');
+
+      for(const [id,name] of [
+        ['morning','아침 08:00'],
+        ['noon','점심 12:00'],
+        ['afternoon','오후 15:00'],
+        ['evening','저녁 18:00'],
+        ['night','밤 22:00']
+      ]){
+        button(
+          name+'까지 휴식',
+          ()=>act('hotelSleep',id),
+          !canHotelSleep(s,t,id)
+        );
+      }
+
+    }else if(['bank-atm','bank-teller'].includes(station)){
+
+      const bank=getBankState(s);
+      const teller=station==='bank-teller';
+      const open=!teller||isBankOpen(t.hour);
+
+      el('p',teller?'창구 영업시간 09:00 ~ 16:00':'ATM 24시간 이용 가능');
+      el('h3','예금 잔액 '+money(bank.balance));
+
+      for(const amount of [10000,50000,100000]){
+        button(
+          money(amount)+' 입금',
+          ()=>act('bankDeposit',amount),
+          !open||getMoney()<amount
+        );
 
         button(
-          i.name+' 먹기 · '+s.stock[i.id]+'개',
+          money(amount)+' 출금',
+          ()=>act('bankWithdraw',amount),
+          !open||bank.balance<amount
+        );
+      }
+
+      if(teller){
+        el('h3','7일 적금');
+
+        if(!bank.saving){
+          el('p','매일 10,000원 · 7회 납입 · 만기 보너스 2%');
+
+          button(
+            '적금 가입',
+            ()=>act('bankSavingOpen'),
+            !open||getMoney()<10000
+          );
+
+        }else{
+          const p=bank.saving;
+          const matured=t.day>=p.openedDay+7;
+
+          el('p','납입 '+p.payments+' / 7회');
+          el('p','적금 원금 '+money(p.principal));
+          el('p','만기일 DAY '+(p.openedDay+7));
+
+          button(
+            '오늘 적금 납입',
+            ()=>act('bankSavingPay'),
+            !open||matured||p.lastPaidDay>=t.day||
+            p.payments>=7||getMoney()<10000
+          );
+
+          button(
+            matured
+              ?'만기 해지 · '+money(p.principal+getSavingInterest(p,t.day))
+              :'중도 해지 · 원금만 반환',
+            ()=>act('bankSavingClose'),
+            !open
+          );
+        }
+      }
+
+      const names={
+        bankDeposit:'입금',
+        bankWithdraw:'출금',
+        bankSavingOpen:'적금 가입',
+        bankSavingPay:'적금 납입',
+        bankSavingClose:'적금 해지'
+      };
+
+      el('h3','최근 거래 내역');
+
+      for(const r of bank.history.slice(-5).reverse()){
+        el('p','DAY '+r.day+' · '+names[r.action]+' · '+money(r.amount));
+      }
+
+    }else if(station==='restaurant-seat'){
+
+      const seat=getRestaurantSeating();
+
+      if(seat?.seated){
+        el('p','현재 테이블에 앉아 있습니다.');
+
+        if(seat.meal&&!seat.meal.finished){
+          el('p','주문한 음식을 먹고 있습니다.');
+        }
+
+        button('일어나기',()=>act('restaurantStand'));
+
+      }else{
+        el('p',seat?.pending
+          ?'앉으면 주문한 음식의 식사 연출이 시작됩니다.'
+          :'잠시 앉아서 휴식할 수 있습니다.');
+
+        button('의자에 앉기',()=>act('restaurantSit'));
+      }
+
+    }else if(station==='restaurant'){
+
+      const open=isRestaurantOpen(t.hour,t.minute??0);
+
+      el('p','영업시간 07:00 ~ 22:00');
+      el('p','음식을 주문한 뒤 빈 테이블에 앉아 보세요.');
+      el('p',open?'어서 오세요. 메뉴를 선택해 주세요.':'현재 영업시간이 아닙니다.');
+
+      for(const i of RESTAURANT_MENU){
+        button(
+          i.name+' · '+money(i.price),
+          ()=>act('dine',i.id),
+          !open||getMoney()<i.price
+        );
+
+        el('small','체력 +'+i.energy+' · 피로도 '+i.fatigue);
+      }
+
+    }else if(station==='fridge'){
+
+      for(const i of MARKET_FOOD){
+
+        button(
+          i.name+' 먹기 · '+getStockCount(s,i.id)+'개',
           ()=>act('eat',i.id),
-          !s.stock[i.id]
+          !getStockCount(s,i.id)
         );
       }
 
@@ -315,6 +914,20 @@ export function installLifeUI({
     return true;
   }
 
+  function openInventory(){
+    if(dialog.open||!canOpen())return false;
+
+    station='inventory';
+    feedback='';
+
+    onOpen();
+    paint();
+    dialog.showModal();
+
+    return true;
+  }
+
+  inventoryTrigger.onclick=openInventory;
   trigger.onclick=open;
 
   dialog.addEventListener('cancel',e=>{
@@ -324,7 +937,19 @@ export function installLifeUI({
 
   window.addEventListener('keydown',e=>{
 
-    if(!dialog.open) return;
+    if(!dialog.open){
+      const editable=e.target?.closest?.(
+        'input,textarea,select,[contenteditable="true"]'
+      );
+
+      if(!editable&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
+         !e.repeat&&e.code==='KeyI'&&openInventory()){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+
+      return;
+    }
 
     e.stopImmediatePropagation();
 
@@ -347,14 +972,23 @@ export function installLifeUI({
 
     update(){
 
-      const s=canOpen()?getStation():null;
+      const available=canOpen();
+
+      inventoryTrigger.hidden=!available||dialog.open;
+
+      const s=available?getStation():null;
 
       trigger.hidden=
         !s||s==='study'||dialog.open;
 
       if(!trigger.hidden){
 
-        const text=STATION_NAMES[s]+' [E]';
+        const department=s==='market'?getDepartment():null;
+
+        const text=(
+          MARKET_DEPARTMENT_NAMES[department]||
+          STATION_NAMES[s]
+        )+' [E]';
 
         if(trigger.textContent!==text){
           trigger.textContent=text;

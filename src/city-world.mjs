@@ -1,3 +1,9 @@
+import {
+    fillExteriorSurface,
+    drawDistrictGround,
+    drawExteriorBuilding,
+    drawExteriorProp
+  } from './city-art.mjs';
 import { CITY_AVENUES,getCityLighting } from './city-expansion.mjs';
 
 export const CITY_WIDTH = 1920;
@@ -6,7 +12,7 @@ export const CITY_HEIGHT = 1080;
 export const CITY_VIEW_WIDTH = 640;
 export const CITY_VIEW_HEIGHT = 360;
 
-export const CITY_BUILDINGS = Object.freeze([
+const ORIGINAL_CITY_BUILDINGS = Object.freeze([
   {id:'cafe',name:'ATELIER COFFEE',kind:'cafe',x:420,y:500,width:218,height:118,color:'#b58b68'},
   {id:'finance',name:'CENTRAL FINANCE',kind:'tower',x:1390,y:440,width:308,height:150,color:'#5a879b'},
   {id:'hotel',name:'THE GRAND',kind:'tower',x:1350,y:80,width:448,height:158,color:'#7c94a5'},
@@ -15,8 +21,37 @@ export const CITY_BUILDINGS = Object.freeze([
   {id:'gallery',name:'DESIGN GALLERY',kind:'store',x:760,y:70,width:334,height:150,color:'#9aaeb2'},
   {id:'tower',name:'SKY TOWER',kind:'tower',x:680,y:260,width:504,height:168,color:'#527b97'},
   {id:'home',name:'THE RESIDENCE',kind:'tower',x:72,y:850,width:264,height:164,color:'#8c9ca7'},
-  {id:'shops',name:'LIVING AVENUE',kind:'store',x:1360,y:850,width:412,height:172,color:'#a4a79d'}
+  {id:'shops',name:'LIVING AVENUE',kind:'store',x:1360,y:850,width:412,height:172,color:'#a4a79d'},
+  {id:'restaurant',name:'KANET BISTRO',kind:'restaurant',x:90,y:308,width:224,height:92,color:'#af8862'}
 ].map(Object.freeze));
+
+
+const BUILDING_SIZES=Object.freeze({
+  cafe:[184,148],
+  finance:[268,210],
+  hotel:[344,218],
+  plaza:[248,218],
+  market:[208,148],
+  gallery:[252,174],
+  tower:[392,168],
+  home:[264,264*222/367],
+  shops:[330,172],
+  restaurant:[224,92]
+});
+
+export const CITY_BUILDINGS=Object.freeze(
+  ORIGINAL_CITY_BUILDINGS.map(b=>{
+    const [width,height]=BUILDING_SIZES[b.id];
+
+    return Object.freeze({
+      ...b,
+      x:b.x+(b.width-width)/2,
+      y:b.y+b.height-height,
+      width,
+      height
+    });
+  })
+);
 
 // Pedestrian connections between entrances and sidewalks.
 const ENTRANCE_LINKS=Object.freeze({
@@ -28,7 +63,8 @@ const ENTRANCE_LINKS=Object.freeze({
   gallery:['central','left'],
   tower:['central','left'],
   home:['west','left'],
-  shops:['east','left']
+  shops:['east','left'],
+  restaurant:['west','left']
 });
 
 export const CITY_WALKWAYS=Object.freeze(CITY_BUILDINGS.map(b=>{
@@ -126,6 +162,7 @@ export function drawCityGround(ctx,camera) {
       x<Math.min(CITY_WIDTH,camera.x+672);
       x+=32
     ) {
+      if(fillExteriorSurface(ctx,'pavement',x,y,32,32)) continue;
       rect(
         ctx,x+1,y+1,31,31,
         (x/32+y/32)%2
@@ -140,9 +177,12 @@ export function drawCityGround(ctx,camera) {
     }
   }
 
+  drawDistrictGround(ctx,camera);
+
   // South city park
   rect(ctx,650,850,588,200,'#7f9f79');
   rect(ctx,660,860,568,180,'#96ad85');
+  fillExteriorSurface(ctx,'grass',660,860,568,180,camera);
 
   rect(ctx,650,932,588,36,'#d0d3ca');
   rect(ctx,938,850,44,200,'#d0d3ca');
@@ -185,6 +225,7 @@ export function drawCityGround(ctx,camera) {
 }
 
 export function drawBuilding(ctx,b,hour=12) {
+  if(drawExteriorBuilding(ctx,b,hour))return;
   ctx.save();
 
   try {
@@ -262,6 +303,31 @@ export function drawBuilding(ctx,b,hour=12) {
 
         r(5,gy+20,w-10,2,'#a8bac3');
       }
+    }
+
+
+    if(id==='restaurant'){
+      shell('#c2a17d','#715844');
+
+      r(0,0,w,24,'#795748');
+
+      for(let i=3;i<w-3;i+=14){
+        r(i,3,11,17,'#946d54');
+        r(i,3,11,2,'#b68d73');
+      }
+
+      sign('KANET BISTRO',w/2-70,26,140,18,
+        '#526e56','#fff7e3',12);
+
+      glass(14,52,56,h-57,'#8cb8c0');
+      glass(w-70,52,56,h-57,'#8cb8c0');
+
+      for(let i=0;i<w;i+=14){
+        r(i,46,14,6,i%28===0?'#a96553':'#e8d1ac');
+      }
+
+      door(w/2-20,h-36,40,36);
+      return;
     }
 
     // CAFE
@@ -529,6 +595,7 @@ export function drawBuilding(ctx,b,hour=12) {
 }
 
 function drawTree(ctx,t) {
+  if(drawExteriorProp(ctx,t,'tree'))return;
   const {x,y,width:w,height:h}=t;
 
   rect(ctx,x,y+3,w,h,'#596b5c45');

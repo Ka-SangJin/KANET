@@ -1,3 +1,5 @@
+import { drawCompanyFloor, drawCompanyRoomSprite, drawCompanyRoomMat, drawCompanyServiceZone } from './office-expansion.mjs';
+
 export function createFacilityRoom({
   id,
   title,
@@ -55,7 +57,7 @@ export function createFacilityRoom({
     );
   }
 
-  function draw(ctx, player, drawPlayer) {
+  function draw(ctx, player, drawPlayer, characterLayers = null) {
     ctx.save();
 
     try {
@@ -137,6 +139,43 @@ export function createFacilityRoom({
 
           if (restroom) {
             rect(x + 4, y + 4, 24, 0.5, '#ffffff20');
+          }
+        }
+      }
+
+
+      if(restroom){
+        drawCompanyFloor(ctx,32,84,576,256,4,4);
+
+        drawCompanyServiceZone(
+          ctx,40,92,234,65,0,4,'#b8cfd3'
+        );
+
+        drawCompanyServiceZone(
+          ctx,374,162,214,138,0,4,'#aebfc7'
+        );
+
+        drawCompanyRoomMat(
+          ctx,50,144,204,14,'#65838a','#9eb8bd'
+        );
+      }else{
+        drawCompanyFloor(ctx,32,84,576,256,0,12);
+
+        // The kitchen and buffet use washable tiles.
+        drawCompanyServiceZone(
+          ctx,40,88,228,68,0,4,'#b3c1be'
+        );
+
+        drawCompanyServiceZone(
+          ctx,390,88,204,68,0,4,'#b3c1be'
+        );
+
+        // Dining bays keep the main aisle clear.
+        for(const x of [74,412]){
+          for(const y of [158,246]){
+            drawCompanyRoomMat(
+              ctx,x,y,148,76,'#9c8b71','#c3b49a'
+            );
           }
         }
       }
@@ -299,6 +338,16 @@ export function createFacilityRoom({
                 rect(x + 5, y + 6 + i * 5, w - 10, 0.5, '#b38c67');
               }
 
+
+              // Table edge and laminated wood detailing.
+              rect(x+4,y+4,w-8,2,'#eddebe');
+
+              rect(x+4,y+h-6,w-8,3,'#81664d');
+
+              for(let px=x+8;px<x+w-8;px+=9){
+                rect(px,y+h-5,1,1,'#b89470');
+              }
+
               // Dining trays
               for (const px of [x + 10, x + w - 30]) {
                 rect(px, y + 8, 20, 18, '#8b9794');
@@ -327,6 +376,15 @@ export function createFacilityRoom({
               break;
 
             case 'sink': {
+              // Keep the original interaction footprint.
+              if(drawCompanyRoomSprite(
+                ctx,'sink',x,y-12,w,h+12
+              )){
+                rect(x+w-8,y+8,5,8,'#79aaa5');
+                rect(x+w-7,y+6,3,3,'#e0eeee');
+                break;
+              }
+
               // Ceramic basin
               const cx = x + w / 2;
 
@@ -373,6 +431,9 @@ export function createFacilityRoom({
               rect(x + 5, y, w - 10, 5, '#637d84');
 
               // Toilet tank
+              if(!drawCompanyRoomSprite(
+                ctx,'toilet',cx-15,y+8,30,61
+              )){
               rect(cx - 12, y + 10, 24, 15, '#9fb6bb');
               rect(cx - 11, y + 11, 22, 13, '#edf3ef');
               rect(cx - 10, y + 12, 20, 2, '#ffffff');
@@ -384,6 +445,9 @@ export function createFacilityRoom({
               oval(cx, y + 32, 12, 13, '#edf3ef');
               oval(cx, y + 32, 8, 9, '#b3cbd0');
               oval(cx, y + 34, 5, 5, '#d0e1e3');
+
+
+              }
 
               // Toilet paper holder
               metal(x + 8, y + 45, 8, 10);
@@ -429,6 +493,10 @@ export function createFacilityRoom({
               break;
 
             case 'plant':
+              if(drawCompanyRoomSprite(
+                ctx,'plant',x-2,y-22,32,46
+              ))break;
+
               rect(x + 5, y + 8, 18, 16, '#8b7863');
               rect(x + 7, y + 10, 14, 13, '#c0b49d');
               rect(x + 8, y + 11, 2, 11, '#e0d4ba');
@@ -455,7 +523,16 @@ export function createFacilityRoom({
         }
       }));
 
-      if (player && typeof drawPlayer === 'function') {
+      if (Array.isArray(characterLayers)) {
+        for (const layer of characterLayers) {
+          if (
+            Number.isFinite(layer?.depth) &&
+            typeof layer.draw === 'function'
+          ) {
+            layers.push(layer);
+          }
+        }
+      } else if (player && typeof drawPlayer === 'function') {
         layers.push({
           depth: player.y + (player.height ?? 48),
           draw: drawPlayer

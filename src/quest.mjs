@@ -271,7 +271,18 @@ export function requestExecutiveQuest(id, affinity = 0) {
   );
 }
 
+export function getClientQuest(){
+  if(activeQuest||!isTrainingCompleted())return null;
+
+  const quest=dispatcher.dispatchClient(getCareerXP());
+
+  return canAccessQuest(quest)?quest:null;
+}
+
 export function getQuestByNPC(npcId) {
+  if(npcId==='tower_client')return getClientQuest();
+  if(npcId==='tower_reception')return null;
+
   if (npcId === 'ceo'||npcId === 'academy_tutor') {
     return null;
   }

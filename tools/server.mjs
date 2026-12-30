@@ -209,7 +209,28 @@ function serveStatic(req, res, pathname) {
     relativePath === 'index.html' ||
     relativePath === 'lab.html' ||
     parts[0] === 'src' ||
-    parts[0] === 'assets';
+    parts[0] === 'assets' ||
+    parts[0] === 'maps' ||
+    (!preview.lan &&
+     parts.length === 4 &&
+     parts[0] === 'private-art' &&
+     parts[1] === 'limezu' &&
+     parts[2] === 'exterior' &&
+     /^(grass|road|pavement|tree|bench|flower|home|company|cafe|finance|plaza|tower|hotel|gallery|market|shops)\.png$/.test(parts[3])) ||
+    (!preview.lan &&
+     parts.length === 4 &&
+     parts[0] === 'private-art' &&
+     parts[1] === 'limezu' &&
+     (
+       parts[2] === 'shops' &&
+       /^(cold|shelf|rack|rack-red|clothes|cold-drinks|cold-fresh|vertical-shelf|display-fresh|display-snacks|market-counter|market-register|interior-floors|fitting-curtain|fitting-mirror|cafe-cabinet|cafe-appliance|cafe-desserts|cafe-table|cafe-chair|cafe-plant|company-desk-left|company-desk-middle|company-desk-right|company-chair|company-locker|company-printer|company-server)\.png$/.test(parts[3])
+     )) ||
+    (!preview.lan &&
+     parts.length === 4 &&
+     parts[0] === 'private-art' &&
+     parts[1] === 'limezu' &&
+     parts[2] === 'home' &&
+     /^(bed|bed-upgrade|wardrobe|coffee-table|sink|toilet|shower|counter|counter-drawers|fridge|stove|kitchen-sink|desk|desk-upgrade|generic|floor|walls|walls3d|chair|bookshelf)\.png$/.test(parts[3]));
 
   if (
     !filePath.startsWith(resolve(root) + sep) ||

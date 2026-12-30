@@ -1,3 +1,18 @@
+import {getExteriorCollisionRects} from './city-art.mjs';
+import {
+  HQ_BUILDING,
+  HQ_BOTTOM,
+  HQ_ENTRANCE,
+  HQ_LANDSCAPE_POSITIONS,
+  isHQForecourt,
+  drawHQForecourt,
+  drawHQBuilding
+} from './hq-world.mjs';
+import {
+    fillExteriorSurface,
+    drawExteriorBuilding,
+    drawExteriorProp
+  } from './city-art.mjs';
 import {
   getJunctionStops,
   createCityPedestrians,
@@ -11,7 +26,7 @@ import {
   CITY_DECORATIONS,
   getExtendedSurface,
   drawCityRoadNetwork,
-  drawJunctionSignals,
+  getJunctionSignalLayers,
   getDecorationLayers,
   drawCityNight
 } from './city-expansion.mjs';
@@ -40,7 +55,7 @@ function shiftHQ(obj) {
 
 export const OUTSIDE_SPAWN = Object.freeze({
   x: 304 + HQ_OFFSET_X,
-  y: 112 + HQ_OFFSET_Y,
+  y: HQ_BOTTOM + 4,
   direction: 'down'
 });
 
@@ -49,25 +64,12 @@ export const OUTSIDE_DOORS = Object.freeze([
     id: 'outside-lobby',
     mapId: 'outside',
     destination: 'lobby',
-    x: 288 + HQ_OFFSET_X,
-    y: 70 + HQ_OFFSET_Y,
-    width: 64,
-    height: 40,
-    interactionX: 320 + HQ_OFFSET_X,
-    interactionY: 110 + HQ_OFFSET_Y,
+    ...HQ_ENTRANCE,
     range: 42
   })
 ]);
 
-export const OUTSIDE_OBSTACLES = Object.freeze([
-  Object.freeze({
-    id: 'COMPANY',
-    x: 112 + HQ_OFFSET_X,
-    y: 16 + HQ_OFFSET_Y,
-    width: 416,
-    height: 94
-  })
-]);
+export const OUTSIDE_OBSTACLES = Object.freeze([HQ_BUILDING]);
 
 export const OUTSIDE_LANDSCAPE = Object.freeze([
   { id:'TREE-01', type:'tree', x:44, y:136, width:24, height:24 },
@@ -90,7 +92,16 @@ export const OUTSIDE_LANDSCAPE = Object.freeze([
 
   { id:'BIN-01', type:'bin', x:90, y:174, width:16, height:16 },
   { id:'BIN-02', type:'bin', x:534, y:174, width:16, height:16 }
-].map(shiftHQ));
+].map(obj=>{
+      const p=HQ_LANDSCAPE_POSITIONS[obj.id];
+
+      if(!p)
+        throw Error('Unknown HQ landscape object: '+obj.id);
+
+      return Object.freeze({
+        ...obj,x:p[0],y:p[1]
+      });
+    }));
 
 export function drawOutsideLandscape(ctx, player, drawPlayer) {
   ctx.save();
@@ -147,43 +158,14 @@ export function drawOutsideLandscape(ctx, player, drawPlayer) {
       }
     }
 
-    ctx.save();
-
-    try {
-      ctx.translate(HQ_OFFSET_X,HQ_OFFSET_Y);
-
-    // Premium entrance plaza
-    for (const x of [96,536]) {
-      rect(x,112,8,94,'#6d818c');
-      rect(x+1,112,1,94,'#d9e1e4');
-    }
-
-    // Granite decorative pavement bands
-    for (const y of [156,202]) {
-      rect(96,y,448,4,'#83939b');
-      rect(96,y,448,0.7,'#d8e0e3');
-    }
-
-    // Central walkway edge
-    for (const x of [270,366]) {
-      rect(x,120,3,86,'#758a96');
-      rect(x+1,120,1,86,'#dce6eb');
-
-      for (let y=128;y<206;y+=20) {
-        rect(x-1,y,5,3,'#435967');
-        rect(x,y+0.5,3,1.5,'#f3e9c7');
-      }
-    }
-
-    } finally {
-      ctx.restore();
-    }
+    // HQ pavement is drawn by drawHQForecourt.
 
     const layers = OUTSIDE_LANDSCAPE.map(obj => ({
       depth:obj.y+obj.height,
 
       draw() {
         const {x,y,width:w,height:h} = obj;
+        if(drawExteriorProp(ctx,obj,obj.type))return;
 
         oval(x+w/2,y+h,w/2+5,5,'#00000020');
 
@@ -336,6 +318,11 @@ export function drawOutsideLandscape(ctx, player, drawPlayer) {
       });
     }
 
+    layers.push(
+      ...getTrafficSignalLayers(ctx,citizenClock),
+      ...getJunctionSignalLayers(ctx,citizenClock)
+    );
+
     layers.sort((a,b)=>a.depth-b.depth);
 
     for(const layer of layers) {
@@ -364,7 +351,7 @@ export function checkOutsideCollision(x, y) {
     height: 8
   };
 
-  return [...OUTSIDE_OBSTACLES, ...OUTSIDE_LANDSCAPE, ...TRAFFIC_SIGNAL_OBSTACLES, ...CITY_OBSTACLES, ...CITY_DECORATIONS].some(obj =>
+  return [...OUTSIDE_OBSTACLES, ...OUTSIDE_LANDSCAPE, ...TRAFFIC_SIGNAL_OBSTACLES, ...CITY_OBSTACLES.flatMap(getExteriorCollisionRects), ...CITY_DECORATIONS].some(obj =>
     feet.x < obj.x + obj.width &&
     feet.x + feet.width > obj.x &&
     feet.y < obj.y + obj.height &&
@@ -403,6 +390,8 @@ export function getOutsideSurface(x, y) {
     y>=p.y&&y<p.y+p.height
   )) return 'sidewalk';
 
+  if(isHQForecourt(x,y))return 'sidewalk';
+
   y -= HQ_OFFSET_Y;
   if (y >= 238 && y < 314) {
     return x >= 288+HQ_OFFSET_X && x < 352+HQ_OFFSET_X
@@ -418,7 +407,7 @@ export function getOutsideSurface(x, y) {
   return 'ground';
 }
 
-export function drawOutsideStreet(ctx) {
+export function drawOutsideStreet(ctx,camera) {
   function rect(x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y+HQ_OFFSET_Y, w, h);
@@ -454,8 +443,17 @@ export function drawOutsideStreet(ctx) {
       }
     }
 
+    for(const y of [206,314]){
+      fillExteriorSurface(
+        ctx,'pavement',0,y+HQ_OFFSET_Y,CITY_WIDTH,32,camera
+      );
+    }
+
     // Asphalt road
     rect(0, 238, CITY_WIDTH, 76, '#454c52');
+    fillExteriorSurface(
+      ctx,'road',0,238+HQ_OFFSET_Y,CITY_WIDTH,76,camera
+    );
 
     // Asphalt texture
     for (let i = 0; i < 540; i++) {
@@ -491,6 +489,9 @@ export function drawOutsideStreet(ctx) {
 
     // Crosswalk
     rect(286+HQ_OFFSET_X, 238, 68, 76, '#454c52');
+    fillExteriorSurface(
+      ctx,'road',286+HQ_OFFSET_X,238+HQ_OFFSET_Y,68,76,camera
+    );
 
     for (let y = 243; y < 306; y += 9) {
       rect(290+HQ_OFFSET_X, y, 60, 5, '#e0e3df');
@@ -1121,7 +1122,7 @@ export function updateOutsideVehicleImpact(
 }
 
 
-export function drawTrafficSignals(ctx,time=0) {
+export function drawTrafficSignals(ctx,time=0,only=null) {
   const signal=getTrafficSignal(time);
 
   ctx.save();
@@ -1152,6 +1153,7 @@ export function drawTrafficSignals(ctx,time=0) {
 
     // Vehicle traffic lights
     for(const [x,y] of [[366,228],[264,330]]) {
+      if(only&&(only.x!==x||only.y!==y))continue;
       rect(x-4,y-2,12,6,'#687983');
       rect(x-2,y-36,4,38,'#435660');
       rect(x-2,y-35,1,35,'#a5b5bf');
@@ -1166,6 +1168,7 @@ export function drawTrafficSignals(ctx,time=0) {
 
     // Pedestrian signals
     for(const [x,y] of [[276,228],[364,334]]) {
+      if(only&&(only.x!==x||only.y!==y))continue;
       rect(x-3,y-2,10,5,'#788991');
       rect(x,y-28,3,30,'#526771');
       rect(x,y-27,1,27,'#a9bac3');
@@ -1235,33 +1238,11 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
     // Outdoor ground
     drawCityGround(ctx,getCityCamera(player));
     rect(0, 0, 640, 360, '#77936a');
+    fillExteriorSurface(
+      ctx,'grass',HQ_OFFSET_X,HQ_OFFSET_Y,640,360,getCityCamera(player)
+    );
 
-    // Company forecourt
-    rect(88, 100, 464, 260, '#a8b2b5');
-
-    for (let y = 110; y < 360; y += 24) {
-      for (let x = 88; x < 552; x += 24) {
-        const w = Math.min(24, 552 - x);
-        const h = Math.min(24, 360 - y);
-
-        rect(x, y, w, h, '#96a2a5');
-
-        rect(
-          x + 1, y + 1, w - 1, h - 1,
-          (x + y) % 48 === 0
-            ? '#c0c8c9'
-            : '#b5bfc1'
-        );
-      }
-    }
-
-    // Entrance path
-    rect(272, 110, 96, 250, '#899da8');
-    rect(275, 110, 90, 250, '#c3ced2');
-
-    for (let y = 112; y < 360; y += 16) {
-      rect(275, y, 90, 1, '#a5b4bb');
-    }
+    drawHQForecourt(ctx);
 
     // Grass details
     for (let y = 8; y < 360; y += 16) {
@@ -1271,214 +1252,14 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
       }
     }
 
-    drawOutsideStreet(ctx);
-    drawCityRoadNetwork(ctx);
+    drawOutsideStreet(ctx,getCityCamera(player));
+    drawCityRoadNetwork(ctx,getCityCamera(player));
     drawOutsideTraffic(ctx,time);
-    drawJunctionSignals(ctx,time);
 
-    // Company building shadow
-    for (let i = 0; i < 6; i++) {
-      rect(
-        106 + i * 2,
-        103 + i * 2,
-        428 - i * 4,
-        18 - i * 2,
-        '#17232e12'
-      );
-    }
 
-    // Architectural shell
-    rect(112, 16, 416, 94, '#202e39');
-    rect(116, 18, 408, 90, '#344653');
+    drawHQBuilding(ctx,cityHour);
 
-    // Rooftop parapet
-    rect(112, 4, 416, 15, '#344653');
-    rect(116, 5, 408, 10, '#8b9ba6');
-    rect(120, 7, 400, 6, '#647986');
-    rect(112, 16, 416, 3, '#c0ccd3');
 
-    // Side facade
-    rect(112, 19, 16, 89, '#283d4d');
-    rect(114, 21, 4, 85, '#526b7d');
-    rect(120, 21, 6, 85, '#3b5365');
-
-    rect(512, 19, 16, 89, '#263947');
-    rect(514, 21, 4, 85, '#718998');
-    rect(520, 21, 6, 85, '#405a6c');
-
-    // Glass curtain wall
-    rect(128, 20, 384, 86, '#263f52');
-
-    const glass = [
-      '#426d88',
-      '#527f99',
-      '#3e657f',
-      '#608da5',
-      '#48758e'
-    ];
-
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 16; col++) {
-        const x = 128 + col * 24;
-        const y = 20 + row * 28;
-
-        rect(x, y, 24, 28, '#243b4c');
-
-        rect(
-          x + 1.5, y + 1.5, 21, 25,
-          glass[(col * 3 + row * 2) % glass.length]
-        );
-
-        // Sky reflection
-        rect(x + 2, y + 2, 20, 6, '#a9d2e440');
-        rect(x + 2, y + 8, 20, 5, '#9ac8df25');
-        rect(x + 2, y + 13, 20, 5, '#719eb820');
-
-        // Reflected surrounding buildings
-        const reflection = 5 + (col * 7 + row * 3) % 10;
-
-        rect(
-          x + 3, y + 26 - reflection,
-          7, reflection,
-          '#233e5428'
-        );
-
-        rect(
-          x + 12, y + 20,
-          8, 6,
-          '#213b5030'
-        );
-
-        // Interior ceiling lighting
-        if ((col + row * 3) % 5 === 0) {
-          rect(x + 5, y + 5, 12, 1, '#e4e7cf80');
-          rect(x + 7, y + 19, 10, 5, '#c1c9c42c');
-        }
-
-        // Diagonal glass reflections
-        for (let i = 0; i < 10; i++) {
-          rect(
-            x + 3 + i,
-            y + 4 + i,
-            2.5, 0.7,
-            '#d3ebf31c'
-          );
-        }
-
-        // Brushed aluminium mullions
-        rect(x, y, 1.5, 28, '#8a9eac');
-        rect(x + 1.5, y, 0.7, 28, '#b5c6cf');
-        rect(x, y, 24, 1.5, '#91a5b3');
-        rect(x, y + 27, 24, 1, '#1e3445');
-      }
-    }
-
-    // Horizontal structural bands
-    for (const y of [19, 47, 75, 104]) {
-      rect(126, y, 388, 2, '#b0bec8');
-      rect(126, y + 2, 388, 1, '#344b5d');
-    }
-
-    // Black granite ground floor
-    rect(128, 77, 384, 31, '#25313b');
-
-    for (let x = 128; x < 512; x += 32) {
-      rect(x + 1, 78, 30, 28, '#384650');
-      rect(x + 2, 79, 28, 1, '#75818a');
-
-      for (let i = 0; i < 4; i++) {
-        rect(
-          x + 3 + i * 6,
-          83 + (i * 7) % 18,
-          5, 0.5,
-          '#a4b0b51a'
-        );
-      }
-    }
-
-    // Premium lobby windows
-    for (const x of [144, 196, 392, 444]) {
-      rect(x, 81, 48, 25, '#172b39');
-      rect(x + 2, 83, 44, 21, '#668fa4');
-      rect(x + 3, 84, 42, 4, '#b6d4df70');
-
-      // Interior lighting and furniture silhouettes
-      rect(x + 8, 87, 32, 1, '#f1e7c9');
-      rect(x + 7, 97, 14, 5, '#465d6c');
-      rect(x + 27, 95, 12, 7, '#4e6776');
-
-      rect(x + 23, 83, 2, 21, '#9aabb6');
-    }
-
-    // Illuminated corporate sign
-    rect(224, 22, 192, 27, '#172a39');
-    rect(226, 24, 188, 23, '#263e50');
-    rect(227, 25, 186, 1, '#9cbdce');
-    rect(227, 46, 186, 1, '#83a8bc');
-
-    // Network logo
-    rect(239, 32, 6, 6, '#90d8e9');
-    rect(250, 28, 5, 5, '#b6e8f2');
-    rect(250, 39, 5, 5, '#b6e8f2');
-    rect(244, 34, 8, 1.5, '#90d8e9');
-    rect(251, 31, 1.5, 10, '#90d8e9');
-
-    text('KANET', 331, 33, 17, '#edf7fb');
-    text('NETWORK SOLUTIONS', 331, 43, 6, '#afc9d8');
-
-    // Entrance stone columns
-    for (const x of [272, 352]) {
-      rect(x, 66, 16, 44, '#17242d');
-      rect(x + 2, 67, 12, 42, '#384751');
-      rect(x + 3, 68, 2, 40, '#78858e');
-      rect(x + 12, 68, 2, 40, '#202e38');
-    }
-
-    // Automatic glass entrance
-    rect(288, 70, 64, 40, '#182b38');
-    rect(290, 72, 60, 36, '#91a9b7');
-
-    for (const x of [292, 321]) {
-      rect(x, 74, 27, 32, '#527e97');
-      rect(x + 1, 75, 25, 30, '#80aabe');
-      rect(x + 2, 76, 23, 3, '#c7e1e9');
-      rect(x + 3, 81, 2, 22, '#b8d5e2');
-
-      rect(x + 5, 94, 18, 10, '#45677c40');
-      rect(x + 24, 75, 1, 30, '#b6c9d2');
-    }
-
-    rect(319, 73, 2, 35, '#d3dce0');
-
-    // Automatic door sensor
-    rect(310, 70, 20, 4, '#26343e');
-    rect(315, 71, 10, 1, '#83d6b5');
-
-    // Entrance canopy
-    rect(264, 57, 112, 13, '#1c2d39');
-    rect(266, 58, 108, 8, '#7894a6');
-    rect(268, 59, 104, 5, '#a3c0d0');
-    rect(264, 66, 112, 3, '#b8c7cf');
-    rect(266, 69, 108, 2, '#425966');
-
-    // Recessed warm lighting
-    for (let x = 276; x <= 364; x += 22) {
-      rect(x - 3, 68, 6, 2, '#d4d4bc');
-      rect(x - 2, 69, 4, 1, '#fff3d1');
-    }
-
-    // Entrance threshold
-    rect(282, 108, 76, 5, '#485b67');
-    rect(284, 109, 72, 1, '#dce5e8');
-
-    // Stone entrance steps
-    rect(278, 113, 84, 3, '#b0b9bd');
-    rect(276, 116, 88, 3, '#c5cdd0');
-    rect(276, 118, 88, 1, '#84959f');
-
-    text('ENTRANCE', 320, 124, 7, '#526e80');
-
-    drawTrafficSignals(ctx,time);
 
     drawOutsideLandscape(ctx, player, drawPlayer);
 
@@ -1489,4 +1270,14 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
 
 export function drawCityNightOverlay(ctx,player) {
   drawCityNight(ctx,getCityCamera(player),cityHour);
+}
+
+export function getTrafficSignalLayers(ctx,time=0){
+  return [
+    [366,228],[264,330],
+    [276,228],[364,334]
+  ].map(([x,y])=>({
+    depth:y+HQ_OFFSET_Y+6,
+    draw:()=>drawTrafficSignals(ctx,time,{x,y})
+  }));
 }

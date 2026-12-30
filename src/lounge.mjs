@@ -1,3 +1,5 @@
+import { drawCompanyFloor, drawCompanyRoomSprite, drawCompanyServiceZone } from './office-expansion.mjs';
+
 export const LOUNGE_SPAWN = Object.freeze({
   x: 304,
   y: 102,
@@ -162,6 +164,13 @@ export function drawLounge(ctx, player, drawPlayer) {
         }
       }
     }
+
+
+    drawCompanyFloor(ctx,32,84,576,256,0,12);
+
+    drawCompanyServiceZone(
+      ctx,396,86,204,76,0,4,'#becbc2'
+    );
 
     for (let i = 0; i < 8; i++) {
       rect(
@@ -399,6 +408,9 @@ export function drawLounge(ctx, player, drawPlayer) {
               rect(x + 3, y + 10, w - 6, 1, '#d3b89a');
 
               // Espresso machine
+              if(!drawCompanyRoomSprite(
+                ctx,'appliance',x+5,y,35,32
+              )){
               rect(x + 5, y, 35, 32, '#35464b');
               rect(x + 7, y + 2, 31, 28, '#a3b3b5');
               rect(x + 8, y + 3, 29, 1, '#e0e8e5');
@@ -417,6 +429,9 @@ export function drawLounge(ctx, player, drawPlayer) {
 
               for (let i = 0; i < 7; i++) {
                 rect(x + 11 + i * 3, y + 30, 1, 1, '#354b52');
+              }
+
+
               }
 
               // Stacked paper cups
@@ -444,6 +459,10 @@ export function drawLounge(ctx, player, drawPlayer) {
             }
 
             case 'plant':
+              if(drawCompanyRoomSprite(
+                ctx,'plant',x-2,y-22,32,46
+              ))break;
+
               rect(x + 5, y + 8, 18, 16, '#88775e');
               rect(x + 7, y + 10, 14, 13, '#b9aa8e');
               rect(x + 8, y + 11, 2, 11, '#dfd0b2');

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  OUTSIDE_OBSTACLES,
   HQ_OFFSET_X, HQ_OFFSET_Y,
   OUTSIDE_SPAWN,
   OUTSIDE_DOORS,
@@ -45,7 +46,15 @@ test('Lobby return spawn is safe', () => {
 });
 
 test('Company building blocks movement', () => {
-  assert.equal(checkOutsideCollision(200+HQ_OFFSET_X,30+HQ_OFFSET_Y), true);
+  const b=OUTSIDE_OBSTACLES.find(o=>o.id==='COMPANY');
+  assert.ok(b);
+  assert.equal(
+    checkOutsideCollision(
+      b.x+b.width/2-16,
+      b.y+b.height/2-44
+    ),
+    true
+  );
 });
 
 test('Outdoor forecourt is walkable', () => {
@@ -74,7 +83,7 @@ test('Lobby has outdoor exit', () => {
 test('Outside entrance is registered', () => {
   assert.deepEqual(
     getDoors('outside').map(d=>d.destination).sort(),
-    ['cafe','home','lobby']
+    ['cafe','finance','gallery','home','hotel','lobby','market','plaza','restaurant','shops','tower-lobby']
   );
   for(const door of getDoors('outside')){
     assert.ok(isValidDoor(door));
@@ -83,7 +92,10 @@ test('Outside entrance is registered', () => {
 });
 
 test('Company entrance is approachable', () => {
-  const player = { x:304+HQ_OFFSET_X, y:76+HQ_OFFSET_Y };
+  const player = {
+    x:OUTSIDE_DOORS[0].interactionX-16,
+    y:OUTSIDE_DOORS[0].interactionY-36
+  };
 
   assert.equal(
     checkOutsideCollision(player.x,player.y),

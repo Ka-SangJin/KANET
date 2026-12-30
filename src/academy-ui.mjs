@@ -1,10 +1,12 @@
+import {createSwitchingUI} from './switching-ui.mjs';
 import {
   COURSES,QUESTION_IDS,createQuestion,
   createPractice,createAcademyStore,createMockExam,getAcademyLesson,createTypedMockExam,getMissionStudyPlan,WIRE_COLORS
 } from './academy-system.mjs';
 import {createPracticalUI} from './practical-ui.mjs';
+import {createCertificationUI} from './certification-ui.mjs';
 
-export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>null}) {
+export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>null,onCareerReward=()=>{}}) {
   const store=createAcademyStore(localStorage);
 
   const dialog=document.createElement('dialog');
@@ -116,9 +118,41 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
     return b;
   }
 
+  const switchingUI=createSwitchingUI({
+    content,
+    storage:localStorage,
+    onHome:()=>home()
+  });
+
   const practicalUI=createPracticalUI({content,legacyStore:store,storage:localStorage,onHome:()=>home()});
 
+  const certUI=createCertificationUI({
+    content,
+    storage:localStorage,
+    legacyStore:store,
+    onNetwork:()=>home(),
+    onCareerReward,
+    getMissionPlan:()=>getMissionStudyPlan(getMission()),
+
+    getNetworkAreas:()=>COURSES.map(course=>{
+      const ids=QUESTION_IDS.filter(id=>
+        createQuestion(id).category===course.id
+      );
+
+      const records=ids.map(id=>store.get(id));
+
+      return {
+        name:course.name,
+        total:ids.length,
+        completed:records.filter(r=>r.correct>0).length,
+        attempts:records.reduce((n,r)=>n+r.attempts,0),
+        correct:records.reduce((n,r)=>n+r.correct,0)
+      };
+    })
+  });
+
   function home(wrongOnly=false){
+    certUI.reset();
     practicalUI.reset();
     stopTimer();
     exam=null;
@@ -132,6 +166,9 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
     action('전체 문제',()=>home());
     action('오답노트',()=>home(true));
     action('실기 실습실 / 통합시험',()=>practicalUI.open());
+
+    action('통합 자격증 학습센터',()=>certUI.open());
+    action('스위치 / VLAN / DHCP 실습실',()=>switchingUI.open());
 
     const examMode=add('select','');
 
@@ -496,6 +533,10 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
       const correct=practice.grade();
       const saved=store.record(id,correct);
 
+      if(saved){
+        certUI.recordNetworkStudy(id);
+      }
+
       submit.disabled=true;
       input.disabled=true;
       enter.disabled=true;
@@ -553,6 +594,7 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
     if(exam&&!confirm('모의시험을 종료하시겠습니까?')) return;
 
     if(!practicalUI.close()) return;
+    if(!certUI.close()) return;
     stopTimer();
     exam=null;
     dialog.close();

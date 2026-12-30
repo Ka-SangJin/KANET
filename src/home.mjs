@@ -1,4 +1,15 @@
 import {CITY_BUILDINGS} from './city-world.mjs';
+import {
+  HOME_WIDTH,HOME_HEIGHT,HOME_ROOM,HOME_LAYOUT_VERSION,
+  HOME_LAYOUT,HOME_WALLS,getHomeCamera,
+  drawHomeArchitecture,drawHomeWall
+} from './home-layout.mjs';
+
+export {
+  HOME_WIDTH,HOME_HEIGHT,HOME_ROOM,
+  HOME_LAYOUT_VERSION,getHomeCamera
+};
+import {drawHomeFurnitureArt} from './home-art.mjs';
 
 const building=CITY_BUILDINGS.find(b=>b.id==='home');
 
@@ -6,7 +17,7 @@ const center=building.x+building.width/2;
 const bottom=building.y+building.height;
 
 export const HOME_SPAWN=Object.freeze({
-  x:304,y:236,direction:'up'
+  x:624,y:612,direction:'up'
 });
 
 export const HOME_RETURN_SPAWN=Object.freeze({
@@ -33,48 +44,29 @@ export const HOME_DOORS=Object.freeze([
     id:'home-outside',
     mapId:'home',
     destination:'outside',
-    x:288,y:320,
+    x:608,y:668,
     width:64,height:20,
-    interactionX:320,
-    interactionY:326,
+    interactionX:640,
+    interactionY:674,
     range:36
   })
 ]);
 
-export const HOME_FURNITURE=Object.freeze([
-  ['bed',64,64,96,76],
-  ['wardrobe',196,52,68,32],
-  ['desk',192,110,82,36],
-  ['sofa',352,58,128,36],
-  ['coffee-table',390,120,82,32],
-  ['tv',538,54,58,30],
-  ['kitchen',48,202,138,36],
-  ['fridge',48,258,40,52],
-  ['dining-table',148,262,68,38],
-  ['sink',486,204,54,34],
-  ['shower',550,212,46,64],
-  ['toilet',482,278,34,42]
-].map(([id,x,y,width,height])=>
-  Object.freeze({id,x,y,width,height})
-));
+export const HOME_FURNITURE=Object.freeze(
+  HOME_LAYOUT.map(([id,x,y,width,height])=>
+    Object.freeze({id,x,y,width,height})
+  )
+);
 
-const walls=Object.freeze([
-  [306,44,10,126],
-  [32,174,142,8],
-  [236,174,70,8],
-  [334,174,82,8],
-  [480,174,128,8]
-].map(([x,y,width,height])=>
-  Object.freeze({x,y,width,height})
-));
+const walls=HOME_WALLS;
 
 export function checkHomeCollision(x,y){
 
   if(
     !Number.isFinite(x)||
     !Number.isFinite(y)||
-    x<32||x+32>608||
-    y<44||y+48>340
+    x<HOME_ROOM.x||x+32>HOME_ROOM.x+HOME_ROOM.width||
+    y<HOME_ROOM.y+24||y+48>HOME_ROOM.y+HOME_ROOM.height
   ) return true;
 
   return [...walls,...HOME_FURNITURE].some(o=>
@@ -83,6 +75,15 @@ export function checkHomeCollision(x,y){
     y+40<o.y+o.height&&
     y+48>o.y
   );
+}
+
+export function restoreHomePosition(position,version){
+  if(version!==HOME_LAYOUT_VERSION||
+     !position||
+     checkHomeCollision(position.x,position.y)){
+    return {...HOME_SPAWN};
+  }
+  return {...position};
 }
 
 export function isNearHomeBed(mapId,player){
@@ -123,62 +124,7 @@ export function drawHome(ctx,player,drawPlayer,decor={}){
 
   try{
 
-    r(0,0,640,360,'#172735');
-    r(32,20,576,320,'#cdb795');
-    r(32,20,576,24,'#83979b');
-
-    // Wooden floor.
-    for(let y=44;y<340;y+=16){
-
-      r(32,y,576,1,'#b3a080');
-
-      for(let x=32+(y%32===12?0:24);x<608;x+=48){
-        r(x,y,1,Math.min(16,340-y),'#b4a080');
-      }
-    }
-
-    // Kitchen and bathroom tiles.
-    r(32,182,242,158,'#d6d9cc');
-    r(454,182,154,158,'#c2d4d5');
-
-    for(let y=182;y<340;y+=16){
-
-      r(32,y,242,1,'#a8b9b0');
-      r(454,y,154,1,'#9cb6bb');
-
-      for(let x=32;x<274;x+=16){
-        r(x,y,1,Math.min(16,340-y),'#a8b9b0');
-      }
-
-      for(let x=454;x<608;x+=16){
-        r(x,y,1,Math.min(16,340-y),'#9cb6bb');
-      }
-    }
-
-    // Windows.
-    for(const x of [108,392,524]){
-      r(x,23,66,16,'#3a525e');
-      r(x+3,26,60,10,'#a8cfdc');
-      r(x+32,26,2,10,'#e0eef0');
-    }
-
-    label('BEDROOM',168,15);
-    label('LIVING ROOM',464,15);
-    label('KITCHEN',126,195);
-    label('BATHROOM',542,195);
-
-    // Entry.
-    r(288,322,64,18,'#47595f');
-    r(292,324,56,15,'#a7bac0');
-
-    for(const w of walls){
-      r(w.x,w.y,w.width,w.height,'#637578');
-      r(w.x,w.y,w.width,3,'#e7e8dc');
-    }
-
-    // Living room rug.
-    r(364,104,128,56,'#819991');
-    r(369,109,118,46,decor.rug||'#a3b5a1');
+    drawHomeArchitecture(ctx,player,decor);
 
     const layers=HOME_FURNITURE.map(o=>({
 
@@ -190,6 +136,7 @@ export function drawHome(ctx,player,drawPlayer,decor={}){
           id,x,y,width:w,height:h
         }=o;
 
+        if(drawHomeFurnitureArt(ctx,o,decor)) return;
         r(x,y,w,h,'#594b43');
         r(x+3,y+3,w-6,h-6,'#b69573');
 
@@ -244,6 +191,13 @@ export function drawHome(ctx,player,drawPlayer,decor={}){
         }
       }
     }));
+
+    for(const wall of walls){
+      layers.push({
+        depth:wall.y+wall.height,
+        draw:()=>drawHomeWall(ctx,wall)
+      });
+    }
 
     if(player&&typeof drawPlayer==='function'){
       layers.push({

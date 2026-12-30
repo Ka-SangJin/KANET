@@ -60,20 +60,21 @@ const noRoad=o=>assert.ok(
 test('Original city content preserved',()=>{
   assert.equal(CITY_WIDTH,1920);
   assert.equal(CITY_HEIGHT,1080);
-  assert.equal(CITY_BUILDINGS.length,9);
+  assert.equal(CITY_BUILDINGS.length, 10);
   assert.equal(CITY_TREES.length,15);
   assert.equal(CITY_DECORATIONS.length,46);
 
   assert.equal(
-    new Set(CITY_BUILDINGS.map(b=>b.id)).size,9
+    new Set(CITY_BUILDINGS.map(b=>b.id)).size,10
   );
 
   const cafe=CITY_BUILDINGS.find(b=>b.id==='cafe');
 
-  assert.deepEqual(
-    [cafe.x,cafe.y,cafe.width,cafe.height],
-    [420,500,218,118]
-  );
+  assert.equal(cafe.x+cafe.width/2,529);
+  assert.equal(cafe.y+cafe.height,618);
+  assert.ok(cafe.height>=118);
+  assert.equal(cafe.width,184);
+  assert.equal(cafe.height,148);
 
   assert.ok(
     OUTSIDE_DOORS.some(d=>d.destination==='lobby')
@@ -137,8 +138,8 @@ test('Building and tree graphics clear of roads',()=>{
   assert.ok(count>1000);
 });
 
-test('Nine accessible building entrances',()=>{
-  assert.equal(CITY_WALKWAYS.length,9);
+test('Ten accessible building entrances',()=>{
+  assert.equal(CITY_WALKWAYS.length, 10);
 
   for(const p of CITY_WALKWAYS){
     const b=CITY_BUILDINGS.find(b=>b.id===p.id);

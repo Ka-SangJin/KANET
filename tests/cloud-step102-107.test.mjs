@@ -25,7 +25,18 @@ const entries={
  'router-academy-reviews-v1':JSON.stringify({version:1,records:[{id:'review-1'}]}),
  'router-academy-practice-v1':JSON.stringify({version:1,xp:0,completed:[],labs:{}}),
  'kanet-academy-v1':JSON.stringify({enable:{attempts:2,correct:1,lastCorrect:true}}),
- 'kanet-practical-history-v1':JSON.stringify([{sessionId:'exam-test',score:90}])
+ 'kanet-practical-history-v1':JSON.stringify([{sessionId:'exam-test',score:90}]),
+ 'kanet-certification-v1':JSON.stringify({
+   records:{
+     'ip-05':{
+       attempts:1,
+       correct:1,
+       lastCorrect:true
+     }
+   },
+   history:[],
+   earned:{}
+ })
 };
 function memory(initial={},fault=null){
  const data=new Map(Object.entries(initial));return {
@@ -72,12 +83,12 @@ function makeStore(redis=fakeRedis(),scope='local'){
 }
 const tokenHash=hashArchiveToken('a'.repeat(64));
 
-test('Nine exact game keys collected; unrelated browser data never collected',()=>{
+test('Ten exact game keys collected; unrelated browser data never collected',()=>{
  const storage=memory({...entries,'secret-api-key':'NEVER','router-academy-unknown':'NEVER'});
  const result=captureSnapshot(storage,()=>1);
- assert.equal(result.schemaVersion,CLOUD_SCHEMA_VERSION);assert.equal(Object.keys(result.entries).length,9);
+ assert.equal(result.schemaVersion,CLOUD_SCHEMA_VERSION);assert.equal(Object.keys(result.entries).length,10);
  assert.equal(JSON.stringify(result).includes('NEVER'),false);assert.deepEqual(result.entries,entries);
- assert.deepEqual(summarizeSnapshot(result),{createdAt:1,nickname:'테스트',day:7,xp:1000,missions:1,reviews:1,academy:1,examHistory:1,entries:9});
+ assert.deepEqual(summarizeSnapshot(result),{createdAt:1,nickname:'테스트',day:7,xp:1000,missions:1,reviews:1,academy:1,examHistory:1,entries:10});
 });
 test('Schema v1 migration keeps missing keys untouched and explicit null',()=>{
  const older={schemaVersion:1,savedAt:123,storage:{'router-academy-profile':profile,'router-academy-reviews-v1':null}};
@@ -331,4 +342,60 @@ test('Title cloud UI: explicit encryption, no local overwrite without confirmati
   globalThis.document=oldDocument;globalThis.confirm=oldConfirm;
   if(navDesc)Object.defineProperty(globalThis,'navigator',navDesc);else delete globalThis.navigator;
  }
+});
+
+test('Older cloud snapshot preserves certification progress',()=>{
+  const local=memory(entries);
+
+  const older={
+    schemaVersion:2,
+    createdAt:123,
+    entries:{
+      'router-academy-profile':profile
+    }
+  };
+
+  restoreSnapshot(local,older);
+
+  assert.equal(
+    local.getItem('kanet-certification-v1'),
+    entries['kanet-certification-v1']
+  );
+});
+
+test('Explicit null removes certification progress',()=>{
+  const local=memory(entries);
+
+  restoreSnapshot(local,{
+    schemaVersion:2,
+    createdAt:123,
+    entries:{
+      'router-academy-profile':profile,
+      'kanet-certification-v1':null
+    }
+  });
+
+  assert.equal(local.getItem('kanet-certification-v1'),null);
+  assert.equal(local.getItem('kanet-academy-v1'),entries['kanet-academy-v1']);
+});
+
+test('Cloud rejects invalid certification records',()=>{
+  assert.throws(()=>validateSnapshot({
+    schemaVersion:2,
+    createdAt:123,
+    entries:{
+      'router-academy-profile':profile,
+      'kanet-certification-v1':JSON.stringify({
+        records:{
+          'invalid-question':{
+            attempts:1,
+            correct:5,
+            lastCorrect:true
+          }
+        },
+        history:[],
+        earned:{}
+      })
+    }
+  }));
 });

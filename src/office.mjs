@@ -1,19 +1,127 @@
+
+import {
+  COMMUNITY_MAPS,COMMUNITY_SPAWN,
+  isCommunityMap,checkCommunityCollision,
+  getCommunityReturnSpawn,drawCommunity
+} from './community.mjs';
+
+import {
+  TOWER_MAP_IDS,TOWER_SPAWN,
+  isTowerMap,drawTower,
+  checkTowerCollision,getTowerTravelSpawn,
+  getTowerStation,canUseTowerTerminal,
+  canReportTowerQuest
+} from './tower.mjs';
+
+import {
+  getClientQuest,isTrainingCompleted as clientTrainingCompleted
+} from './quest.mjs';
+
+function nearbyTowerStation(){
+  if(!canInteractWithDoor(getDoorInteractionState()))
+    return null;
+
+  return getTowerStation(
+    officeMapManager.getCurrentMapId(),player
+  );
+}
+
+function interactTower(){
+  const station=nearbyTowerStation();
+
+  if(!station)return false;
+
+  if(station.id==='reception'){
+    showDoorNotice('고객사 네트워크 담당자는 사무실에 있습니다.');
+    return true;
+  }
+
+  if(station.id==='client'){
+    if(!clientTrainingCompleted()){
+      showDoorNotice('본사 교육 업무 6개를 먼저 완료해 주세요.');
+      return true;
+    }
+
+    if(activeQuest){
+      syncActiveQuest();
+
+      if(activeQuest?.clientId==='sky-tower'){
+        if(activeQuest.stage===1){
+          reportQuest();
+        }else{
+          showDoorNotice('고객사 서버실에서 네트워크를 복구해 주세요.');
+        }
+      }else{
+        showDoorNotice('현재 수행 중인 본사 업무를 먼저 완료해 주세요.');
+      }
+
+      return true;
+    }
+
+    const quest=getClientQuest();
+
+    if(quest)showQuest(quest);
+    else showDoorNotice('현재 받을 수 있는 고객사 업무가 없습니다.');
+
+    return true;
+  }
+
+  if(station.id==='terminal'){
+    if(canUseTowerTerminal(
+      officeMapManager.getCurrentMapId(),player,activeQuest
+    )){
+      openComputer('tower');
+    }else{
+      showDoorNotice('고객사 업무를 수락한 후 콘솔을 사용해 주세요.');
+    }
+
+    return true;
+  }
+
+  return false;
+}
+
+import {
+  HOTEL_SPAWN,HOTEL_ROOM_SPAWN,
+  HOTEL_LOBBY_RETURN,drawHotel,
+  getHotelReturnSpawn,checkHotelCollision,
+  hasHotelBooking
+} from './hotel.mjs';
+import {
+  FINANCE_SPAWN,drawFinance,
+  getFinanceReturnSpawn,checkFinanceCollision
+} from './finance.mjs';
+import {
+  RESTAURANT_SPAWN,
+  createRestaurantSession,
+  drawRestaurant,
+  checkRestaurantCollision,
+  getRestaurantReturnSpawn
+} from './restaurant.mjs';
+import {
+  SHOP_SPAWN,
+  drawShop,
+  checkShopCollision,
+  getShopReturnSpawn
+} from './shop-world.mjs';
 import {
   OFFICE_WIDTH,OFFICE_HEIGHT,OFFICE_ROOM,
   OFFICE_ENTRY,OFFICE_ZONES,OFFICE_DESKS,
   OFFICE_PLANTS,OFFICE_SERVERS,OFFICE_FIXTURES,
   getOfficeCamera,getOfficeObstacles,
   isOfficeBlocked,drawExpandedOfficeFloor,
-  drawOfficeFixture
+  drawOfficeFixture,drawCompanyFurniture,drawCompanyWallDetails,drawDetailedWorkstation
 } from './office-expansion.mjs';
 
 function getWorldCamera() {
+  if(isHomeMap()) return getHomeCamera(player);
   if(isOutdoorMap()) return getCityCamera(player);
   if(!isOutsideOfficeMap()) return getOfficeCamera(player);
   return {x:0,y:0};
 }
 
 function getMovementRoom() {
+  if(isHomeMap()) return HOME_ROOM;
   return isOutsideOfficeMap()
     ?{x:32,y:20,width:576,height:320}
     :OFFICE_ROOM;
@@ -75,8 +183,8 @@ function requestWarp(destination) {
       const spawn=findWarpSpawn(
         getCurrentMapSafeSpawn(),
         checkCollision,
-        destination==='outside'?CITY_WIDTH:destination==='office'?OFFICE_WIDTH:640,
-        destination==='outside'?CITY_HEIGHT:destination==='office'?OFFICE_HEIGHT:360
+        destination==='outside'?CITY_WIDTH:destination==='office'?OFFICE_WIDTH:destination==='home'?HOME_WIDTH:640,
+        destination==='outside'?CITY_HEIGHT:destination==='office'?OFFICE_HEIGHT:destination==='home'?HOME_HEIGHT:360
       );
 
       if(!spawn) return false;
@@ -111,6 +219,10 @@ function nearbyAcademyDesk(){
 }
 
 const academyUI=installAcademy({
+  onCareerReward:()=>{
+    loadCareer();
+    drawHUD();
+  },
   getMission:()=>activeQuest,
   atDesk:()=>Boolean(nearbyAcademyDesk())||
     getLifeStation(
@@ -220,6 +332,8 @@ import { createConditionStore } from './condition-system.mjs';
 import {
   HOME_SPAWN,
   HOME_RETURN_SPAWN,
+  HOME_WIDTH,HOME_HEIGHT,HOME_ROOM,HOME_LAYOUT_VERSION,
+  getHomeCamera,restoreHomePosition,
   checkHomeCollision,
   drawHome,
   isNearHomeBed
@@ -232,6 +346,7 @@ import {
 
 import {
   createLifeStore,
+  getMarketDepartment,
   getLifeStation,
   getLifeAvatar,
   getHomeDecor,
@@ -418,6 +533,8 @@ import {
 
 const officeMapManager = createMapManager({
   availableMaps: [
+    ...TOWER_MAP_IDS,
+    ...COMMUNITY_MAPS,
     'office',
     'hallway',
     'server-room',
@@ -429,7 +546,9 @@ const officeMapManager = createMapManager({
     'ceo-office',
     'outside',
     'cafe',
-    'home'
+    'home',
+    'market',
+    'shops' , 'restaurant', 'finance', 'hotel', 'hotel-room'
   ]
 });
 
@@ -606,6 +725,7 @@ function drawWalls() {
   rect(x - 3, y, 3, height, '#263d50');
   rect(x + width, y, 3, height, '#263d50');
   rect(x - 3, y + height, width + 6, 3, '#263d50');
+  drawCompanyWallDetails(ctx);
 }
 
 // 서버실 입구
@@ -634,6 +754,7 @@ function drawDoor() {
 
 // 사무용 책상
 function drawDesk(x, y) {
+  if(drawCompanyFurniture(ctx,'desk',x,y,96,48))return;
   drawDeskHD(ctx, x, y);
 }
 
@@ -644,6 +765,7 @@ function drawComputer(x, y) {
 
 // 사무용 의자
 function drawChair(x, y) {
+  if(drawCompanyFurniture(ctx,'chair',x,y,28,26))return;
   drawChairHD(ctx, x, y);
 }
 
@@ -659,11 +781,13 @@ function drawPaper(x, y) {
 
 // 화분
 function drawPlant(x, y) {
+  if(drawCompanyFurniture(ctx,'plant',x,y,22,29))return;
   drawPlantHD(ctx, x, y);
 }
 
 // 서버 랙
 function drawServer(x, y) {
+  if(drawCompanyFurniture(ctx,'server',x,y,32,44))return;
   drawServerHD(ctx, x, y);
 }
 
@@ -685,13 +809,21 @@ function drawFurniture() {
     objects.push({
       depth: y + 48,
       draw: () => {
-        drawDesk(x, y);
-        drawComputer(x + 12, y - 5);
+        const detailed=drawDetailedWorkstation(
+          ctx,desk,i,
+          ()=>drawDesk(x,y)
+        );
 
-        if (i % 2 === 0) {
-          drawCup(x + 73, y + 15);
-        } else {
-          drawPaper(x + 65, y + 8);
+        // Preserve original artwork fallback.
+        if(!detailed){
+          drawDesk(x,y);
+          drawComputer(x+12,y-5);
+
+          if(i%2===0){
+            drawCup(x+73,y+15);
+          }else{
+            drawPaper(x+65,y+8);
+          }
         }
         drawWorkspaceUpgrade(ctx,desk,career.xp);
       }
@@ -831,6 +963,22 @@ function render() {
     );
   }
 
+  if(isCommunityMap(officeMapManager.getCurrentMapId())){
+    drawCommunity(
+      ctx,officeMapManager.getCurrentMapId(),
+      player,()=>drawRoomCharacters(),gameTime
+    );
+    return;
+  }
+
+  if(isTowerMap(officeMapManager.getCurrentMapId())){
+    drawTower(
+      ctx,officeMapManager.getCurrentMapId(),
+      player,()=>drawRoomCharacters(),activeQuest
+    );
+    return;
+  }
+
   if (isOutsideOfficeMap()) {
     const drawCurrentRoom = isServerRoomMap()
       ? (context, character, drawPlayer) => {
@@ -869,8 +1017,36 @@ function render() {
                           drawPlayer,
                           getHomeDecor(lifeStore.serialize())
                         )
+                      : ['hotel','hotel-room'].includes(officeMapManager.getCurrentMapId())
+                      ? (context,character,drawPlayer)=>
+                        drawHotel(
+                          context,officeMapManager.getCurrentMapId(),
+                          character,drawPlayer,
+                          hasHotelBooking(lifeStore.serialize(),gameTime)
+                        )
+                      : officeMapManager.getCurrentMapId()==='finance'
+                      ? (context,character,drawPlayer)=>
+                        drawFinance(context,character,drawPlayer,gameTime.hour)
+                      : officeMapManager.getCurrentMapId()==='restaurant'
+                      ? (context,character,drawPlayer)=>
+                        drawRestaurant(
+                          context,character,drawPlayer,
+                          restaurantSession.view(
+                            'restaurant',character,gameTime,
+                            performance.now(),
+                            getLifeAvatar(
+                              avatars[player.avatar]||avatars[0],
+                              lifeStore.serialize()
+                            )
+                          )
+                        )
                       : isCafeMap()
                       ? drawCafe
+                      : ['market','shops'].includes(officeMapManager.getCurrentMapId())
+                      ? (context,character,drawPlayer)=>drawShop(
+                          context,officeMapManager.getCurrentMapId(),
+                          character,drawPlayer
+                        )
                       : drawHallway;
 
     if (isOutdoorMap()) {
@@ -889,6 +1065,31 @@ function render() {
       } finally {
         ctx.restore();
       }
+
+      return;
+    }
+
+    if(isHomeMap()){
+      const camera=getHomeCamera(player);
+      ctx.save();
+
+      try{
+        ctx.translate(-camera.x,-camera.y);
+        drawCurrentRoom(ctx,player,()=>drawRoomCharacters());
+      }finally{
+        ctx.restore();
+      }
+
+      return;
+    }
+
+    if (isCafeteriaMap() || isRestroomMap()) {
+      drawCurrentRoom(
+        ctx,
+        player,
+        null,
+        drawRoomCharacters(true)
+      );
 
       return;
     }
@@ -1200,6 +1401,30 @@ function checkMovementCollision(x,y) {
 
 
 function checkCollision(x,y) {
+  if(isCommunityMap(officeMapManager.getCurrentMapId())){
+    return checkCommunityCollision(
+      officeMapManager.getCurrentMapId(),x,y
+    );
+  }
+
+  if(isTowerMap(officeMapManager.getCurrentMapId())){
+    return checkTowerCollision(
+      officeMapManager.getCurrentMapId(),x,y
+    );
+  }
+
+  if(['hotel','hotel-room'].includes(officeMapManager.getCurrentMapId())){
+    return checkHotelCollision(officeMapManager.getCurrentMapId(),x,y);
+  }
+  if(officeMapManager.getCurrentMapId()==='finance'){
+    return checkFinanceCollision(x,y);
+  }
+  if(officeMapManager.getCurrentMapId()==='restaurant'){
+    return checkRestaurantCollision(x,y);
+  }
+  if(['market','shops'].includes(officeMapManager.getCurrentMapId())){
+    return checkShopCollision(officeMapManager.getCurrentMapId(),x,y);
+  }
   if(isHomeMap()) return checkHomeCollision(x,y);
   if(!isOutsideOfficeMap()&&isOfficeBlocked(x,y)) {
     return true;
@@ -1282,6 +1507,12 @@ function checkCollision(x,y) {
 }
 
 function updatePlayer(dt, impactDt = dt) {
+  restaurantSession.sync(
+    titleScreen.hidden
+      ?officeMapManager.getCurrentMapId()
+      :'office',
+    player
+  );
   if(titleScreen.hidden) {
     warpStore.visit(
       officeMapManager.getCurrentMapId()
@@ -1730,11 +1961,19 @@ const restroomStore = createRestroomStore();
 const economyStore = createEconomyStore();
 
 const lifeStore=createLifeStore();
+const restaurantSession=createRestaurantSession();
 
 const lifeUI=installLifeUI({
 
   getStation:()=>getLifeStation(
-    officeMapManager.getCurrentMapId(),player
+    officeMapManager.getCurrentMapId(),player,{allowOutdoor:false}
+  )??restaurantSession.station(
+    officeMapManager.getCurrentMapId(),player,gameTime
+  ),
+
+  getRestaurantSeating:()=>restaurantSession.view(
+    officeMapManager.getCurrentMapId(),player,
+    gameTime,performance.now()
   ),
 
   canOpen:()=>canOpenWarp()&&
@@ -1746,6 +1985,10 @@ const lifeUI=installLifeUI({
     !getNearbyOfficeDoor(),
 
   getState:()=>lifeStore.serialize(),
+  getDepartment:()=>getMarketDepartment(
+    officeMapManager.getCurrentMapId(),player
+  ),
+  getAvatar:()=>avatars[player.avatar]||avatars[0],
 
   getTime:()=>gameTime,
 
@@ -1762,7 +2005,26 @@ const lifeUI=installLifeUI({
 
   onAction(action,id){
 
+    const mapId=officeMapManager.getCurrentMapId();
+
+    if(action==='restaurantSit'){
+      if(restaurantSession.station(mapId,player,gameTime)!=='restaurant-seat')
+        return {success:false,reason:'seat-unavailable'};
+
+      return restaurantSession.sit(
+        mapId,player,gameTime,performance.now()
+      );
+    }
+
+    if(action==='restaurantStand'){
+      if(mapId!=='restaurant')
+        return {success:false,reason:'wrong-location'};
+
+      return restaurantSession.stand();
+    }
+
     const result=performLifeAction({
+      allowOutdoor:false,
 
       action,
       id,
@@ -1775,6 +2037,10 @@ const lifeUI=installLifeUI({
       conditionStore,
       save:saveOffice
     });
+
+    if(action==='dine'&&result.success&&mapId==='restaurant'){
+      restaurantSession.recordMeal(result.item.id);
+    }
 
     drawHUD();
     updateConditionHUD();
@@ -4726,6 +4992,12 @@ let nearbyComputer = null;
 let isComputerOpen = false;
 
 function updateComputerInteraction() {
+  if(activeQuest?.clientId==='sky-tower'){
+    nearbyComputer=null;
+    computerInteraction.hidden=true;
+    return;
+  }
+
   if(academyUI.isOpen()){
     nearbyComputer=null;
     computerInteraction.hidden=true;
@@ -4777,6 +5049,8 @@ function updateComputerInteraction() {
 }
 
 function canOpenRackCLI(report) {
+  if(activeQuest?.clientId==='sky-tower')return false;
+
   if (
     report?.id !== 'RACK-01' ||
     !report.liveAvailable ||
@@ -4796,10 +5070,21 @@ function canOpenRackCLI(report) {
 }
 
 function openComputer(source = 'office') {
+  const fromTower=source==='tower';
+
+  if(fromTower){
+    if(!canUseTowerTerminal(
+      officeMapManager.getCurrentMapId(),player,activeQuest
+    ))return false;
+  }else if(activeQuest?.clientId==='sky-tower'){
+    showDoorNotice('고객사 서버실에서 작업해야 합니다.');
+    return false;
+  }
+
   const fromRack = source === 'rack';
 
   if (
-    (!fromRack && isOutsideOfficeMap()) ||
+    (!fromRack && !fromTower && isOutsideOfficeMap()) ||
     officeTransition.isActive() ||
     isComputerOpen
   ) {
@@ -4807,7 +5092,7 @@ function openComputer(source = 'office') {
   }
 
   if (
-    (!fromRack && !nearbyComputer) ||
+    (!fromRack && !fromTower && !nearbyComputer) ||
     !activeQuest
   ) {
     return false;
@@ -4974,6 +5259,14 @@ function grantDynamicXP(quest) {
 }
 
 function reportQuest() {
+  if(activeQuest?.clientId==='sky-tower'){
+    syncActiveQuest();
+
+    if(!canReportTowerQuest(
+      officeMapManager.getCurrentMapId(),player,activeQuest
+    ))return;
+  }
+
   if (!activeQuest) return;
 
   if (activeQuest.dynamic) {
@@ -5380,6 +5673,7 @@ function saveOffice() {
 
   const data = {
     map: officeMapManager.serialize(),
+    homeLayoutVersion: HOME_LAYOUT_VERSION,
     warp: warpStore.serialize(),
     nickname: playerProfile.nickname,
 
@@ -5465,7 +5759,9 @@ function loadOffice() {
     const validMap = restoredMap || saved.map == null;
 
     const position = validMap
-      ? saved.player
+      ? (isHomeMap()
+          ? restoreHomePosition(saved.player,saved.homeLayoutVersion)
+          : saved.player)
       : null;
 
     player.x = Number.isFinite(position?.x)
@@ -5525,6 +5821,16 @@ function loadOffice() {
 }
 
 function getCurrentMapSafeSpawn() {
+  if(isCommunityMap(officeMapManager.getCurrentMapId()))
+    return {...COMMUNITY_SPAWN};
+
+  if(isTowerMap(officeMapManager.getCurrentMapId())){
+    return {...TOWER_SPAWN};
+  }
+
+  if(['market','shops'].includes(officeMapManager.getCurrentMapId())){
+    return {...SHOP_SPAWN};
+  }
   const spawns = {
     office: OFFICE_ENTRY,
     hallway: HALLWAY_SPAWN,
@@ -5536,6 +5842,10 @@ function getCurrentMapSafeSpawn() {
     lobby: LOBBY_SPAWN,
     'ceo-office': CEO_OFFICE_SPAWN,
     cafe: CAFE_SPAWN,
+    restaurant: RESTAURANT_SPAWN,
+    finance: FINANCE_SPAWN,
+    hotel: HOTEL_SPAWN,
+    'hotel-room': HOTEL_ROOM_SPAWN,
     home: HOME_SPAWN,
     outside: OUTSIDE_SPAWN
   };
@@ -6006,6 +6316,12 @@ function updateDoorInteraction() {
   const door = getNearbyOfficeDoor();
 
   if (!door) {
+    const towerStation=nearbyTowerStation();
+
+    if(towerStation){
+      return renderActivityPrompt(panel,label,towerStation);
+    }
+
     const station = getNearbyActivityStation();
 
     if (station) {
@@ -6145,6 +6461,15 @@ function handleDoorInteraction(event) {
   const door = getNearbyOfficeDoor();
 
   if (!door) {
+    if(isTowerMap(officeMapManager.getCurrentMapId())){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if(!event.repeat)interactTower();
+
+      return;
+    }
+
 
     if(!event.repeat&&lifeUI.open()){
 
@@ -6352,6 +6677,14 @@ function stopPlayerForTransition() {
 // STEP 44-5에서 연결한다.
 
 function startMapTravel(destination, placePlayer, warp=false) {
+  if(
+    destination==='hotel-room'&&
+    !hasHotelBooking(lifeStore.serialize(),gameTime)
+  ){
+    showDoorNotice('프런트 데스크에서 먼저 객실을 예약해 주세요.');
+    return false;
+  }
+
   if (
     officeTransition.isActive() ||
     !canInteractWithDoor(getDoorInteractionState()) ||
@@ -6506,13 +6839,68 @@ function enterHallwayMap(destination, previousMap) {
 
   let spawn;
 
-  if(destination==='home'&&previousMap==='outside'){
+  if(isCommunityMap(destination)){
+    spawn={...COMMUNITY_SPAWN};
+
+  }else if(destination==='outside'&&isCommunityMap(previousMap)){
+    spawn=getCommunityReturnSpawn(
+      previousMap,checkOutsideCollision
+    );
+
+    if(!spawn)return false;
+
+  }else if(isTowerMap(destination)||isTowerMap(previousMap)){
+    spawn=getTowerTravelSpawn(
+      destination,previousMap,checkOutsideCollision
+    );
+
+    if(!spawn)return false;
+
+  }else if(destination==='home'&&previousMap==='outside'){
 
     spawn={...HOME_SPAWN};
 
   }else if(destination==='outside'&&previousMap==='home'){
 
     spawn={...HOME_RETURN_SPAWN};
+
+  }else if (
+    ['market','shops'].includes(destination)&&previousMap==='outside'
+  ){
+    spawn={...SHOP_SPAWN};
+
+  }else if(
+    destination==='outside'&&['market','shops'].includes(previousMap)
+  ){
+    spawn=getShopReturnSpawn(previousMap,checkOutsideCollision);
+    if(!spawn)return false;
+
+  }else if(destination==='hotel'&&previousMap==='outside'){
+    spawn={...HOTEL_SPAWN};
+
+  }else if(destination==='outside'&&previousMap==='hotel'){
+    spawn=getHotelReturnSpawn(checkOutsideCollision);
+    if(!spawn)return false;
+
+  }else if(destination==='hotel-room'&&previousMap==='hotel'){
+    spawn={...HOTEL_ROOM_SPAWN};
+
+  }else if(destination==='hotel'&&previousMap==='hotel-room'){
+    spawn={...HOTEL_LOBBY_RETURN};
+
+  }else if(destination==='finance'&&previousMap==='outside'){
+    spawn={...FINANCE_SPAWN};
+
+  }else if(destination==='outside'&&previousMap==='finance'){
+    spawn=getFinanceReturnSpawn(checkOutsideCollision);
+    if(!spawn)return false;
+
+  }else if(destination==='restaurant'&&previousMap==='outside'){
+    spawn={...RESTAURANT_SPAWN};
+
+  }else if(destination==='outside'&&previousMap==='restaurant'){
+    spawn=getRestaurantReturnSpawn(checkOutsideCollision);
+    if(!spawn)return false;
 
   }else if (
     destination === 'cafe' &&
@@ -7173,7 +7561,7 @@ function isLobbyMap() {
   return officeMapManager.getCurrentMapId() === 'lobby';
 }
 
-function drawRoomCharacters() {
+function drawRoomCharacters(collectOnly = false) {
   const characters = roomNPCStore
     .getNPCs(officeMapManager.getCurrentMapId())
     .map(npc => ({
@@ -7193,6 +7581,8 @@ function drawRoomCharacters() {
       player.walkFrame
     )
   });
+
+  if (collectOnly === true) return characters;
 
   characters.sort((a, b) => a.depth - b.depth);
 

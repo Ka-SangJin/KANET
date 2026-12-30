@@ -36,3 +36,5 @@ playwright/.cache/
 
 # Exclude local backups
 /backups/
+
+/private-art/

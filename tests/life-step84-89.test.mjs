@@ -1,3 +1,20 @@
+
+import {HOME_FURNITURE as HOME_FIXTURES} from '../src/home.mjs';
+
+function homeFixturePosition(id,fallback){
+  const mapping={
+    study:'desk',
+    fridge:'fridge',
+    wardrobe:'wardrobe',
+    decor:'coffee-table',
+    bills:'dining-table'
+  };
+  const o=HOME_FIXTURES.find(v=>v.id===mapping[id]);
+  return o?{
+    x:o.x+o.width/2-16,
+    y:o.y+o.height-32
+  }:fallback;
+}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -42,7 +59,9 @@ function place(id){
   return {
     mapId:['market','shops'].includes(id)
       ?'outside':'home',
-    player:{x,y}
+    player:['market','shops'].includes(id)
+      ?{x,y}
+      :homeFixturePosition(id,{x,y})
   };
 }
 

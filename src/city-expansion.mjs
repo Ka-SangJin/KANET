@@ -1,3 +1,7 @@
+import {
+    fillExteriorSurface,
+    drawExteriorProp
+  } from './city-art.mjs';
 export const CITY_AVENUES = Object.freeze([
   {id:'west',x:366,y:0,width:44,height:1080},
   {id:'central',x:1254,y:0,width:64,height:1080},
@@ -126,7 +130,7 @@ export function getExtendedSurface(x,y) {
   return null;
 }
 
-export function drawCityRoadNetwork(ctx) {
+export function drawCityRoadNetwork(ctx,camera) {
   ctx.save();
 
   try {
@@ -136,6 +140,7 @@ export function drawCityRoadNetwork(ctx) {
       rect(ctx,x-10,y,w+20,h,'#bdc7cb');
       rect(ctx,x-3,y,w+6,h,'#889399');
       rect(ctx,x,y,w,h,'#454c52');
+      fillExteriorSurface(ctx,'road',x,y,w,h,camera);
 
       rect(ctx,x+3,y,1,h,'#c8cfd1');
       rect(ctx,x+w-4,y,1,h,'#c8cfd1');
@@ -163,6 +168,9 @@ export function drawCityRoadNetwork(ctx) {
     // Intersection surfaces
     for(const j of CITY_JUNCTIONS) {
       rect(ctx,j.x-10,j.y,j.width+20,j.height,'#454c52');
+      fillExteriorSurface(
+        ctx,'road',j.x-10,j.y,j.width+20,j.height,camera
+      );
 
       for(const px of [j.x-25,j.x+j.width+5]) {
         for(let py=720;py<786;py+=9) {
@@ -191,7 +199,7 @@ export function drawCityRoadNetwork(ctx) {
   }
 }
 
-export function drawJunctionSignals(ctx,time=0) {
+export function drawJunctionSignals(ctx,time=0,only=null) {
   ctx.save();
 
   try {
@@ -204,6 +212,7 @@ export function drawJunctionSignals(ctx,time=0) {
         [j.x+j.width+12,704,signal.vertical],
         [j.x-15,805,signal.vertical]
       ]) {
+        if(only&&(only.x!==x||only.y!==y))continue;
         rect(ctx,x-4,y,10,5,'#7b8b94');
         rect(ctx,x,y-38,3,40,'#43545e');
         rect(ctx,x-5,y-57,13,30,'#26343d');
@@ -236,6 +245,7 @@ export function getDecorationLayers(ctx,camera,hour=12) {
 
     draw() {
       const {x,y,width:w,height:h,type}=o;
+      if(drawExteriorProp(ctx,o,type))return;
 
       if(type==='light') {
         rect(ctx,x,y,w,h,'#79868c');
@@ -393,4 +403,16 @@ export function drawCityNight(ctx,camera,hour){
   } finally {
     ctx.restore();
   }
+}
+
+export function getJunctionSignalLayers(ctx,time=0){
+  return CITY_JUNCTIONS.flatMap(j=>[
+    [j.x-15,704],
+    [j.x+j.width+12,805],
+    [j.x+j.width+12,704],
+    [j.x-15,805]
+  ].map(([x,y])=>({
+    depth:y+5,
+    draw:()=>drawJunctionSignals(ctx,time,{x,y})
+  })));
 }

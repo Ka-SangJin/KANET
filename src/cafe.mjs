@@ -73,10 +73,89 @@ export function checkCafeCollision(x,y) {
   );
 }
 
+const cafeArtCache=new Map();
+
+const CAFE_ART=Object.freeze({
+  cabinet:['shops','cafe-cabinet',2,6,29,14],
+  appliance:['shops','cafe-appliance',0,11,21,18],
+  desserts:['shops','cafe-desserts',0,13,32,17],
+  table:['shops','cafe-table',1,0,30,26],
+  chair:['shops','cafe-chair',2,1,12,22],
+  plant:['shops','cafe-plant',7,9,18,31],
+  sofa:['home','generic',96,176,32,26]
+});
+
+function cafeImage(folder,name){
+  if(typeof Image==='undefined'||
+     typeof location==='undefined'||
+     !['localhost','127.0.0.1'].includes(location.hostname)){
+    return null;
+  }
+
+  const key=folder+'/'+name;
+
+  if(!cafeArtCache.has(key)){
+    const image=new Image();
+    cafeArtCache.set(key,image);
+    image.src='./private-art/limezu/'+key+'.png';
+  }
+
+  const image=cafeArtCache.get(key);
+
+  return image.complete&&image.naturalWidth>0?image:null;
+}
+
+function cafeSprite(ctx,type,x,y,w,h){
+  const p=CAFE_ART[type];
+
+  if(!p)return false;
+
+  const image=cafeImage(p[0],p[1]);
+
+  if(!image)return false;
+
+  ctx.drawImage(
+    image,p[2],p[3],p[4],p[5],
+    Math.round(x),Math.round(y),
+    Math.round(w),Math.round(h)
+  );
+
+  return true;
+}
+
+function cafeFloor(ctx,x,y,w,h,col,row){
+  const image=cafeImage('shops','interior-floors');
+
+  if(!image)return;
+
+  ctx.save();
+
+  try{
+    ctx.beginPath();
+    ctx.rect(x,y,w,h);
+    ctx.clip();
+
+    for(let yy=0;yy<h;yy+=32){
+      for(let xx=0;xx<w;xx+=32){
+        ctx.drawImage(
+          image,
+          (col+Math.floor(xx/32)%3)*16,
+          (row+Math.floor(yy/32)%2)*16,
+          16,16,x+xx,y+yy,32,32
+        );
+      }
+    }
+  }finally{
+    ctx.restore();
+  }
+}
+
 export function drawCafe(ctx,player,drawPlayer) {
   ctx.save();
 
   try {
+    ctx.imageSmoothingEnabled=false;
+
     function r(x,y,w,h,color) {
       ctx.fillStyle=color;
       ctx.fillRect(x,y,w,h);
@@ -134,6 +213,17 @@ export function drawCafe(ctx,player,drawPlayer) {
       }
     }
 
+    cafeFloor(ctx,32,76,576,264,0,12);
+
+    // Tiled staff preparation zone.
+    r(48,76,272,84,'#abbab5');
+    cafeFloor(ctx,48,76,272,84,0,4);
+
+    r(48,160,272,3,'#8d7355');
+
+    // Main walkway remains unobstructed.
+    r(312,76,3,224,'rgba(92,66,42,.18)');
+
     // Wall panels
     r(32,20,576,56,'#d9c8ae');
     r(32,20,576,8,'#6b503d');
@@ -144,35 +234,50 @@ export function drawCafe(ctx,player,drawPlayer) {
 
     r(32,72,576,5,'#73533d');
 
-    // Menu boards
-    for(let i=0;i<3;i++) {
-      const x=68+i*78;
+    // Compact menu boards above the preparation cabinet.
+    for(let i=0;i<3;i++){
+      const x=66+i*80;
 
-      r(x,31,72,35,'#76543c');
-      r(x+3,34,66,29,'#35483c');
+      r(x,24,76,19,'#654b37');
+      r(x+2,26,72,15,'#35483c');
 
       text(
         ['COFFEE','LATTE','DESSERT'][i],
-        x+36,40,7,'#f0e6ce'
+        x+38,33,8,'#f0e6ce'
       );
-
-      for(let j=0;j<3;j++) {
-        r(x+8,47+j*5,30-j*3,1,'#d8d1b8');
-        r(x+51,47+j*5,10,1,'#e0c99a');
-      }
     }
 
-    // Cafe logo
-    r(338,30,246,32,'#654b37');
-    r(340,32,242,28,'#795b42');
+    // Window frames and cafe identity.
+    for(const x of [346,534]){
+      r(x,28,56,39,'#6f5139');
+      r(x+3,31,50,33,'#a7c7cb');
+      r(x+5,33,46,8,'#c6dce0');
+      r(x+27,31,3,33,'#ece0c8');
+      r(x+3,47,50,3,'#ece0c8');
+      r(x-2,65,60,4,'#9c7958');
+    }
 
-    text('ATELIER COFFEE',461,43,14,'#f4e8ce');
-    text('SPECIALTY COFFEE',461,55,6,'#d6c5a8');
+    r(410,32,116,26,'#654b37');
+    r(412,34,112,22,'#455b4e');
 
-    // Lounge carpet
-    r(414,134,180,122,'#756f59');
-    r(418,138,172,114,'#b3a78b');
-    r(422,142,164,106,'#c2b79c');
+    text('ATELIER COFFEE',468,45,10,'#f4e8ce');
+
+    function rug(x,y,w,h,outer,inner){
+      r(x+2,y+3,w,h,'rgba(43,37,29,.15)');
+      r(x,y,w,h,outer);
+      r(x+4,y+4,w-8,h-8,inner);
+      r(x+8,y+8,w-16,2,outer);
+      r(x+8,y+h-10,w-16,2,outer);
+    }
+
+    // Paired dining tables form one seating department.
+    rug(82,176,222,120,'#92765a','#c8b294');
+
+    // A continuous lounge area connects both sofas.
+    rug(414,82,180,230,'#607563','#a6b59a');
+
+    // Entrance mat.
+    rug(286,286,68,17,'#64786c','#91a398');
 
     // Entrance
     r(282,316,76,24,'#594a3c');
@@ -185,7 +290,37 @@ export function drawCafe(ctx,player,drawPlayer) {
     function drawFurniture(o) {
       const {x,y,width:w,height:h,type}=o;
 
-      r(x+3,y+4,w,h,'#34291e30');
+      // Contact shadow directly beneath furniture.
+      r(x+2,y+h-4,w+2,6,'#34291e30');
+
+      if(type==='sofa'&&cafeImage('home','generic')){
+        const half=w/2;
+
+        cafeSprite(ctx,'sofa',x,y+h-60,half,60);
+        cafeSprite(ctx,'sofa',x+half,y+h-60,half,60);
+
+        return;
+      }
+
+      if(type==='table'&&
+         cafeSprite(ctx,'table',x+2,y+h-48,w-4,48)){
+        cup(x+13,y+2);
+
+        r(x+w-24,y+3,12,9,'#e6ddca');
+        r(x+w-22,y+5,8,1,'#9e8b72');
+
+        return;
+      }
+
+      if(type==='chair'&&
+         cafeSprite(ctx,'chair',x+2,y+h-44,w-4,44)){
+        return;
+      }
+
+      if(type==='plant'&&
+         cafeSprite(ctx,'plant',x-4,y+h-54,w+8,54)){
+        return;
+      }
 
       if(type==='cabinet') {
         r(x,y,w,h,'#725039');
@@ -193,6 +328,17 @@ export function drawCafe(ctx,player,drawPlayer) {
         for(let i=0;i<6;i++) {
           r(x+3+i*39,y+3,36,h-6,'#9d7652');
           r(x+19+i*39,y+10,6,2,'#d8c2a0');
+        }
+
+        // Real cabinet artwork over the wooden base.
+        for(let i=0;i<6;i++){
+          const left=Math.round(w*i/6);
+          const right=Math.round(w*(i+1)/6);
+
+          cafeSprite(
+            ctx,'cabinet',
+            x+left,y,right-left,h
+          );
         }
 
       } else if(type==='counter') {
@@ -203,6 +349,20 @@ export function drawCafe(ctx,player,drawPlayer) {
         for(let i=0;i<w;i+=16) {
           r(x+i,y+33,1,12,'#684b36');
         }
+
+        // Continuous wooden counter front.
+        for(let i=0;i<6;i++){
+          const left=Math.round(w*i/6);
+          const right=Math.round(w*(i+1)/6);
+
+          cafeSprite(
+            ctx,'cabinet',
+            x+left,y+23,right-left,h-23
+          );
+        }
+
+        r(x+2,y+20,w-4,4,'#d0b391');
+        r(x+2,y+23,w-4,2,'#816446');
 
         // Espresso machine
         r(x+10,y-13,76,35,'#414a4c');
@@ -220,6 +380,9 @@ export function drawCafe(ctx,player,drawPlayer) {
         r(x+99,y-19,16,12,'#8d7255');
         r(x+101,y-17,12,7,'#503b2d');
 
+        // Additional coffee preparation appliance.
+        cafeSprite(ctx,'appliance',x+91,y-17,38,35);
+
         // Glass pastry display
         r(x+130,y-8,70,33,'#738b8b');
         r(x+133,y-5,64,26,'#b4d0cc');
@@ -233,6 +396,11 @@ export function drawCafe(ctx,player,drawPlayer) {
 
         r(x+132,y-6,65,2,'#f0f8e8');
         r(x+132,y+10,65,1,'#e0ebe1');
+
+        cafeSprite(
+          ctx,'desserts',
+          x+130,y-7,70,34
+        );
 
         // POS terminal
         r(x+211,y-5,23,18,'#344244');
@@ -280,6 +448,13 @@ export function drawCafe(ctx,player,drawPlayer) {
       }
     }
 
+    // Wall-mounted warm lights.
+    for(const x of [328,602]){
+      r(x-5,32,10,13,'#7a654e');
+      r(x-3,34,6,8,'#efe0aa');
+      r(x-7,45,14,2,'#9d8768');
+    }
+
     const layers=CAFE_FURNITURE.map(o=>({
       depth:o.y+o.height,
       draw:()=>drawFurniture(o)
@@ -296,12 +471,8 @@ export function drawCafe(ctx,player,drawPlayer) {
 
     for(const layer of layers) layer.draw();
 
-    // Warm pendant lights
-    for(const x of [138,254,504]) {
-      r(x,82,1,20,'#64584a');
-      oval(x,103,27,10,'#796449');
-      oval(x,106,22,5,'#f1dba6');
-    }
+    // Furniture and characters already rendered in depth order.
+
 
   } finally {
     ctx.restore();

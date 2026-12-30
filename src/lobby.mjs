@@ -1,3 +1,8 @@
+import {
+  drawCompanyFloor,
+  drawCompanyFurniture
+} from './office-expansion.mjs';
+
 export const LOBBY_SPAWN = Object.freeze({
   x: 304,
   y: 102,
@@ -176,6 +181,14 @@ export function drawLobby(ctx, player, drawPlayer) {
         }
       }
     }
+
+    drawCompanyFloor(ctx,32,84,576,256,4,4);
+
+    // Reception and waiting zones.
+    rect(44,108,216,76,'#a5b6bc');
+    rect(47,111,210,70,'#c5d0d3');
+
+    rect(44,190,216,2,'#8a9da7');
 
     // Wall contact shadows
     for (let i = 0; i < 8; i++) {
@@ -464,6 +477,9 @@ export function drawLobby(ctx, player, drawPlayer) {
             break;
 
           case 'plant':
+            if(drawCompanyFurniture(ctx,'plant',x,y,w,h)){
+              break;
+            }
             rect(x + 4, y + 8, 16, 16, '#78858a');
             rect(x + 6, y + 10, 12, 13, '#b6c3c7');
             rect(x + 7, y + 11, 2, 11, '#e0e6e7');

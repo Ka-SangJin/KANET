@@ -1,3 +1,5 @@
+import { drawCompanyFloor, drawCompanyRoomSprite, drawCompanyRoomPanel } from './office-expansion.mjs';
+
 export const CEO_OFFICE_SPAWN = Object.freeze({
   x: 304,
   y: 102,
@@ -172,6 +174,11 @@ export function drawCEOOffice(ctx, player, drawPlayer) {
       }
     }
 
+
+    if(drawCompanyFloor(ctx,32,84,576,256,0,12)){
+      rect(32,84,576,256,'#4a2f1420');
+    }
+
     // Wall contact shadow
     for (let i = 0; i < 8; i++) {
       rect(
@@ -237,6 +244,11 @@ export function drawCEOOffice(ctx, player, drawPlayer) {
     rect(396, 34, 178, 1, '#ffffff90');
     rect(389, 70, 192, 4, '#a48a5f');
 
+
+    // Gold framed wall insets.
+    drawCompanyRoomPanel(ctx,39,29,12,40,'#8a7654');
+    drawCompanyRoomPanel(ctx,589,29,12,40,'#8a7654');
+
     // Warm wall lighting
     for (const x of [44, 272, 368, 594]) {
       rect(x - 6, 31, 12, 30, '#e7c78c10');
@@ -270,6 +282,15 @@ export function drawCEOOffice(ctx, player, drawPlayer) {
             for (const dx of [8, w - 20]) {
               wood(x + dx, y + 37, 12, 14);
               gold(x + dx + 3, y + 41, 6, 3);
+            }
+
+
+            // Finished executive desk front.
+            for(const px of [x+20,x+82]){
+              rect(px,y+38,58,11,'#49382d');
+              rect(px+2,y+40,54,7,'#916c49');
+              rect(px+3,y+40,52,1,'#d3b185');
+              gold(px+24,y+43,10,2);
             }
 
             // Leather desk pad
@@ -455,6 +476,15 @@ export function drawCEOOffice(ctx, player, drawPlayer) {
               gold(cx + 17, y + 19, 8, 3);
             }
 
+
+            // Reuse owned cabinet drawer artwork.
+            for(let i=0;i<3;i++){
+              drawCompanyRoomSprite(
+                ctx,'drawers',
+                x+5+i*46,y+13,42,16
+              );
+            }
+
             // Trophy displays
             for (const dx of [15, 58, 103]) {
               rect(x + dx - 3, y + 7, 22, 6, '#44372c');
@@ -469,6 +499,10 @@ export function drawCEOOffice(ctx, player, drawPlayer) {
             break;
 
           case 'plant':
+            if(drawCompanyRoomSprite(
+              ctx,'plant',x-4,y-22,32,46
+            ))break;
+
             rect(x + 4, y + 8, 16, 16, '#80684f');
             rect(x + 6, y + 10, 12, 13, '#bca68a');
             rect(x + 7, y + 11, 2, 11, '#ddc8a7');

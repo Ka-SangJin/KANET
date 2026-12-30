@@ -193,3 +193,7 @@ export async function generateReview(
     context
   );
 }
+
+export async function generateCertificationQuestion(context){
+  return requestAI('certification',context);
+}

@@ -1,3 +1,5 @@
+import { drawCompanyFloor, drawCompanyRoomSprite, drawCompanyRoomMat } from './office-expansion.mjs';
+
 export const HALLWAY_ROOM = Object.freeze({
   x: 32,
   y: 20,
@@ -257,10 +259,23 @@ function drawHallwayFloor(ctx) {
     }
   }
 
+
+  drawCompanyFloor(ctx,32,84,576,256,0,4);
+
   rect(ctx, 32, 84, 5, 256, '#667f8e');
   rect(ctx, 37, 84, 1, 256, '#d2dce0');
   rect(ctx, 603, 84, 5, 256, '#667f8e');
   rect(ctx, 602, 84, 1, 256, '#d2dce0');
+
+
+  for(const door of HALLWAY_DOORS){
+    const x=door.interactionX-28;
+    const y=door.side==='top'?87:311;
+
+    drawCompanyRoomMat(
+      ctx,x,y,56,14,'#526c79',door.color
+    );
+  }
 
   rect(ctx, 80, 188, 480, 19, '#a4b8c3');
   rect(ctx, 80, 188, 480, 1.5, '#688c9e');
@@ -407,6 +422,10 @@ function drawBottomDoor(ctx, door) {
 // ========================================
 
 function drawHallwayPlant(ctx, x, y) {
+  if(drawCompanyRoomSprite(
+    ctx,'plant',x-3,y-16,32,48
+  ))return;
+
   rect(ctx, x - 2, y + 28, 30, 7, '#00000015');
   rect(ctx, x, y + 29, 26, 5, '#00000020');
 

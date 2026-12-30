@@ -1,3 +1,4 @@
+import {isValidCertificationState} from './certification-system.mjs';
 // Cloud archive schema, shared by client and server. No browser storage data is read here.
 export const CLOUD_SCHEMA_VERSION=2;
 export const CLOUD_ENVELOPE_VERSION=1;
@@ -9,7 +10,8 @@ export const CLOUD_STORAGE_KEYS=Object.freeze([
   'router-academy-profile','router-academy-office-v1','router-academy-v1',
   'router-academy-quests-v1','router-academy-dynamic-missions-v1',
   'router-academy-reviews-v1','router-academy-practice-v1','kanet-academy-v1',
-  'kanet-practical-history-v1'
+  'kanet-practical-history-v1',
+  'kanet-certification-v1'
 ]);
 export const SNAPSHOT_MIGRATIONS=Object.freeze([
   Object.freeze({from:1,to:2,description:'Rename storage to entries and keep missing keys untouched.'})
@@ -61,6 +63,12 @@ function parseEntry(key,raw){
     case 'router-academy-reviews-v1':
       if(v.version!==1||!Array.isArray(v.records))throw fail('INVALID_SNAPSHOT','Invalid review store');
       break;
+    case 'kanet-certification-v1':
+      if(!isValidCertificationState(v)){
+        throw fail('INVALID_SNAPSHOT','Invalid certification records');
+      }
+      break;
+
     case 'kanet-academy-v1':
       if(!Object.values(v).every(r=>plain(r)&&Number.isInteger(r.attempts)&&Number.isInteger(r.correct)&&r.correct>=0&&r.attempts>=r.correct))throw fail('INVALID_SNAPSHOT','Invalid academy records');
       break;

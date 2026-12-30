@@ -143,6 +143,8 @@ if (isDeploy) {
     'career.mjs',
     'command-history.mjs',
     'character.mjs',
+    'tilemap-schema.mjs',
+    'tilemap-renderer.mjs',
     'dialogue.mjs',
     'engine.mjs',
     'mentor-context.mjs',
@@ -206,7 +208,14 @@ if (isDeploy) {
     'warp-ui.mjs',
     'office-expansion.mjs',
     'academy-system.mjs',
+    'switching-system.mjs',
+    'switching-ui.mjs',
     'academy-ui.mjs',
+    'certification-system.mjs',
+    'certification-ui.mjs',
+    'ai-study-schema.mjs',
+    'ai-study-system.mjs',
+    'ai-study-ui.mjs',
     'practical-system.mjs',
     'practical-ui.mjs',
     'cloud-schema.mjs',
@@ -214,7 +223,19 @@ if (isDeploy) {
     'cloud-save-ui.mjs',
     'cafe.mjs',
     'home.mjs',
+    'home-tiles.mjs',
+    'home-art.mjs',
+    'city-art.mjs',
+    'hq-world.mjs',
+    'home-layout.mjs',
     'home-system.mjs',
+    'shop-world.mjs',
+    'restaurant.mjs',
+    'seat-system.mjs',
+    'finance.mjs',
+    'hotel.mjs',
+    'tower.mjs',
+    'community.mjs',
     'life-system.mjs',
     'life-ui.mjs',
     'cafe-system.mjs',
@@ -293,6 +314,16 @@ if (isDeploy) {
     resolvePath('dist/icons/'),
     { recursive: true }
   );
+
+  if (existsSync(resolvePath('maps/'))) {
+    cpSync(
+      resolvePath('maps/'),
+      resolvePath('dist/maps/'),
+      { recursive: true }
+    );
+
+    console.log('Copied dist/maps/');
+  }
 
   const offline = buildOfflineSupport(
     fileURLToPath(dist),

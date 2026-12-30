@@ -1,3 +1,10 @@
+import {
+  AI_TOPICS,
+  AI_STUDY_SYSTEM_PROMPT,
+  validateAIStudyContext,
+  parseAIQuestion
+} from '../src/ai-study-schema.mjs';
+
 import {withAPIMetrics} from '../server/api-metrics.mjs';
 
 import {
@@ -62,7 +69,8 @@ const SYSTEM_PROMPTS = {
 
   hint: MENTOR_SYSTEM_PROMPT,
 
-  review: REVIEW_SYSTEM_PROMPT
+  review: REVIEW_SYSTEM_PROMPT,
+  certification: AI_STUDY_SYSTEM_PROMPT
 };
 
 // =====================================
@@ -222,6 +230,17 @@ export function validateAIRequest(body) {
 
     safeContext =
       validation.context;
+  } else if (type === 'certification') {
+    const checked=validateAIStudyContext(context);
+
+    if(!checked){
+      return {valid:false,error:'Invalid certification context.'};
+    }
+
+    safeContext={
+      ...checked,
+      topicName:AI_TOPICS[checked.cert][checked.topic]
+    };
   }
 
   return {
@@ -332,6 +351,13 @@ function createUserPrompt(
 // =====================================
 
 function getGenerationConfig(type) {
+  if(type==='certification'){
+    return {
+      temperature:0.65,
+      maxOutputTokens:1536
+    };
+  }
+
   if (type === 'hint') {
     return MENTOR_GENERATION_CONFIG;
   }
@@ -656,6 +682,14 @@ async function handler(
     // =================================
     // AI 힌트 추가 검증
     // =================================
+
+    if(type==='certification'&&!parseAIQuestion(text)){
+      return res.status(502).json({
+        success:false,
+        reason:'invalid-response',
+        error:'Invalid AI certification question.'
+      });
+    }
 
     if (
       type === 'hint' &&

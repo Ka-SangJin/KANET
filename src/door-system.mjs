@@ -1,3 +1,12 @@
+import {COMMUNITY_DOORS,COMMUNITY_OUTSIDE_DOORS} from './community.mjs';
+import {TOWER_DOORS,TOWER_OUTSIDE_DOOR} from './tower.mjs';
+
+import {
+  HOTEL_OUTSIDE_DOOR,HOTEL_DOORS,HOTEL_ROOM_DOORS
+} from './hotel.mjs';
+import {FINANCE_DOORS,FINANCE_OUTSIDE_DOOR} from './finance.mjs';
+import {RESTAURANT_DOORS,RESTAURANT_OUTSIDE_DOOR} from './restaurant.mjs';
+import {SHOP_OUTSIDE_DOORS,SHOP_DOORS} from './shop-world.mjs';
 import {
   CAFE_DOORS,
   CAFE_OUTSIDE_DOOR
@@ -47,10 +56,24 @@ export const DOORS = Object.freeze({
   outside: Object.freeze([
     ...OUTSIDE_DOORS,
     CAFE_OUTSIDE_DOOR,
-    HOME_OUTSIDE_DOOR
+    HOME_OUTSIDE_DOOR,
+    ...SHOP_OUTSIDE_DOORS,
+    RESTAURANT_OUTSIDE_DOOR,
+    FINANCE_OUTSIDE_DOOR,
+    HOTEL_OUTSIDE_DOOR,
+    TOWER_OUTSIDE_DOOR,
+    ...COMMUNITY_OUTSIDE_DOORS
   ]),
   cafe: CAFE_DOORS,
   home: HOME_DOORS,
+  market: SHOP_DOORS.market,
+  shops: SHOP_DOORS.shops,
+  restaurant: RESTAURANT_DOORS,
+  finance: FINANCE_DOORS,
+  hotel: HOTEL_DOORS,
+  'hotel-room': HOTEL_ROOM_DOORS,
+  ...TOWER_DOORS,
+  ...COMMUNITY_DOORS,
   'ceo-office': CEO_OFFICE_DOORS,
   office: Object.freeze([
     Object.freeze({

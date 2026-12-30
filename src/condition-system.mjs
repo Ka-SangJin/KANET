@@ -7,6 +7,18 @@ export const CONDITION_ACTIONS = Object.freeze({
   meeting: Object.freeze({ energy: -3, fatigue: 4 }),
   meal: Object.freeze({ energy: 35, fatigue: -10 }),
   snack: Object.freeze({ energy: 15, fatigue: -3 }),
+
+  market_sandwich: Object.freeze({energy:24,fatigue:-5}),
+  market_kimbap: Object.freeze({energy:28,fatigue:-7}),
+  market_salad: Object.freeze({energy:20,fatigue:-8}),
+  market_yogurt: Object.freeze({energy:12,fatigue:-6}),
+  market_water: Object.freeze({energy:3,fatigue:-5}),
+  market_milk: Object.freeze({energy:12,fatigue:-4}),
+  market_juice: Object.freeze({energy:10,fatigue:-5}),
+  market_coffee: Object.freeze({energy:4,fatigue:-16}),
+  market_chips: Object.freeze({energy:10,fatigue:-2}),
+  market_bread: Object.freeze({energy:18,fatigue:-4}),
+
   rest: Object.freeze({ energy: 15, fatigue: -25 }),
   sleep: Object.freeze({ energy: 100, fatigue: -100 })
 });

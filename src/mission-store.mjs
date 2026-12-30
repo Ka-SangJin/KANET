@@ -2,7 +2,9 @@ import {getDepartmentRequester} from './department-system.mjs';
 
 import {
   generateMission,
-  generateExecutiveMission
+  generateDepartmentIncident,
+  generateExecutiveMission,
+  generateClientMission
 } from './mission-generator.mjs';
 
 import {
@@ -64,10 +66,33 @@ export function createMissionStore(
 
   // 새로운 미션 생성 및 등록
   function create(xp = 0, department = false) {
-    const lab=generateMission(xp);
+    const lab=department===true
+      ?generateDepartmentIncident(xp)
+      :generateMission(xp);
     const staff=department===true?getDepartmentRequester(lab.templateId):null;
     if(staff)lab.requesterId=staff.id;
     return registerLab(lab);
+  }
+
+  function createClient(xp=0){
+    refresh();
+
+    const records=Object.values(store.missions);
+
+    if(records.some(r=>r.status==='active'))return null;
+
+    const existing=records.find(r=>
+      r.status==='available'&&
+      r.original?.clientId==='sky-tower'
+    );
+
+    if(existing)return clone(existing);
+
+    const count=records.filter(r=>
+      r.original?.clientId==='sky-tower'
+    ).length;
+
+    return registerLab(generateClientMission(xp,count));
   }
 
   function createExecutive(id, xp, affinity) {
@@ -100,6 +125,7 @@ export function createMissionStore(
     const record = {
       id: lab.id,
       templateId: lab.templateId,
+      ...(lab.clientId?{clientId:lab.clientId}:{}),
 
       ...(lab.executive === true ? {
         executive: true,
@@ -380,6 +406,7 @@ export function createMissionStore(
   return {
     create,
     createExecutive,
+    createClient,
     get,
     list,
     markAIStoryAttempt,

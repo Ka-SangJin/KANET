@@ -201,7 +201,20 @@ function evaluateRequirements(lab) {
       ) ?? false;
     });
 
-  return interfacesOK && routesOK;
+  const absentRoutesOK=(requirements.absentRoutes??[])
+    .every(req=>{
+      const router=dev(lab,req.routerId);
+
+      if(!router?.routes)return false;
+
+      return !router.routes.some(route=>
+        route.network===req.network&&
+        route.mask===req.mask&&
+        (req.via===undefined||route.via===req.via)
+      );
+    });
+
+  return interfacesOK && routesOK && absentRoutesOK;
 }
 export function evaluate(lab){
  const [a,b]=lab.endpoints, target=dev(lab,b).ip;

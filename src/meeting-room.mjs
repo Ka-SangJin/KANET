@@ -1,3 +1,5 @@
+import { drawCompanyFloor, drawCompanyRoomSprite } from './office-expansion.mjs';
+
 export const MEETING_ROOM_SPAWN = Object.freeze({
   x: 304,
   y: 102,
@@ -150,6 +152,9 @@ export function drawMeetingRoom(ctx, player, drawPlayer) {
       }
     }
 
+
+    drawCompanyFloor(ctx,32,84,576,256,0,12);
+
     // Wall shadow
     for (let i = 0; i < 8; i++) {
       rect(
@@ -171,6 +176,16 @@ export function drawMeetingRoom(ctx, player, drawPlayer) {
 
     rect(171, 153, 298, 1, '#8da1ac');
     rect(171, 283, 298, 1, '#405b6b');
+
+
+    // Woven carpet border and corner detailing.
+    for(const x of [174,454]){
+      for(const y of [156,270]){
+        rect(x,y,12,12,'#8fa5ae');
+        rect(x+2,y+2,8,8,'#526b7b');
+        rect(x+4,y+4,4,4,'#b4c1c5');
+      }
+    }
 
     // Exit door
     rect(284, 20, 72, 64, '#43545f');
@@ -296,6 +311,16 @@ export function drawMeetingRoom(ctx, player, drawPlayer) {
           );
         }
 
+
+        // Beveled tabletop edge and wood inlay.
+        rect(x+6,y+6,w-12,2,'#e0bb90');
+        rect(x+6,y+h-13,w-12,2,'#70513c');
+
+        for(const px of [x+8,x+w-14]){
+          rect(px,y+8,6,h-24,'#96704e');
+          rect(px+1,y+8,1,h-24,'#d0aa80');
+        }
+
         // Central cable management
         rect(x + 42, y + 46, w - 84, 9, '#6f503b');
         rect(x + 44, y + 47, w - 88, 7, '#39474d');
@@ -391,6 +416,10 @@ export function drawMeetingRoom(ctx, player, drawPlayer) {
 
         draw() {
           const { x, y } = plant;
+
+          if(drawCompanyRoomSprite(
+            ctx,'plant',x-2,y-22,32,46
+          ))return;
 
           shadow(x + 3, y + 20, 22, 7);
 

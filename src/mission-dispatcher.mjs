@@ -27,6 +27,14 @@ const REQUESTERS = [
 ];
 
 function getRequester(lab) {
+  if(lab.clientId==='sky-tower'){
+    return {
+      npcId:'tower_client',
+      name:'정현우 네트워크 담당자',
+      department:'SKY TOWER'
+    };
+  }
+
   if (lab.executive === true) {
     return {
       npcId: 'ceo',
@@ -86,6 +94,7 @@ export function createMissionDispatcher(
       money: record.money,
 
       dynamic: true,
+      ...(lab.clientId?{clientId:lab.clientId}:{}),
 
       ...(record.executive === true ? {
         executive: true,
@@ -113,15 +122,23 @@ export function createMissionDispatcher(
     }
 
     const available = store.list('available')
-      .find(record => record.executive !== true);
+      .find(record => record.executive !== true&&!record.original?.clientId);
 
     if (available) {
       return toQuest(available);
     }
 
     // Alternate future departmental and original requesters.
-    const count=store.list().filter(r=>r.executive!==true).length;
+    const count=store.list().filter(r=>r.executive!==true&&!r.original?.clientId).length;
     return toQuest(store.create(xp,departments===true&&count%2===0));
+  }
+
+  function dispatchClient(xp=0){
+    if(store.list('active').length)return null;
+
+    const record=store.createClient(xp);
+
+    return record?toQuest(record):null;
   }
 
   function dispatchExecutive(id, xp, affinity) {
@@ -195,6 +212,7 @@ export function createMissionDispatcher(
   return {
     dispatch,
     dispatchExecutive,
+    dispatchClient,
     getExecutiveQuests,
     getQuestByNPC,
     acceptQuest,

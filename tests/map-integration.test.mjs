@@ -1,3 +1,6 @@
+import {
+  restoreHomePosition as kanetRestoreHomePosition
+} from '../src/home.mjs';
 import { OFFICE_ENTRY } from '../src/office-expansion.mjs';
 import { CAFE_SPAWN, checkCafeCollision } from '../src/cafe.mjs';
 import { HOME_SPAWN, checkHomeCollision } from '../src/home.mjs';
@@ -166,6 +169,9 @@ function restorePlayer(saved, collision = () => false) {
   const restoreErrors = [];
 
   const context = vm.createContext({
+    isHomeMap: () => map.getCurrentMapId() === 'home',
+    restoreHomePosition: kanetRestoreHomePosition,
+
     warpStore: createWarpStore(),
     cafeStore: createCafeStore(),
     lifeStore: createLifeStore(),

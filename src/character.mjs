@@ -707,139 +707,220 @@ function applyFemaleAppearance(sprite, avatar, direction) {
     }
   }
 
-  function hairSection(x, y, width) {
-    for (let i = 0; i < width; i++) {
-      paint(x+i,y,
-        i === 0 || i === width-1
-          ? 'O'
-          : 'H'
+
+  function hairOutline(y,x,width,side,shine=false){
+    for(let i=0;i<width;i++){
+      const outer=
+        (side==='left'&&i===0)||
+        (side==='right'&&i===width-1);
+
+      const highlight=
+        shine&&(
+          side==='left'
+            ?i===1
+            :i===width-2
+        );
+
+      paint(
+        x+i,y,
+        outer?'O':highlight?'L':'H'
       );
     }
   }
 
-  // Soft side-parted fringe.
-  if (!back && !side) {
-    for (let x = 3; x <= 7; x++) {
-      paint(x,5,'H');
+  function frontLocks(y,width=3,offset=1,shine=false){
+    hairOutline(
+      y,offset,width,'left',shine
+    );
+
+    hairOutline(
+      y,16-offset-width,width,'right',shine
+    );
+  }
+
+  function backHair(y,left,right,shine=false){
+    for(let x=left;x<=right;x++){
+      const edge=x===left||x===right;
+
+      paint(
+        x,y,
+        edge?'O':
+        shine&&(x===left+2||x===right-2)
+          ?'L':'H'
+      );
+    }
+  }
+
+  // Smooth fringe and open central face.
+  if(!back&&!side){
+    for(let x=2;x<=13;x++){
+      paint(
+        x,6,
+        x<=6||x>=11?'H':'S'
+      );
+
+      paint(
+        x,7,
+        x<=3||x>=12?'H':'S'
+      );
     }
 
-    paint(4,6,'H');
-    paint(5,6,'H');
-    paint(3,7,'H');
-    paint(12,7,'H');
     paint(4,3,'L');
     paint(5,3,'L');
     paint(6,4,'L');
   }
 
-  if (avatar.hairstyle === 'bob') {
-    if (side) {
-      hairSection(1,9,5);
-      hairSection(1,10,5);
-      hairSection(2,11,4);
-      hairSection(2,12,4);
-    } else {
-      for (let y=9;y<=12;y++) {
-        hairSection(1,y,4);
-        hairSection(11,y,4);
+  // Bob hairstyle.
+  if(avatar.hairstyle==='bob'){
+    if(side){
+      for(let y=8;y<=11;y++){
+        hairOutline(y,1,4,'left',y===9);
       }
 
-      hairSection(2,13,3);
-      hairSection(11,13,3);
+      hairOutline(12,2,3,'left');
+      hairOutline(13,2,2,'left');
+
+    }else if(back){
+      for(let y=9;y<=12;y++){
+        backHair(y,1,14,y===10);
+      }
+
+      backHair(13,2,13);
+
+    }else{
+      for(let y=8;y<=11;y++){
+        frontLocks(y,3,1,y===9);
+      }
+
+      frontLocks(12,3,1);
+      frontLocks(13,2,2);
     }
   }
 
-  if (avatar.hairstyle === 'long') {
-    if (side) {
-      for (let y=8;y<=16;y++) {
-        hairSection(1,y,5);
+  // Long hair.
+  if(avatar.hairstyle==='long'){
+    if(side){
+      for(let y=8;y<=15;y++){
+        hairOutline(
+          y,1,4,'left',
+          y>=10&&y<=12
+        );
       }
 
-      hairSection(2,17,4);
-      paint(3,10,'L');
-      paint(3,11,'L');
-      paint(3,12,'L');
-    } else {
-      for (let y=9;y<=16;y++) {
-        hairSection(1,y,4);
-        hairSection(11,y,4);
+      hairOutline(16,2,3,'left');
+      hairOutline(17,2,2,'left');
+
+    }else if(back){
+      for(let y=9;y<=15;y++){
+        backHair(
+          y,1,14,
+          y>=10&&y<=14
+        );
       }
 
-      hairSection(2,17,3);
-      hairSection(11,17,3);
+      backHair(16,2,13);
+      backHair(17,3,12);
 
-      if (back) {
-        for (let y=12;y<=16;y++) {
-          hairSection(3,y,10);
-          paint(5,y,'L');
-        }
-      } else {
-        for (let y=10;y<=15;y++) {
-          paint(2,y,'L');
-          paint(13,y,'L');
-        }
+    }else{
+      // No inner outline crossing the cheeks.
+      for(let y=8;y<=15;y++){
+        frontLocks(
+          y,3,1,
+          y>=10&&y<=13
+        );
       }
+
+      frontLocks(16,3,1);
+      frontLocks(17,2,2);
     }
   }
 
-  if (avatar.hairstyle === 'ponytail') {
-    if (side) {
-      for (let y=5;y<=12;y++) {
-        hairSection(0,y,4);
+  // Ponytail.
+  if(avatar.hairstyle==='ponytail'){
+    if(side){
+      for(let y=5;y<=11;y++){
+        hairOutline(
+          y,0,4,'left',
+          y===7||y===8
+        );
       }
 
-      hairSection(1,13,4);
-      hairSection(2,14,3);
+      hairOutline(12,1,3,'left');
+      hairOutline(13,1,3,'left');
+      hairOutline(14,2,2,'left');
+
       paint(2,5,'A');
-      paint(1,8,'L');
-      paint(1,9,'L');
-    } else if (back) {
-      for (let y=8;y<=15;y++) {
-        hairSection(5,y,6);
-        paint(6,y,'L');
+
+    }else if(back){
+      backHair(8,5,10);
+
+      for(let y=9;y<=14;y++){
+        backHair(y,5,10,y===11);
       }
 
-      hairSection(6,16,4);
+      backHair(15,6,9);
+      backHair(16,6,9);
+
       paint(7,8,'A');
       paint(8,8,'A');
-    } else {
-      for (let y=7;y<=12;y++) {
-        hairSection(12,y,4);
+
+    }else{
+      frontLocks(8,2,1);
+      frontLocks(9,2,1);
+
+      for(let y=7;y<=12;y++){
+        hairOutline(
+          y,13,3,'right',
+          y===9||y===10
+        );
       }
 
-      hairSection(11,13,4);
+      hairOutline(13,13,2,'right');
+
       paint(13,7,'A');
     }
   }
 
-  if (avatar.hairstyle === 'wave') {
-    if (side) {
-      for (let y=8;y<=16;y++) {
-        const offset =
-          [10,11,14,15].includes(y) ? 1 : 0;
+  // Wavy hairstyle.
+  if(avatar.hairstyle==='wave'){
+    if(side){
+      for(let y=8;y<=16;y++){
+        const offset=
+          [10,11,14,15].includes(y)?0:1;
 
-        hairSection(offset,y,5);
-        paint(offset+2,y,'L');
-      }
-    } else {
-      for (let y=8;y<=16;y++) {
-        const offset =
-          [10,11,14,15].includes(y) ? 1 : 0;
-
-        hairSection(offset,y,5);
-        hairSection(11-offset,y,5);
-
-        paint(offset+2,y,'L');
-        paint(13-offset,y,'L');
+        hairOutline(
+          y,offset,5-offset,'left',
+          y%3===1
+        );
       }
 
-      if (back) {
-        for (let y=12;y<=15;y++) {
-          hairSection(4,y,8);
-          paint(6,y,'L');
-          paint(9,y,'L');
-        }
+      hairOutline(17,2,2,'left');
+
+    }else if(back){
+      for(let y=9;y<=16;y++){
+        const offset=
+          [10,11,14,15].includes(y)?0:1;
+
+        backHair(
+          y,offset,15-offset,
+          y%3===1
+        );
       }
+
+      backHair(17,3,12);
+
+    }else{
+      for(let y=8;y<=16;y++){
+        const offset=
+          [10,11,14,15].includes(y)?0:1;
+
+        frontLocks(
+          y,4-offset,offset,
+          y%3===1
+        );
+      }
+
+      frontLocks(17,2,2);
     }
   }
 
@@ -871,6 +952,85 @@ function applyFemaleAppearance(sprite, avatar, direction) {
   for (let y=0;y<rows.length;y++) {
     sprite[y] = rows[y].join('');
   }
+}
+
+const bitmapCache = new WeakMap();
+
+export function drawCachedCharacterRuns(ctx,runs,x,y,scale,bob) {
+  const doc=ctx.canvas?.ownerDocument;
+
+  if (
+    !doc ||
+    typeof ctx.drawImage!=='function' ||
+    scale!==2 ||
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    ctx.globalCompositeOperation!=='source-over' ||
+    ctx.globalAlpha!==1 ||
+    !runs.length
+  ) return false;
+
+  try{
+    let image=bitmapCache.get(runs);
+
+    if(!image){
+      image=doc.createElement('canvas');
+
+      image.width=Math.max(
+        ...runs.map(r=>r.x+r.width)
+      );
+
+      image.height=Math.max(
+        ...runs.map(r=>r.y+1)
+      );
+
+      const c=image.getContext('2d');
+
+      if(!c) return false;
+
+      for(const run of runs){
+        c.fillStyle=run.color;
+        c.fillRect(run.x,run.y,run.width,1);
+      }
+
+      bitmapCache.set(runs,image);
+    }
+
+    ctx.save();
+
+    try{
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(image,x,y+bob);
+    }finally{
+      ctx.restore();
+    }
+
+    ctx.fillStyle=runs[runs.length-1].color;
+    return true;
+
+  }catch{
+    return false;
+  }
+}
+
+export function getAvatarHairSprite(
+  avatarId=0,
+  direction='down'
+){
+  const avatar=avatars[avatarId]||avatars[0];
+
+  const facing=
+    Object.hasOwn(sprites,direction)
+      ?direction
+      :'down';
+
+  const sprite=[...sprites[facing]];
+
+  applyFemaleAppearance(
+    sprite,avatar,facing
+  );
+
+  return sprite;
 }
 
 export function drawCharacter(
@@ -977,6 +1137,8 @@ export function drawCharacter(
     colors,
     direction
   );
+
+  if (drawCachedCharacterRuns(ctx,runs,x,y,scale,bob)) return;
 
   for (const run of runs) {
     ctx.fillStyle = run.color;
