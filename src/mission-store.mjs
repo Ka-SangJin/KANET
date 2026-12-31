@@ -2,7 +2,7 @@ import {getDepartmentRequester} from './department-system.mjs';
 
 import {
   generateMission,
-  generateDepartmentIncident,
+  generateDepartmentWork,
   generateExecutiveMission,
   generateClientMission
 } from './mission-generator.mjs';
@@ -65,9 +65,9 @@ export function createMissionStore(
   }
 
   // 새로운 미션 생성 및 등록
-  function create(xp = 0, department = false) {
+  function create(xp = 0, department = false, incidentType = null) {
     const lab=department===true
-      ?generateDepartmentIncident(xp)
+      ?generateDepartmentWork(xp,incidentType)
       :generateMission(xp);
     const staff=department===true?getDepartmentRequester(lab.templateId):null;
     if(staff)lab.requesterId=staff.id;

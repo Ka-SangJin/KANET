@@ -1,4 +1,4 @@
-import {getIncidentDiagnostics} from './mission-generator.mjs';
+import {getIncidentDiagnostics,getIncidentRecoveryReport} from './mission-generator.mjs';
 import {createObjectiveTrace,traceFromCommand,drawTraceOverlay,renderNetworkDetails} from './network-visual.mjs';
 import { normalizeCareerProgress } from './meeting-system.mjs';
 
@@ -698,6 +698,15 @@ function renderIncidentDiagnostics(){
     line(
       state.incident.severity+' · '+state.incident.title
     );
+
+    const phases={
+      diagnose:'장애 구간 진단 및 복구',
+      configuration:'통신 정상 · 필수 구성 추가 점검',
+      save:'구성 완료 · 설정 저장 필요',
+      verified:'복구 검증 완료 · 업무 보고 가능'
+    };
+
+    line('현재 단계: '+phases[state.phase]);
   }
 
   line(
@@ -711,6 +720,32 @@ function renderIncidentDiagnostics(){
       ' · 정적 경로 '+r.routes+
       ' · '+(r.saved?'저장 완료':'미저장')
     );
+  }
+
+  if(state.incident){
+    line('구간별 연결 상태');
+
+    for(const link of state.linkDetails){
+      line(
+        link.from+' ↔ '+link.to+
+        ' · '+(link.status==='up'?'정상':'연결 이상'),
+        link.status==='up'?'#55d7a0':'#f2a1a1'
+      );
+    }
+
+    line('인터페이스 상세 정보');
+
+    for(const device of state.devices){
+      for(const port of device.ports){
+        line(
+          device.id+' '+port.name+
+          ' · '+(port.ip??'미할당')+
+          ' / '+(port.mask??'마스크 없음')+
+          ' · '+(port.up?'UP':'DOWN'),
+          port.up?'#55d7a0':'#f2a1a1'
+        );
+      }
+    }
   }
 
   for(const [label,trace] of [
@@ -734,6 +769,37 @@ function renderIncidentDiagnostics(){
   line('양방향 통신: '+(state.connected?'정상':'실패'));
   line('필수 구성: '+(state.configOK?'충족':'미충족'));
   line('설정 저장: '+(state.saved?'완료':'미완료'));
+
+  if(state.incident&&state.success&&isDynamicMode){
+    const record=missionStore.get(lab.id);
+
+    const report=getIncidentRecoveryReport(
+      record?.original,lab
+    );
+
+    if(report){
+      line('복구 전후 비교','#55d7a0');
+
+      line(
+        '양방향 통신: '+
+        (report.before.connected?'정상':'장애')+
+        ' → '+(report.after.connected?'정상':'장애')
+      );
+
+      line(
+        '활성 링크: '+report.before.activeLinks+
+        ' → '+report.after.activeLinks
+      );
+
+      line(
+        '변경 인터페이스 '+report.changedInterfaces+
+        ' · 경로 추가 '+report.addedRoutes+
+        ' · 경로 제거 '+report.removedRoutes
+      );
+
+      line('네트워크 복구 검증을 완료했습니다. 기존 업무 평가 및 보고 절차를 진행하세요.');
+    }
+  }
 }
 
 function renderObjective() {
