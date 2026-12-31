@@ -1,0 +1,150 @@
+
+.cabling-game,
+.cabling-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cabling-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  background: #293d4b;
+  border-radius: 8px;
+}
+
+.cabling-header strong {
+  color: #f4db9c;
+}
+
+.cabling-header span[data-urgent="true"] {
+  color: #ff9099;
+}
+
+.cabling-content h2,
+.cabling-content h3,
+.cabling-content p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.cabling-topology {
+  width: 100%;
+  height: auto;
+  border: 1px solid #66869b;
+  border-radius: 10px;
+  background: #1c2934;
+}
+
+.cabling-requirements {
+  padding: 12px;
+  border: 1px solid #66869b;
+  border-radius: 8px;
+  background: #283c49;
+}
+
+.cabling-requirements summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.cabling-requirements p {
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.cabling-tools,
+.cabling-devices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cabling-device {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #698898;
+  border-radius: 8px;
+  background: #2d424d;
+}
+
+.cabling-device strong {
+  color: #c1e4f7;
+}
+
+.cabling-device p {
+  font-size: 12px;
+}
+
+.cabling-ports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cabling-port,
+.cabling-action {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #7597ac;
+  border-radius: 6px;
+  background: #3c5668;
+  color: #edf6ff;
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cabling-port {
+  font-family: monospace;
+  flex: 1 1 auto;
+}
+
+.cabling-port[data-medium="fiber"] {
+  border-color: #d9b06c;
+  color: #ffe0a6;
+}
+
+.cabling-port[data-occupied="true"] {
+  background: #37634f;
+}
+
+.cabling-port[data-selected="true"],
+.cabling-action[data-selected="true"] {
+  outline: 2px solid #f2d28d;
+  background: #625a3f;
+}
+
+.cabling-port:focus-visible,
+.cabling-action:focus-visible {
+  outline: 3px solid #b7e2ff;
+  outline-offset: 2px;
+}
+
+.cabling-feedback {
+  padding: 10px;
+  border-radius: 6px;
+  background: #253744;
+  color: #d4e9f7;
+}
+
+@media (max-width: 600px) {
+  .cabling-device {
+    padding: 8px;
+  }
+
+  .cabling-header {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .cabling-port {
+    padding: 6px;
+    font-size: 11px;
+  }
+}

@@ -1,4 +1,13 @@
 import {
+  getDesktopApp,desktopMenuEntries,getNeutralDesktopFields,DESKTOP_PRACTICAL_IDS
+} from './practical-desktop-system.mjs';
+import {
+  renderPracticalDesktop,installPracticalDesktopStyle
+} from './practical-desktop-ui.mjs';
+import {
+  ALL_PRACTICAL_IDS,expectedPracticalApp,makeDesktopExamPlan,createPracticalTask
+} from './practical-system.mjs';
+import {
   PRACTICAL_TOOLS,PRACTICAL_IDS,NEW_PRACTICAL_IDS,WINDOWS_PAGES,EXAM_QUOTAS,EXAM_MINUTES,
   getPracticalQuestion,makeExamPlan,createPracticalHistory,createPracticalSession
 } from './practical-system.mjs';
@@ -52,6 +61,12 @@ const paint=color=>{
 
 export function createPracticalUI({content,legacyStore,storage,onHome}){
   const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
+  installPracticalDesktopStyle();
+
+  const navigation=new WeakMap();
+  const neutral=new WeakMap();
+  const sandboxes=new WeakMap();
+
   const history=createPracticalHistory(storage);
   let session=null,index=0,timer=null,visible=false,root=null;
   let filter='all',search='';
@@ -84,18 +99,31 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     add('p','18문제 · '+EXAM_MINUTES+'분 · 라우터 3 / 서버 설정 8 / 단답·계산·서술 6 / 케이블 1. KANET 자체 구성으로 공식 시험 배점이나 출제 비율을 재현하지 않습니다.',exam);
     add('p','문제 이동 및 수정 가능 · 최종 제출 전 정답 비공개 · 시간 종료 시 자동 제출. 새로고침하면 진행 중인 시험이 사라집니다.',exam);
     button('통합 모의시험 시작',()=>begin(makeExamPlan(),'exam'),exam);
+    button('확장 모의시험 시작',()=>begin(makeDesktopExamPlan(),'exam'),exam);
+
+    add('p','확장 시험에는 신규 관리 도구 실습 문제가 포함됩니다.',exam);
+
+    button('랜덤 도구 선택 훈련',()=>{
+      const ids=ALL_PRACTICAL_IDS;
+      const id=ids[Math.floor(Math.random()*ids.length)];
+
+      begin([{id,variant:variant()}],'practice');
+    },exam);
     const bar=box('pr-bar');button('오답 복습',showWrong,bar);button('시험 성적표',showHistory,bar);
-    add('h3','도구 선택형 연습 · '+PRACTICAL_IDS.length+'개 유형');
+    button('앱 선택 오답 복습',showApplicationReview,bar);
+    add('h3','도구 선택형 연습 · '+ALL_PRACTICAL_IDS.length+'개 유형');
     const filters=box('pr-bar');
-    selectField(filters,'연습 분류',filter,[['all','전체'],['new','추가 문제 12개'],...PRACTICAL_TOOLS.map(t=>[t.id,t.label])],v=>{filter=v;renderList();});
+    selectField(filters,'연습 분류',filter,[['all','전체'],['new','추가 문제 12개'],['desktop','신규 관리자 실습'],...PRACTICAL_TOOLS.map(t=>[t.id,t.label])],v=>{filter=v;renderList();});
     const searchInput=textField(filters,{label:'문제 검색'},search,v=>{search=v;renderList();});
     const items=box('pr-grid');
     function renderList(){
       items.replaceChildren();
       let count=0;
-      for(const id of PRACTICAL_IDS){
+      for(const id of ALL_PRACTICAL_IDS){
         const q=getPracticalQuestion(id);
-        if(filter==='new'&&!NEW_PRACTICAL_IDS.includes(id)||filter!=='all'&&filter!=='new'&&filter!==q.tool)continue;
+        if(filter==='new'&&!NEW_PRACTICAL_IDS.includes(id))continue;
+        if(filter==='desktop'&&!DESKTOP_PRACTICAL_IDS.includes(id))continue;
+        if(!['all','new','desktop'].includes(filter)&&filter!==q.tool)continue;
         if(search.trim()&&!((q.title+' '+q.task).toLowerCase().includes(search.trim().toLowerCase())))continue;
         const b=button(q.title,()=>begin([{id,variant:variant()}],'practice'),items);b.style.textAlign='left';count++;
       }
@@ -139,26 +167,50 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
       add('p','● 답안 작업됨 · 현재 문제 '+(index+1)+' / '+session.tasks.length);
     }
     const question=box();
-    add('h3',q.title,question);add('p',q.task,question);add('small',q.source,question);
-    const toolHeader=box('pr-bar');add('strong',s.activeTool?labelFor(s.activeTool):'실습 도구 선택',toolHeader);
-    if(s.activeTool)button('도구 목록으로',()=>{task.leaveTool();renderTask();},toolHeader);
+    add('h3','실기 문제',question);add('p',q.task,question);add('small',q.source,question);
+    const app=getDesktopApp(s.activeApp);
+    const toolHeader=box('pd-window-title');
+
+    add('strong',app?.label??'가상 실기시험 바탕화면',toolHeader);
+
+    if(s.activeTool){
+      button('바탕화면으로',()=>{
+        task.leaveTool();
+        renderTask();
+      },toolHeader);
+    }
+
     if(!s.activeTool){
-      const grid=box('pr-tools');
-      for(const tool of PRACTICAL_TOOLS){
-        const b=button('',()=>{task.selectTool(tool.id);renderTask();},grid);b.className='pr-tool';
-        add('strong',tool.label,b);add('small',tool.description,b);
-      }
-    }else if(s.activeTool==='server'){
+      renderPracticalDesktop(root,id=>{
+        if(task.selectApplication(id)){
+          navigation.set(task,[]);
+          renderTask();
+        }
+      });
+    }
+    else if(s.activeTool==='server'){
       renderServer(task,q,s);
-    }else if(s.activeTool!==q.tool){
-      const wrong=box();add('h3',labelFor(s.activeTool),wrong);
-      add('p','현재 문제에 사용할 수 있는 작업 대상이 연결되어 있지 않습니다. 도구 목록으로 돌아가 다른 작업 환경을 확인하세요.',wrong);
-    }else if(s.activeTool==='router'){
-      renderRouter(task);
-    }else if(s.activeTool==='written'){
-      renderWritten(task,q,s);
-    }else if(s.activeTool==='cable'){
-      renderCable(task,s);
+    }
+    else if(s.activeTool==='router'){
+      renderRouter(s.activeTool===q.tool?task:sandbox(task,'router'));
+    }
+    else if(s.activeTool==='written'){
+      if(q.tool==='written'){
+        renderWritten(task,q,s);
+      }
+      else{
+        const draft=neutralDraft(task,'written');
+        const section=box();
+
+        add('h3','답안 작성',section);
+
+        textField(section,{label:'답안'},draft.answer??'',
+          value=>draft.answer=value);
+      }
+    }
+    else if(s.activeTool==='cable'){
+      const active=q.tool==='cable'?task:sandbox(task,'cable');
+      renderCable(active,active.state);
     }
     if(!isExam){
       const hint=box();const msg=add('p','',hint);msg.className='pr-status';msg.setAttribute('role','status');
@@ -209,29 +261,146 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     const status=add('p','',section);status.className='pr-status';status.setAttribute('role','status');
     button('PC 간 연결 검사',()=>{const r=task.testNetwork();status.textContent=r.ok?'통신 성공: '+r.path.join(' → '):'통신 실패: '+(r.reason||'')+' · '+r.path.join(' → ');},section);
   }
-  function renderServer(task,q,s){
-    const section=box();add('h3','KANET SERVER CONSOLE',section);
-    add('p','가상 서버 관리 · 관리 기능을 선택한 후 세부 설정 페이지로 이동하세요.',section);
-    const menu=box('pr-menu',section),left=box('pr-box',menu),right=box('pr-box',menu);
-    const groups=[...new Map(WINDOWS_PAGES.map(p=>[p[0],p[1]])).entries()];
-    for(const [id,name] of groups){const b=button(name,()=>{task.openMenu(id);renderTask();},left);b.setAttribute('aria-pressed',String(s.menuGroup===id));}
-    if(!s.menuGroup){add('p','왼쪽 관리 도구를 선택하세요.',right);return;}
-    for(const p of WINDOWS_PAGES.filter(p=>p[0]===s.menuGroup)){
-      const b=button(p[3],()=>{task.openPage(p[2]);renderTask();},right);b.setAttribute('aria-pressed',String(s.menuPage===p[2]));
-    }
-    if(!s.menuPage)return;
-    if(!task.menuMatches()){add('p','이 페이지에 연결된 작업 대상이 없습니다.',right);return;}
-    const page=box('pr-box',section);add('h3',WINDOWS_PAGES.find(p=>p[2]===s.menuPage)[3],page);
-    const grid=box('pr-grid',page);
-    const saved=add('p',s.windowsApplied?(s.windowsDirty?'변경 사항 미적용':'설정 적용 완료'):'설정 미적용',page);saved.className='pr-status';saved.setAttribute('role','status');
-    const edit=(f,value)=>{task.setField(f.key,value);saved.textContent=task.state.windowsDirty?'변경 사항 미적용':saved.textContent;};
-    for(const f of q.fields){
-      if(f.key==='active')selectField(grid,f.label,s.draft[f.key]||'',[['','선택'],['yes','활성화'],['no','비활성화']],v=>edit(f,v));
-      else if(f.key==='protocol')selectField(grid,f.label,s.draft[f.key]||'',[['','선택'],['http','HTTP'],['https','HTTPS']],v=>edit(f,v));
-      else textField(grid,f,s.draft[f.key],v=>edit(f,v));
-    }
-    button('설정 적용',()=>{const r=task.applyWindows();saved.textContent=r.message;},page);
+  function neutralDraft(task,page){
+    if(!neutral.has(task))neutral.set(task,new Map());
+
+    const pages=neutral.get(task);
+
+    if(!pages.has(page))pages.set(page,Object.create(null));
+
+    return pages.get(page);
   }
+
+  function sandbox(task,tool){
+    if(!sandboxes.has(task))sandboxes.set(task,new Map());
+
+    const tools=sandboxes.get(task);
+
+    if(!tools.has(tool)){
+      const id=ALL_PRACTICAL_IDS.find(id=>
+        getPracticalQuestion(id).tool===tool
+      );
+
+      const owner=session;
+
+      const dummy=createPracticalTask(
+        id,task.question.variant,
+        ()=>session===owner&&owner.active()
+      );
+
+      dummy.selectTool(tool);
+      tools.set(tool,dummy);
+    }
+
+    return tools.get(tool);
+  }
+
+  function renderServer(task,q,s){
+    const app=getDesktopApp(s.activeApp);
+    const group=app?.group??s.menuGroup;
+
+    const section=box();
+
+    add('h3',app?.label??'서버 관리',section);
+
+    const path=navigation.get(task)??[];
+    const nav=box('pd-breadcrumb',section);
+
+    add('span',[app?.label??group,...path].join(' / '),nav);
+
+    if(path.length){
+      button('상위 메뉴',()=>{
+        navigation.set(task,path.slice(0,-1));
+        task.openMenu(group);
+        renderTask();
+      },nav);
+    }
+
+    const menu=box('pr-grid',section);
+
+    for(const entry of desktopMenuEntries(WINDOWS_PAGES,group,path)){
+      const b=button(
+        (entry.kind==='folder'?'▸ ':'')+entry.label,
+        ()=>{
+          if(entry.kind==='folder'){
+            navigation.set(task,entry.path);
+            task.openMenu(group);
+          }
+          else{
+            task.openPage(entry.id);
+          }
+
+          renderTask();
+        },
+        menu
+      );
+
+      if(entry.kind==='page'){
+        b.setAttribute('aria-pressed',String(s.menuPage===entry.id));
+      }
+    }
+
+    if(!s.menuPage)return;
+
+    const actual=task.menuMatches();
+
+    const fields=actual?q.fields:getNeutralDesktopFields(s.menuPage);
+    const draft=actual?s.draft:neutralDraft(task,s.menuPage);
+
+    const page=box('pr-box',section);
+
+    add('h3',WINDOWS_PAGES.find(p=>p[2]===s.menuPage)?.[3]??'설정',page);
+
+    const grid=box('pr-grid',page);
+    const status=add('p',
+      actual&&s.windowsApplied&&!s.windowsDirty?
+        '설정 적용 완료':'설정 항목을 입력하세요.',
+      page
+    );
+
+    status.className='pr-status';
+    status.setAttribute('role','status');
+
+    function edit(f,value){
+      if(actual)task.setField(f.key,value);
+      else draft[f.key]=value;
+
+      status.textContent='변경 사항 미적용';
+    }
+
+    for(const f of fields){
+      if(f.options){
+        selectField(grid,f.label,draft[f.key]??'',
+          [['','선택'],...f.options],v=>edit(f,v));
+      }
+      else if(f.key==='active'&&actual){
+        selectField(grid,f.label,draft[f.key]??'',
+          [['','선택'],['yes','활성화'],['no','비활성화']],
+          v=>edit(f,v));
+      }
+      else if(f.key==='protocol'&&actual){
+        selectField(grid,f.label,draft[f.key]??'',
+          [['','선택'],['http','HTTP'],['https','HTTPS']],
+          v=>edit(f,v));
+      }
+      else{
+        textField(grid,f,draft[f.key],v=>edit(f,v));
+      }
+    }
+
+    button('설정 적용',()=>{
+      if(actual){
+        status.textContent=task.applyWindows().message;
+      }
+      else if(fields.every(f=>String(draft[f.key]??'').trim())){
+        status.textContent='가상 작업 영역에 설정을 적용했습니다.';
+      }
+      else{
+        status.textContent='비어 있는 설정 항목이 있습니다.';
+      }
+    },page);
+  }
+
   function renderWritten(task,q,s){
     const section=box();add('h3','답안 입력',section);
     if(q.fields){
@@ -276,6 +445,12 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     stop();shell();const head=box('pr-bar');add('h2',result.mode==='exam'?'실기 모의시험 성적표':'실기 연습 결과',head);button('실습 목록',list,head);
     const summary=box();const score=add('p',result.score+'점',summary);score.className='pr-score';
     add('p','정답 '+result.results.filter(r=>r.correct).length+' / '+result.results.length+' · 첫 도구 선택 정확도 '+result.results.filter(r=>r.toolCorrect).length+' / '+result.results.length,summary);
+    if(!fromHistory||result.results.some(r=>r.firstApp)){
+      add('p','첫 애플리케이션 선택 정확도 '+
+        result.results.filter(r=>r.applicationCorrect===true).length+
+        ' / '+result.results.length,summary);
+    }
+
     if(result.reason==='timeout')add('p','제한 시간이 종료되어 자동 제출되었습니다.',summary);
     if(result.mode==='exam')add('p','KANET 연습용 균등 배점입니다. 실제 자격시험의 점수나 합격 여부를 보장하지 않습니다.',summary);
     if(!fromHistory&&(!result.historySaved||!result.legacySaved))add('p','일부 학습 기록 저장에 실패했습니다.',summary);
@@ -286,6 +461,15 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
       const q=getPracticalQuestion(row.id,row.variant);if(!q)continue;
       const item=box();add('strong',(row.correct?'정답':'오답')+' · '+q.title,item);
       add('p','도구: '+labelFor(row.firstTool)+' → 필요 도구: '+labelFor(q.tool)+(q.tool==='server'?' · 첫 메뉴 '+(row.menuCorrect?'일치':'불일치/미선택'):'')+(row.answered?'':' · 답안 작업 없음'),item);
+      if(row.firstApp||!fromHistory){
+        add('p','선택 앱: '+(getDesktopApp(row.firstApp)?.label??'미선택')+
+          ' / 필요 앱: '+(getDesktopApp(expectedPracticalApp(row.id))?.label??'미정'),item);
+      }
+
+      if(row.firstApp&&row.applicationCorrect===false&&row.correct){
+        button('앱 선택 다시 연습',()=>begin([{id:row.id,variant:row.variant}],'practice'),item);
+      }
+
       if(!row.correct){add('p',q.task,item);add('pre',q.solution,item);add('p',q.explanation,item);button('같은 문제 복습',()=>begin([{id:row.id,variant:row.variant}],'practice'),item);}
     }
   }
@@ -294,6 +478,45 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     const wrong=history.wrong();if(!wrong.length)add('p','아직 실기 실습 오답이 없습니다.');
     for(const row of wrong){const q=getPracticalQuestion(row.id,row.variant);if(q)button(q.title+' · '+labelFor(q.tool),()=>begin([{id:row.id,variant:row.variant}],'practice'));}
   }
+  function showApplicationReview(){
+    stop();
+    session=null;
+    shell();
+
+    const head=box('pr-bar');
+
+    add('h2','애플리케이션 선택 복습',head);
+    button('실습 목록',list,head);
+
+    const seen=new Set();
+    let count=0;
+
+    for(const record of history.list()){
+      for(const row of record.results){
+        if(!row.firstApp||row.applicationCorrect!==false)continue;
+        if(seen.has(row.id))continue;
+
+        seen.add(row.id);
+        count++;
+
+        const q=getPracticalQuestion(row.id,row.variant);
+        if(!q)continue;
+
+        const card=box();
+
+        add('strong',q.title,card);
+
+        add('p','선택한 앱: '+getDesktopApp(row.firstApp)?.label,card);
+
+        button('다시 연습',()=>begin([
+          {id:row.id,variant:row.variant}
+        ],'practice'),card);
+      }
+    }
+
+    if(!count)add('p','저장된 애플리케이션 선택 오답이 없습니다.');
+  }
+
   function showHistory(){
     stop();session=null;shell();const head=box('pr-bar');add('h2','시험 성적표',head);button('실습 목록',list,head);
     const records=history.list().filter(e=>e.mode==='exam');

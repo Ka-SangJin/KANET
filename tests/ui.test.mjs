@@ -8,6 +8,7 @@ class Element {
   constructor(tag) {
     this.tagName = tag;
     this.children = [];
+    this.parentNode = null;
     this.textContent = '';
     this.disabled = false;
     this.hidden = false;
@@ -49,16 +50,137 @@ class Element {
     };
   }
 
+  detach(node){
+    if(node instanceof Element&&node.parentNode){
+      const parent=node.parentNode;
+      const i=parent.children.indexOf(node);
+
+      if(i>=0)parent.children.splice(i,1);
+
+      node.parentNode=null;
+    }
+  }
+
   append(...x) {
-    this.children.push(...x);
+    for(const node of x){
+      this.detach(node);
+
+      this.children.push(node);
+
+      if(node instanceof Element)
+        node.parentNode=this;
+    }
   }
 
   prepend(...x) {
-    this.children.unshift(...x);
+    for(const node of [...x].reverse()){
+      this.detach(node);
+
+      this.children.unshift(node);
+
+      if(node instanceof Element)
+        node.parentNode=this;
+    }
   }
 
   replaceChildren(...x) {
-    this.children = x;
+    for(const node of this.children){
+      if(node instanceof Element)
+        node.parentNode=null;
+    }
+
+    this.children=[];
+    this.append(...x);
+  }
+
+  get parentElement(){
+    return this.parentNode instanceof Element
+      ?this.parentNode:null;
+  }
+
+  querySelector(selector){
+    if(!selector.startsWith('#'))
+      throw Error('Unsupported test selector: '+selector);
+
+    const id=selector.slice(1);
+
+    function search(node){
+      if(!(node instanceof Element))return null;
+
+      if(node.id===id)return node;
+
+      for(const child of node.children){
+        const found=search(child);
+
+        if(found)return found;
+      }
+
+      return null;
+    }
+
+    for(const child of this.children){
+      const found=search(child);
+
+      if(found)return found;
+    }
+
+    return null;
+  }
+
+  replaceWith(node){
+    const parent=this.parentNode;
+
+    if(!parent||node===this)return;
+
+    this.detach(node);
+
+    const index=parent.children.indexOf(this);
+
+    if(index<0)
+      throw Error('Missing virtual DOM child');
+
+    parent.children.splice(index,1,node);
+
+    this.parentNode=null;
+    node.parentNode=parent;
+  }
+
+  insertAdjacentElement(position,node){
+    position=position.toLowerCase();
+
+    if(position==='beforeend'){
+      this.append(node);
+      return node;
+    }
+
+    if(position==='afterbegin'){
+      this.prepend(node);
+      return node;
+    }
+
+    if(
+      position!=='beforebegin'&&
+      position!=='afterend'
+    ){
+      throw Error('Invalid insertion position');
+    }
+
+    const parent=this.parentNode;
+
+    if(!parent)return null;
+
+    this.detach(node);
+
+    const index=parent.children.indexOf(this);
+
+    parent.children.splice(
+      index+(position==='afterend'?1:0),
+      0,node
+    );
+
+    node.parentNode=parent;
+
+    return node;
   }
 
   setAttribute(name, value) {
@@ -104,10 +226,32 @@ function createTestEnvironment({
 
   // Shared storage is provided through options.
 
-  const document = {
-    body: new Element('body'),
+  const body=new Element('body');
 
-    getElementById: id => ids[id],
+  for(const element of Object.values(ids)){
+    body.append(element);
+  }
+
+  function findById(element,id){
+    if(!(element instanceof Element))
+      return null;
+
+    if(element.id===id)return element;
+
+    for(const child of element.children){
+      const found=findById(child,id);
+
+      if(found)return found;
+    }
+
+    return null;
+  }
+
+  const document = {
+    body,
+
+    getElementById: id =>
+      ids[id]??findById(body,id),
 
     createElement: tag => new Element(tag),
 
@@ -168,6 +312,7 @@ function createTestEnvironment({
   }
 
   return {
+    document,
     ids,
     store,
     cmd,
@@ -1002,17 +1147,78 @@ test('Review UI 15 - stored AI review restored without API request', () => {
 test('Live topology follows actual configuration and ping',()=>{
   const {ids,runCommands}=createTestEnvironment();
   const topology=ids.topology;
-  assert.ok(topology.children.some(n=>n.id==='network-live-details'));
+  const parent=topology.parentElement;
+
+  assert.ok(parent);
+
+  const initial=parent.querySelector(
+    '#network-live-details'
+  );
+
+  assert.ok(initial);
+
+  assert.equal(
+    parent.children[parent.children.indexOf(topology)+1],
+    initial
+  );
   runCommands(['en','conf t','int g0/0','no shut','end']);
   ids['test-btn'].onclick();
   assert.match(ids['path-result'].textContent,/PING 성공/);
   const svg=topology.children[0];
   assert.ok(svg.children.some(n=>n.attributes.stroke==='#eac66d'));
   assert.ok(svg.children.some(n=>n.attributes.stroke==='#7acbff'));
-  const detail=topology.children.find(n=>n.id==='network-live-details');
+  const detail=parent.querySelector(
+    '#network-live-details'
+  );
+
+  assert.ok(detail);
+
+  assert.equal(detail.parentElement,parent);
+
+  assert.equal(
+    parent.children.filter(
+      n=>n.id==='network-live-details'
+    ).length,
+    1
+  );
   assert.ok(detail.children.some(n=>n.textContent.includes('응답 (파란색)')));
   runCommands(['conf t','int g0/0','shutdown','end']);
   ids['test-btn'].onclick();
   assert.match(ids['path-result'].textContent,/PING 실패/);
   assert.equal(topology.children[0].children.some(n=>n.attributes.stroke==='#7acbff'),false);
+});
+
+
+test('Dynamic incident diagnostics remains attached',()=>{
+  const env=createTestEnvironment();
+
+  const panel=env.document.getElementById(
+    'incident-diagnostics'
+  );
+
+  assert.ok(panel);
+
+  const brief=env.ids['mission-brief'];
+  const parent=brief.parentNode;
+
+  assert.equal(panel.parentNode,parent);
+
+  assert.equal(
+    parent.children[parent.children.indexOf(brief)+1],
+    panel
+  );
+
+  assert.ok(panel.children.length>0);
+
+  env.cmd('enable');
+
+  assert.equal(
+    env.document.getElementById('incident-diagnostics'),
+    panel
+  );
+
+  assert.equal(
+    parent.children.filter(x=>x===panel).length,
+    1
+  );
 });

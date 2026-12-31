@@ -1,6 +1,8 @@
 // STEP 108-A: run the real office entry points against small, isolated VM fixtures.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {isCommunityMap} from '../src/community.mjs';
+import {isTowerMap} from '../src/tower.mjs';
 
 function extract(source, name) {
   const match = source.match(new RegExp(`^function ${name}\\(`, 'm'));
@@ -74,6 +76,8 @@ export function renderOfficeFrame(source) {
     roomNPCStore: { syncLiveSchedule: note('syncLiveSchedule') },
     gameTime: { hour: 9, minute: 0 },
     officeMapManager: { getCurrentMapId: () => 'office' },
+    isCommunityMap,
+    isTowerMap,
     isOutsideOfficeMap: () => false,
     player: { x: 304, y: 82 },
     getOfficeCamera: () => ({ x: 0, y: 0 }),

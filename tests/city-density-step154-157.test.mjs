@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {CITY_BUILDINGS,CITY_OBSTACLES}
+import {CITY_BUILDINGS,CITY_OBSTACLES,drawBuilding}
   from '../src/city-world.mjs';
 
 import {
@@ -30,6 +30,42 @@ for(const b of buildings){
   test(b.id+' modular geometry',()=>{
     const p=getExteriorBuildingPlan(b);
 
+    if(b.id==='restaurant'){
+      assert.equal(p,null);
+
+      const rectangles=[];
+      const labels=[];
+
+      let depth=0;
+
+      const ctx={
+        save(){depth++;},
+        restore(){depth--;},
+
+        fillRect(x,y,w,h){
+          rectangles.push({x,y,w,h});
+        },
+
+        fillText(text){
+          labels.push(text);
+        }
+      };
+
+      drawBuilding(ctx,b,12);
+
+      assert.ok(rectangles.length>20);
+      assert.ok(labels.includes('KANET BISTRO'));
+      assert.equal(depth,0);
+
+      assert.equal(checkOutsideCollision(
+        b.x+b.width/2-16,
+        b.y+b.height-40
+      ),false);
+
+      return;
+    }
+
+    assert.ok(p);
     assert.ok(p.parts.length>=1);
 
     let x=b.x;
@@ -59,6 +95,13 @@ for(const b of buildings){
 test('Original source sprites are not repeated in full',()=>{
   for(const b of buildings){
     const p=getExteriorBuildingPlan(b);
+
+    if(b.id==='restaurant'){
+      assert.equal(p,null);
+      continue;
+    }
+
+    assert.ok(p);
 
     if(b.id==='home')continue;
 

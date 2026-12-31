@@ -1,3 +1,4 @@
+import {createAdvancedNetworkUI} from './advanced-network-ui.mjs';
 import {createSwitchingUI} from './switching-ui.mjs';
 import {
   COURSES,QUESTION_IDS,createQuestion,
@@ -118,6 +119,12 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
     return b;
   }
 
+  const advancedNetworkUI=createAdvancedNetworkUI({
+    content,
+    storage:localStorage,
+    onHome:()=>home()
+  });
+
   const switchingUI=createSwitchingUI({
     content,
     storage:localStorage,
@@ -169,6 +176,7 @@ export function installAcademy({canOpen,onOpen,atDesk=()=>false,getMission=()=>n
 
     action('통합 자격증 학습센터',()=>certUI.open());
     action('스위치 / VLAN / DHCP 실습실',()=>switchingUI.open());
+    action('ACL / NAT / PAT / OSPF 심화 실습실',()=>advancedNetworkUI.open());
 
     const examMode=add('select','');
 

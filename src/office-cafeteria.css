@@ -1,0 +1,109 @@
+
+#cafeteria-open[hidden],
+#cafeteria-panel[hidden] {
+  display: none !important;
+}
+
+#cafeteria-open {
+  position: fixed;
+  top: 110px;
+  right: 16px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid #527b93;
+  border-radius: 6px;
+  background: #17344a;
+  color: #fff;
+  cursor: pointer;
+}
+
+#cafeteria-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #020812c9;
+}
+
+.cafeteria-window {
+  box-sizing: border-box;
+  width: min(580px, 100%);
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #45657d;
+  border-radius: 12px;
+  background: #102235;
+  color: #eaf3fb;
+}
+
+.cafeteria-header,
+.cafeteria-food {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cafeteria-header {
+  font-size: 12px;
+  color: #9fb8cc;
+}
+
+#cafeteria-menu {
+  display: grid;
+  gap: 8px;
+}
+
+.cafeteria-food {
+  padding: 12px;
+  border: 1px solid #314b61;
+  border-radius: 8px;
+  background: #182e43;
+}
+
+.cafeteria-food p {
+  margin: 5px 0;
+  font-size: 12px;
+  color: #b8cbdc;
+}
+
+.cafeteria-food small {
+  color: #69dfae;
+}
+
+.cafeteria-window button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #4d738c;
+  border-radius: 6px;
+  background: #244c64;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cafeteria-window button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#cafeteria-feedback {
+  min-height: 20px;
+  color: #9edfc8;
+}
+
+.kanet-mobile #cafeteria-open {
+  top: 130px;
+  right: 10px;
+}
+
+.kanet-mobile .cafeteria-window {
+  padding: 14px;
+}
+
+.kanet-mobile .cafeteria-food {
+  padding: 9px;
+}

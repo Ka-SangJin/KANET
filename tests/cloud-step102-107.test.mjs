@@ -1,3 +1,4 @@
+import {readOfficeHTMLForTest} from './office-html-test-helper.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto,randomBytes} from 'node:crypto';
@@ -290,7 +291,7 @@ test('PWA file manifest includes cloud client files, excludes network API path',
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test('Actual project source integration preserves old title and Gemini route',()=>{
- const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const index=readOfficeHTMLForTest();
  const build=readFileSync(new URL('../tools/build.mjs',import.meta.url),'utf8');
  const server=readFileSync(new URL('../tools/server.mjs',import.meta.url),'utf8');
  const gemini=readFileSync(new URL('../api/gemini.mjs',import.meta.url),'utf8');

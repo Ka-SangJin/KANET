@@ -1,5 +1,37 @@
 
 import {
+  readOfficeSnapshot,
+  persistOfficeSnapshot,
+  normalizeOfficePosition,
+  restoreOfficeTimeAndMoney
+} from './office-save.mjs';
+
+
+import {
+  chooseMovementRoom,
+  hasOfficeFootCollision,
+  recoverPlayerCollision,
+  advancePlayerMovement
+} from './office-movement.mjs';
+
+import {
+  findClosestOfficeNPC,
+  getNPCDisplayName
+} from './office-npc-interaction.mjs';
+
+import {
+  advanceOfficeClock
+} from './office-clock.mjs';
+
+import {
+  chooseWorldCamera,
+  drawOfficeWalls,
+  drawOfficeEntrance,
+  drawOfficeDepthLayer
+} from './office-rendering.mjs';
+
+
+import {
   COMMUNITY_MAPS,COMMUNITY_SPAWN,
   isCommunityMap,checkCommunityCollision,
   getCommunityReturnSpawn,drawCommunity
@@ -114,17 +146,22 @@ import {
 } from './office-expansion.mjs';
 
 function getWorldCamera() {
-  if(isHomeMap()) return getHomeCamera(player);
-  if(isOutdoorMap()) return getCityCamera(player);
-  if(!isOutsideOfficeMap()) return getOfficeCamera(player);
-  return {x:0,y:0};
+  return chooseWorldCamera({
+    player,
+    isHomeMap,
+    isOutdoorMap,
+    isOutsideOfficeMap,
+    getHomeCamera,
+    getCityCamera,
+    getOfficeCamera
+  });
 }
 
 function getMovementRoom() {
-  if(isHomeMap()) return HOME_ROOM;
-  return isOutsideOfficeMap()
-    ?{x:32,y:20,width:576,height:320}
-    :OFFICE_ROOM;
+  return chooseMovementRoom(
+    isHomeMap,isOutsideOfficeMap,
+    HOME_ROOM,OFFICE_ROOM
+  );
 }
 
 import {
@@ -696,60 +733,14 @@ function drawFloor() {
 
 // 사무실 벽
 function drawWalls() {
-  const { x, y, width, height } = room;
-
-  // 상단 벽
-  rect(x, y, width, 64, '#9bbfce');
-  rect(x, y, width, 3, '#c6dce4');
-
-  // 벽 하단 패널
-  rect(x, y + 30, width, 34, '#628ca0');
-
-  for (let i = 0; i < Math.ceil(width/TILE); i++) {
-    const px = x + i * TILE;
-
-    rect(px, y + 30, 2, 34, '#4e768a');
-    rect(px + 2, y + 30, 1, 34, '#80a9bb');
-  }
-
-  // 몰딩
-  rect(x, y + 27, width, 3, '#d0e3e9');
-  rect(x, y + 30, width, 2, '#466779');
-  rect(x, y + 60, width, 4, '#39596b');
-
-  // 벽 그림자
-  rect(x, y + 64, width, 5, '#609fb9');
-
-  // 외곽선
-  rect(x - 3, y - 3, width + 6, 3, '#263d50');
-  rect(x - 3, y, 3, height, '#263d50');
-  rect(x + width, y, 3, height, '#263d50');
-  rect(x - 3, y + height, width + 6, 3, '#263d50');
-  drawCompanyWallDetails(ctx);
+  drawOfficeWalls({
+    ctx,room,TILE,rect,drawCompanyWallDetails
+  });
 }
 
 // 서버실 입구
 function drawDoor() {
-  const x = 288;
-  const y = 20;
-
-  rect(x - 3, y, 70, 64, '#344f61');
-  rect(x, y, 64, 64, '#294555');
-
-  // 문 내부
-  rect(x + 4, y + 4, 56, 60, '#486d80');
-  rect(x + 6, y + 6, 52, 58, '#355567');
-
-  // 문턱
-  rect(x, y + 59, 64, 5, '#a0c8d8');
-
-  // 중앙 복도 표지판
-  rect(x + 78, y + 10, 65, 17, '#243c4a');
-  rect(x + 80, y + 12, 61, 13, '#e0f0ed');
-
-  ctx.fillStyle = '#243c4a';
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText('HALLWAY', x + 89, y + 22);
+  drawOfficeEntrance({ctx,rect});
 }
 
 // 사무용 책상
@@ -793,99 +784,32 @@ function drawServer(x, y) {
 
 // 가구 전체 출력
 function drawFurniture() {
-  const objects = [];
-
-  for(const item of OFFICE_FIXTURES) {
-    objects.push({
-      depth:item.y+item.height,
-      draw:()=>drawOfficeFixture(ctx,item)
-    });
-  }
-
-  desks.forEach((desk, i) => {
-    const { x, y } = desk;
-
-    // 책상
-    objects.push({
-      depth: y + 48,
-      draw: () => {
-        const detailed=drawDetailedWorkstation(
-          ctx,desk,i,
-          ()=>drawDesk(x,y)
-        );
-
-        // Preserve original artwork fallback.
-        if(!detailed){
-          drawDesk(x,y);
-          drawComputer(x+12,y-5);
-
-          if(i%2===0){
-            drawCup(x+73,y+15);
-          }else{
-            drawPaper(x+65,y+8);
-          }
-        }
-        drawWorkspaceUpgrade(ctx,desk,career.xp);
-      }
-    });
-
-    // 의자
-    objects.push({
-      depth: y + 74,
-      draw: () => {
-        drawChair(x + 14, y + 48);
-      }
-    });
+  drawOfficeDepthLayer({
+    ctx,
+    OFFICE_FIXTURES,
+    desks,
+    plants,
+    servers,
+    npcs,
+    player,
+    career,
+    avatars,
+    lifeStore,
+    drawOfficeFixture,
+    drawDetailedWorkstation,
+    drawWorkspaceUpgrade,
+    drawDesk,
+    drawComputer,
+    drawCup,
+    drawPaper,
+    drawChair,
+    drawPlant,
+    drawServer,
+    drawNPC,
+    drawCharacter,
+    getLifeAvatar,
+    isGameVisible:()=>document.getElementById('title-screen').hidden
   });
-
-  // 화분
-  plants.forEach(p => {
-    objects.push({
-      depth: p.y + 29,
-      draw: () => drawPlant(p.x, p.y)
-    });
-  });
-
-  // 서버
-  servers.forEach(s => {
-    objects.push({
-      depth: s.y + 44,
-      draw: () => drawServer(s.x, s.y)
-    });
-  });
-
-    // NPC 직원
-  if (document.getElementById('title-screen').hidden) {
-    npcs.forEach(npc => {
-      objects.push({
-        depth: npc.y + 48,
-        draw: () => drawNPC(ctx, npc)
-      });
-    });
-  }
-
-  // 플레이어
-  if (document.getElementById('title-screen').hidden) {
-    objects.push({
-      depth: player.y + player.height,
-      draw: () => {
-        drawCharacter(
-          ctx,
-          Math.round(player.x),
-          Math.round(player.y),
-          getLifeAvatar(avatars[player.avatar]||avatars[0],lifeStore.serialize()),
-          2,
-          player.direction,
-          player.walkFrame
-        );
-      }
-    });
-  }
-
-  // 화면 위쪽부터 순서대로 출력
-  objects.sort((a, b) => a.depth - b.depth);
-
-  objects.forEach(obj => obj.draw());
 }
 function drawHUD() {
   const weekdays = [
@@ -1401,6 +1325,7 @@ function checkMovementCollision(x,y) {
 
 
 function checkCollision(x,y) {
+
   if(isCommunityMap(officeMapManager.getCurrentMapId())){
     return checkCommunityCollision(
       officeMapManager.getCurrentMapId(),x,y
@@ -1480,33 +1405,14 @@ function checkCollision(x,y) {
     return checkHallwayCollision(x, y);
   }
 
-  const feet = {
-    x: x + 8,
-    y: y + 40,
-    width: 16,
-    height: 8
-  };
 
-  // 가구 충돌
-  const furnitureCollision = obstacles.some(obj =>
-    feet.x < obj.x + obj.width &&
-    feet.x + feet.width > obj.x &&
-    feet.y < obj.y + obj.height &&
-    feet.y + feet.height > obj.y
+  return hasOfficeFootCollision(
+    x,y,obstacles,npcs
   );
-
-  // NPC 충돌
-  const npcCollision = npcs.some(npc =>
-    feet.x < npc.x + 24 &&
-    feet.x + feet.width > npc.x + 8 &&
-    feet.y < npc.y + 48 &&
-    feet.y + feet.height > npc.y + 36
-  );
-
-  return furnitureCollision || npcCollision;
 }
 
 function updatePlayer(dt, impactDt = dt) {
+
   restaurantSession.sync(
     titleScreen.hidden
       ?officeMapManager.getCurrentMapId()
@@ -1570,76 +1476,11 @@ function updatePlayer(dt, impactDt = dt) {
     resetOutsideVehicleImpact(player);
   }
 
-  let dx = 0;
-  let dy = 0;
 
-  if (keys.has('KeyW') || keys.has('ArrowUp')) {
-    dy -= 1;
-  }
-
-  if (keys.has('KeyS') || keys.has('ArrowDown')) {
-    dy += 1;
-  }
-
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) {
-    dx -= 1;
-  }
-
-  if (keys.has('KeyD') || keys.has('ArrowRight')) {
-    dx += 1;
-  }
-
-  player.moving = dx !== 0 || dy !== 0;
-
-  if (!player.moving) {
-  player.walkTime = 0;
-  player.walkFrame = 0;
-  return;
-}
-
-player.walkTime += dt;
-
-player.walkFrame =
-  Math.floor(player.walkTime / 0.13) % 4;
-
-  // 방향 전환
-  if (dx > 0) player.direction = 'right';
-  else if (dx < 0) player.direction = 'left';
-  else if (dy > 0) player.direction = 'down';
-  else if (dy < 0) player.direction = 'up';
-
-  // 대각선 속도 보정
-  const length = Math.hypot(dx, dy);
-
-  dx /= length;
-  dy /= length;
-
-  const nextX = player.x + dx * player.speed * dt;
-const nextY = player.y + dy * player.speed * dt;
-
-// X축 충돌 검사
-if (!checkMovementCollision(nextX, player.y)) {
-  player.x = nextX;
-}
-
-// Y축 충돌 검사
-if (!checkMovementCollision(player.x, nextY)) {
-  player.y = nextY;
-}
-
-  if (isOutdoorMap()) return;
-
-  const bounds=getMovementRoom();
-
-  player.x=Math.max(
-    bounds.x,
-    Math.min(player.x,bounds.x+bounds.width-player.width)
-  );
-
-  player.y=Math.max(
-    bounds.y+24,
-    Math.min(player.y,bounds.y+bounds.height-player.height)
-  );
+  return advancePlayerMovement({
+    player,keys,dt,checkMovementCollision,
+    isOutdoorMap,getMovementRoom
+  });
 }
 
 // =============================
@@ -1681,26 +1522,9 @@ function processDailySalary() {
 }
 
 function updateGameTime(dt) {
-  gameTime.elapsed += dt;
-
-  if (gameTime.elapsed >= gameTime.speed) {
-    gameTime.elapsed -= gameTime.speed;
-
-    gameTime.minute++;
-
-    if (gameTime.minute >= 60) {
-      gameTime.minute = 0;
-      gameTime.hour++;
-    }
-
-    if (gameTime.hour >= 24) {
-      gameTime.hour = 0;
-      gameTime.day++;
-    }
-
-    processDailySalary();
-    drawHUD();
-  }
+  return advanceOfficeClock(
+    gameTime,dt,processDailySalary,drawHUD
+  );
 }
 
 function updateInteraction() {
@@ -1725,23 +1549,7 @@ function updateInteraction() {
   return;
 }
 
-  let closestNPC = null;
-  let closestDistance = 45;
-
-  // 가장 가까운 NPC 검색
-  for (const npc of npcs) {
-    const distance = Math.hypot(
-      player.x - npc.x,
-      player.y - npc.y
-    );
-
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestNPC = npc;
-    }
-  }
-
-  nearbyNPC = closestNPC;
+  nearbyNPC = findClosestOfficeNPC(player,npcs);
 
   // 주변에 NPC가 없는 경우
   if (!nearbyNPC) {
@@ -1751,8 +1559,7 @@ function updateInteraction() {
 
   interactionUI.hidden = false;
 
-  const name =
-    `${nearbyNPC.name} ${nearbyNPC.rank}`;
+  const name = getNPCDisplayName(nearbyNPC);
 
   if (npcNameUI.textContent !== name) {
     npcNameUI.textContent = name;
@@ -5700,20 +5507,12 @@ function saveOffice() {
   };
 
   try {
-    localStorage.setItem(
-      OFFICE_SAVE_KEY,
-      JSON.stringify(data)
-    );
-
-    playerProfile.money = career.money;
-    playerProfile.day = gameTime.day;
-
-    localStorage.setItem(
-      PROFILE_KEY,
-      JSON.stringify(playerProfile)
-    );
-
-    return true;
+    return persistOfficeSnapshot({
+      storage:localStorage,
+      officeKey:OFFICE_SAVE_KEY,
+      profileKey:PROFILE_KEY,
+      data,playerProfile,career,gameTime
+    });
   } catch (error) {
     console.error('게임 저장 실패:', error);
     return false;
@@ -5722,17 +5521,13 @@ function saveOffice() {
 
 function loadOffice() {
   try {
-    const saved = JSON.parse(
-      localStorage.getItem(OFFICE_SAVE_KEY)
+    const saved=readOfficeSnapshot(
+      localStorage,
+      OFFICE_SAVE_KEY,
+      playerProfile?.nickname
     );
 
-    if (
-      !saved ||
-      typeof saved !== 'object' ||
-      saved.nickname !== playerProfile?.nickname
-    ) {
-      return;
-    }
+    if(!saved)return;
 
     warpStore.restore(saved.warp ?? null);
     warpStore.visit(saved.map?.mapId);
@@ -5764,19 +5559,10 @@ function loadOffice() {
           : saved.player)
       : null;
 
-    player.x = Number.isFinite(position?.x)
-      ? position.x
-      : spawn.x;
-
-    player.y = Number.isFinite(position?.y)
-      ? position.y
-      : spawn.y;
-
-    player.direction = [
-      'up', 'down', 'left', 'right'
-    ].includes(position?.direction)
-      ? position.direction
-      : spawn.direction;
+    Object.assign(
+      player,
+      normalizeOfficePosition(position,spawn)
+    );
 
     if (checkCollision(player.x, player.y)) {
       Object.assign(player, spawn);
@@ -5792,26 +5578,9 @@ function loadOffice() {
 
     keys.clear();
 
-    if (
-      saved.gameTime &&
-      typeof saved.gameTime === 'object' &&
-      !Array.isArray(saved.gameTime)
-    ) {
-      for (const key of Object.keys(gameTime)) {
-        const value = saved.gameTime[key];
-
-        if (Number.isFinite(value) && value >= 0) {
-          gameTime[key] = value;
-        }
-      }
-    }
-
-    if (
-      Number.isFinite(saved.money) &&
-      saved.money >= 0
-    ) {
-      career.money = saved.money;
-    }
+    restoreOfficeTimeAndMoney(
+      saved,gameTime,career
+    );
 
     loadCareer();
 
@@ -5939,50 +5708,10 @@ function closeReward() {
 }
 
 function resolvePlayerCollision() {
-  if (!checkCollision(player.x, player.y)) {
-    return;
-  }
-
-  const originX = player.x;
-  const originY = player.y;
-
-  const outdoor=isOutdoorMap();
-  const bounds=getMovementRoom();
-
-  const minX=outdoor?0:bounds.x;
-  const minY=outdoor?0:bounds.y+24;
-
-  const maxX=(outdoor
-    ?CITY_WIDTH:bounds.x+bounds.width)-player.width;
-
-  const maxY=(outdoor
-    ?CITY_HEIGHT:bounds.y+bounds.height)-player.height;
-
-  // 주변의 안전한 위치 탐색
-  for (let radius = 4; radius <= 640; radius += 4) {
-    for (let angle = 0; angle < 360; angle += 15) {
-      const rad = angle * Math.PI / 180;
-
-      const x = originX + Math.cos(rad) * radius;
-      const y = originY + Math.sin(rad) * radius;
-
-      if (
-        x < minX ||
-        x > maxX ||
-        y < minY ||
-        y > maxY
-      ) {
-        continue;
-      }
-
-      if (!checkCollision(x, y)) {
-        player.x = x;
-        player.y = y;
-
-        return;
-      }
-    }
-  }
+  return recoverPlayerCollision({
+    player,checkCollision,isOutdoorMap,
+    getMovementRoom,CITY_WIDTH,CITY_HEIGHT
+  });
 }
 
 const promotionOverlay =
@@ -7618,9 +7347,7 @@ function updateRoomNPCInteraction() {
 
   roomNPCStore.facePlayer(npc, player);
 
-  const name = npc.activityLabel
-    ? `${npc.name} ${npc.rank} · ${npc.activityLabel}`
-    : `${npc.name} ${npc.rank}`;
+  const name = getNPCDisplayName(npc,true);
 
   if (npcNameUI.textContent !== name) {
     npcNameUI.textContent = name;

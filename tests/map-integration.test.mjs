@@ -1,3 +1,30 @@
+
+import {
+  readOfficeSnapshot,
+  normalizeOfficePosition,
+  restoreOfficeTimeAndMoney
+} from '../src/office-save.mjs';
+
+import { RESTAURANT_SPAWN } from '../src/restaurant.mjs';
+import { FINANCE_SPAWN } from '../src/finance.mjs';
+import { HOTEL_SPAWN } from '../src/hotel.mjs';
+import { HOTEL_ROOM_SPAWN } from '../src/hotel.mjs';
+import { SHOP_SPAWN } from '../src/shop-world.mjs';
+
+import {
+  isCommunityMap,
+  COMMUNITY_SPAWN,
+  checkCommunityCollision,
+  getCommunityReturnSpawn
+} from '../src/community.mjs';
+
+import {
+  isTowerMap,
+  TOWER_SPAWN,
+  checkTowerCollision,
+  getTowerTravelSpawn
+} from '../src/tower.mjs';
+
 import {
   restoreHomePosition as kanetRestoreHomePosition
 } from '../src/home.mjs';
@@ -169,7 +196,23 @@ function restorePlayer(saved, collision = () => false) {
   const restoreErrors = [];
 
   const context = vm.createContext({
+    readOfficeSnapshot,
+    normalizeOfficePosition,
+    restoreOfficeTimeAndMoney,
     isHomeMap: () => map.getCurrentMapId() === 'home',
+    RESTAURANT_SPAWN,
+    FINANCE_SPAWN,
+    HOTEL_SPAWN,
+    HOTEL_ROOM_SPAWN,
+    SHOP_SPAWN,
+    isCommunityMap,
+    COMMUNITY_SPAWN,
+    checkCommunityCollision,
+    getCommunityReturnSpawn,
+    isTowerMap,
+    TOWER_SPAWN,
+    checkTowerCollision,
+    getTowerTravelSpawn,
     restoreHomePosition: kanetRestoreHomePosition,
 
     warpStore: createWarpStore(),

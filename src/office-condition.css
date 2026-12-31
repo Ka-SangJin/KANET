@@ -1,0 +1,112 @@
+
+#condition-hud[hidden] {
+  display: none !important;
+}
+
+#condition-hud {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 35;
+  box-sizing: border-box;
+  width: 190px;
+  padding: 12px;
+  border: 1px solid #405d76;
+  border-radius: 8px;
+  background: #0d1b2df2;
+  color: #edf4fa;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.condition-heading,
+.condition-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.condition-heading {
+  margin-bottom: 10px;
+  font-weight: bold;
+}
+
+.condition-row {
+  margin: 5px 0;
+  color: #c5d4e0;
+}
+
+#condition-label {
+  color: #55e5c3;
+}
+
+#condition-hud[data-level="normal"] #condition-label {
+  color: #8cbcf0;
+}
+
+#condition-hud[data-level="tired"] #condition-label {
+  color: #e9bd62;
+}
+
+#condition-hud[data-level="exhausted"] #condition-label {
+  color: #f07878;
+}
+
+#condition-hud progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  appearance: none;
+}
+
+#condition-hud progress::-webkit-progress-bar {
+  background: #263c50;
+}
+
+#condition-energy-bar {
+  accent-color: #55cfa0;
+}
+
+#condition-fatigue-bar {
+  accent-color: #e7a85c;
+}
+
+#condition-energy-bar::-webkit-progress-value {
+  background: #55cfa0;
+}
+
+#condition-fatigue-bar::-webkit-progress-value {
+  background: #e7a85c;
+}
+
+#condition-energy-bar::-moz-progress-bar {
+  background: #55cfa0;
+}
+
+#condition-fatigue-bar::-moz-progress-bar {
+  background: #e7a85c;
+}
+
+.kanet-mobile #condition-hud {
+  left: max(8px, env(safe-area-inset-left));
+  bottom: auto;
+  top: 130px;
+  width: 126px;
+  padding: 8px;
+  font-size: 10px;
+}
+
+.kanet-mobile .condition-heading {
+  margin-bottom: 5px;
+}
+
+.kanet-mobile .condition-row {
+  margin: 3px 0;
+}
+
+.kanet-mobile #condition-hud progress {
+  height: 5px;
+}

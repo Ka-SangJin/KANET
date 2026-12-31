@@ -1,3 +1,4 @@
+import {advanceOfficeClock} from '../src/office-clock.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -74,6 +75,7 @@ function setup(overrides = {}) {
   let hudCount = 0;
 
   const context = vm.createContext({
+    advanceOfficeClock,
     minigamePanel: { hidden: true },
     career,
     economyStore,

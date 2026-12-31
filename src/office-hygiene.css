@@ -1,0 +1,151 @@
+
+.hygiene-game,
+.hygiene-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hygiene-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #29414b;
+  color: #d8f1f8;
+}
+
+.hygiene-header strong {
+  color: #f4db9c;
+}
+
+.hygiene-content h2,
+.hygiene-content h3,
+.hygiene-content p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.hygiene-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #40545e;
+}
+
+.hygiene-track[hidden] {
+  display: none;
+}
+
+.hygiene-bar {
+  height: 100%;
+  background: #89d4e7;
+  transition: width 100ms linear;
+}
+
+.hygiene-bar[data-urgent="true"] {
+  background: #e37b83;
+}
+
+.hygiene-hands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hygiene-hand {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #668c9b;
+  border-radius: 12px;
+  background: #293e48;
+}
+
+.hygiene-hand h3 {
+  text-align: center;
+  color: #bce6f2;
+}
+
+.hygiene-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.hygiene-zone {
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 4px;
+  border: 1px solid #8da6af;
+  border-radius: 8px;
+  background: #435b65;
+  color: #eaf5fa;
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hygiene-zone[data-state="dirty"] {
+  background: #63543b;
+  border-color: #c9aa62;
+  color: #fff0bb;
+}
+
+.hygiene-zone[data-state="cleaned"] {
+  background: #376b5b;
+  border-color: #8bd4b5;
+  color: #d0ffea;
+}
+
+.hygiene-zone:disabled {
+  cursor: default;
+}
+
+.hygiene-action {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #83b6c9;
+  border-radius: 8px;
+  background: #416e81;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hygiene-action:hover {
+  background: #51889e;
+}
+
+.hygiene-action:focus-visible,
+.hygiene-zone:focus-visible {
+  outline: 3px solid #c3f2ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .hygiene-hands {
+    gap: 6px;
+  }
+
+  .hygiene-hand {
+    padding: 6px;
+  }
+
+  .hygiene-grid {
+    gap: 5px;
+  }
+
+  .hygiene-zone {
+    min-height: 46px;
+    font-size: 11px;
+  }
+
+  .hygiene-header {
+    padding: 8px;
+    font-size: 12px;
+  }
+}

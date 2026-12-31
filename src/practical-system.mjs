@@ -1,4 +1,8 @@
 import {
+  DESKTOP_PRACTICAL_IDS,DESKTOP_EXTRA_PAGES,DESKTOP_PAGE_BY_ID,
+  getDesktopApp,getDesktopQuestion,desktopExpectedApplication
+} from './practical-desktop-system.mjs';
+import {
   QUESTION_IDS,createQuestion,createPractice,getAcademyExamGroup,WIRE_COLORS
 } from './academy-system.mjs';
 import {makeLab,execute,prompt,ping,inspectRouter,ipNumber,prefix} from './engine.mjs';
@@ -22,6 +26,7 @@ const NEW_SERVER=['pr-dns-cname','pr-dns-mx','pr-dhcp-exclusion','pr-iis-binding
 const NEW_WRITTEN=['pr-written-arp','pr-written-tcp','pr-written-dhcp','pr-written-subnet'];
 export const NEW_PRACTICAL_IDS=Object.freeze([...NEW_ROUTER,...NEW_SERVER,...NEW_WRITTEN]);
 export const PRACTICAL_IDS=Object.freeze([...QUESTION_IDS,...NEW_PRACTICAL_IDS]);
+export const ALL_PRACTICAL_IDS=Object.freeze([...PRACTICAL_IDS,...DESKTOP_PRACTICAL_IDS]);
 const WINDOWS_PAGES=Object.freeze([
   ['network','네트워크 연결','ipv4','IPv4 속성'],
   ['network','네트워크 연결','dns-client','DNS 서버 주소'],
@@ -36,10 +41,12 @@ const WINDOWS_PAGES=Object.freeze([
   ['dhcp','DHCP 관리자','dhcp-exclusion','IPv4 / 주소 풀 / 제외 범위'],
   ['dhcp','DHCP 관리자','dhcp-leases','IPv4 / 임대 목록'],
   ['iis','웹 서버 관리자','iis-binding','사이트 / 바인딩'],
-  ['iis','웹 서버 관리자','iis-logs','사이트 / 로그']
+  ['iis','웹 서버 관리자','iis-logs','사이트 / 로그'],
+  ...DESKTOP_EXTRA_PAGES
 ].map(Object.freeze));
 export {WINDOWS_PAGES};
 const WINDOW_PAGE={
+  ...DESKTOP_PAGE_BY_ID,
   'win-ip':'ipv4','win-dns-client':'dns-client','win-computer':'computer',
   'win-dns-a':'dns-a','win-dhcp-scope':'dhcp-scope','win-dhcp-reservation':'dhcp-reservation',
   'pr-dns-cname':'dns-cname','pr-dns-mx':'dns-mx','pr-dhcp-exclusion':'dhcp-exclusion','pr-iis-binding':'iis-binding'
@@ -142,6 +149,7 @@ function extraWritten(id,n){
 }
 export function getPracticalQuestion(id,variant=10){
   const n=clampVariant(variant);
+  if(DESKTOP_PRACTICAL_IDS.includes(id))return getDesktopQuestion(id,n);
   if(NEW_ROUTER.includes(id))return routerDefinition(id,n).question;
   if(NEW_SERVER.includes(id))return extraServer(id,n);
   if(NEW_WRITTEN.includes(id))return extraWritten(id,n);
@@ -161,6 +169,31 @@ export function makeExamPlan(random=Math.random){
     ...shuffle(groups.cable).slice(0,EXAM_QUOTAS.cable)];
   return shuffle(selected).map(id=>({id,variant:10+Math.max(0,Math.min(190,Math.floor(random()*191)))}));
 }
+export function expectedPracticalApp(id){
+  const q=getPracticalQuestion(id);
+  return desktopExpectedApplication(q,WINDOW_PAGE[id],WINDOWS_PAGES);
+}
+
+export function makeDesktopExamPlan(random=Math.random){
+  const plan=makeExamPlan(random);
+  const extra=[...DESKTOP_PRACTICAL_IDS];
+
+  for(let i=extra.length-1;i>0;i--){
+    const j=Math.max(0,Math.min(i,Math.floor(random()*(i+1))));
+    [extra[i],extra[j]]=[extra[j],extra[i]];
+  }
+
+  let cursor=0;
+
+  return plan.map(p=>{
+    if(getPracticalQuestion(p.id).tool==='server'&&cursor<3){
+      return {...p,id:extra[cursor++]};
+    }
+
+    return p;
+  });
+}
+
 function isValidField(f,value){
   if(f.type==='ip')return /^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$/.test(value)&&ipNumber(value)!==null;
   if(f.type==='mac')return /^([0-9a-f]{12}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2}|(?:[0-9a-f]{2}:){5}[0-9a-f]{2})$/i.test(value);
@@ -178,6 +211,7 @@ export function createPracticalTask(id,variant=10,canEdit=()=>true){
   const lab=custom?.lab||base?.lab||null;
   let activeTool=null,firstTool=null,selectedRouter=lab?.routers[0]?.id??null;
   let menuGroup=null,menuPage=null,firstPage=null,usedCorrectTool=false;
+  let activeApp=null,firstApp=null;
   let windowsApplied=false,windowsDirty=false,answer='',tester=null;
   let draft=Object.create(null),committed=Object.create(null);
   const wires={a:Array(8).fill(''),b:Array(8).fill('')};
@@ -202,19 +236,36 @@ export function createPracticalTask(id,variant=10,canEdit=()=>true){
   }
   return {
     question:q,lab,
-    get state(){return {activeTool,firstTool,usedCorrectTool,selectedRouter,menuGroup,menuPage,firstPage,
+    get state(){return {activeTool,firstTool,activeApp,firstApp,usedCorrectTool,selectedRouter,menuGroup,menuPage,firstPage,
       draft:{...draft},committed:{...committed},windowsApplied,windowsDirty,answer,
       wires:copy(wires),stripped:{...stripped},crimped:{...crimped},tester:tester?copy(tester):null};},
     selectTool(tool){if(!canEdit()||!PRACTICAL_TOOLS.some(t=>t.id===tool))return false;
-      if(firstTool===null)firstTool=tool;activeTool=tool;if(tool===q.tool)usedCorrectTool=true;return true;},
-    leaveTool(){if(!canEdit())return false;activeTool=null;return true;},
+      if(firstTool===null)firstTool=tool;activeTool=tool;activeApp=null;if(tool===q.tool)usedCorrectTool=true;return true;},
+    selectApplication(id){
+      const app=getDesktopApp(id);
+
+      if(!canEdit()||!app)return false;
+
+      if(firstApp===null)firstApp=id;
+      if(firstTool===null)firstTool=app.tool;
+
+      activeApp=id;
+      activeTool=app.tool;
+      menuGroup=app.group??null;
+      menuPage=null;
+
+      if(app.tool===q.tool)usedCorrectTool=true;
+
+      return true;
+    },
+    leaveTool(){if(!canEdit())return false;activeTool=null;activeApp=null;return true;},
     selectRouter(router){if(!allow('router')||!lab.routers.some(r=>r.id===router))return false;selectedRouter=router;return true;},
     getPrompt:()=>lab?prompt(lab,selectedRouter):'',
     getLog:()=>logs[selectedRouter]||'KANET Console · '+selectedRouter,
     runCLI(input){const c=String(input??'').trim();if(!allow('router')||!c||c.length>200)return false;return record(c);},
     inspect:()=>lab?inspectRouter(lab,selectedRouter):null,
     testNetwork:()=>lab?ping(lab,lab.hosts[0].id,lab.hosts[1].ip):null,
-    openMenu(group){if(!canEdit()||activeTool!=='server'||!WINDOWS_PAGES.some(r=>r[0]===group))return false;menuGroup=group;menuPage=null;return true;},
+    openMenu(group){if(!canEdit()||activeTool!=='server'||(activeApp&&getDesktopApp(activeApp)?.group!==group)||!WINDOWS_PAGES.some(r=>r[0]===group))return false;menuGroup=group;menuPage=null;return true;},
     openPage(page){if(!canEdit()||activeTool!=='server'||!WINDOWS_PAGES.some(r=>r[0]===menuGroup&&r[2]===page))return false;
       if(firstPage===null)firstPage=page;menuPage=page;return true;},
     menuMatches:()=>q.tool==='server'&&validMenu(),
@@ -227,7 +278,12 @@ export function createPracticalTask(id,variant=10,canEdit=()=>true){
       if(!q.fields.every(f=>isValidField(f,draft[f.key]||'')))return {ok:false,message:'비어 있거나 형식이 잘못된 항목이 있습니다.'};
       if(['pr-dhcp-exclusion','win-dhcp-scope'].includes(q.id)&&ipNumber(draft.start)>ipNumber(draft.end))return {ok:false,message:'시작 IP는 종료 IP보다 작거나 같아야 합니다.'};
       if(q.fields.some(f=>f.key==='mask'&&prefix(draft.mask)===null))return {ok:false,message:'연속된 서브넷 마스크를 입력하세요.'};
-      if(base)for(const f of q.fields)base.setField(f.key,draft[f.key]);
+       if(DESKTOP_PRACTICAL_IDS.includes(id)&&q.fields.some(f=>
+         (f.options&&!f.options.some(o=>o[0]===draft[f.key]))||
+         (f.key==='port'&&Number(draft[f.key])<1)
+       ))return {ok:false,message:'설정 항목의 값을 확인하세요.'};
+
+       if(base)for(const f of q.fields)base.setField(f.key,draft[f.key]);
       committed={...draft};windowsApplied=true;windowsDirty=false;
       return {ok:true,message:'가상 서버에 설정을 적용했습니다.'};
     },
@@ -247,7 +303,8 @@ export function createPracticalTask(id,variant=10,canEdit=()=>true){
       const answered=q.tool==='router'?Object.values(logs).some(Boolean):q.tool==='server'?windowsApplied:
         q.tool==='written'?(q.fields?Object.values(draft).some(Boolean):Boolean(answer)):Boolean(tester);
       return {id,variant:q.variant,tool:q.tool,title:q.title,firstTool,firstPage,correct:grade(),answered,
-        toolCorrect:firstTool===q.tool,menuCorrect:q.tool==='server'?firstPage===WINDOW_PAGE[id]:null};
+        toolCorrect:firstTool===q.tool,menuCorrect:q.tool==='server'?firstPage===WINDOW_PAGE[id]:null,
+        ...(firstApp?{firstApp,applicationCorrect:firstApp===expectedPracticalApp(id)}:{})};
     }
   };
 }
@@ -263,15 +320,17 @@ function summarize(rows){
 function cleanHistory(entry){
   if(!entry||typeof entry.sessionId!=='string'||!Number.isFinite(entry.finishedAt)||!['practice','exam'].includes(entry.mode)||
     !Array.isArray(entry.results)||!entry.results.length||entry.results.length>18||
-    !entry.results.every(r=>r&&PRACTICAL_IDS.includes(r.id)&&Number.isInteger(r.variant)&&r.variant>=10&&r.variant<=200&&typeof r.correct==='boolean')||
+    !entry.results.every(r=>r&&ALL_PRACTICAL_IDS.includes(r.id)&&Number.isInteger(r.variant)&&r.variant>=10&&r.variant<=200&&typeof r.correct==='boolean')||
     new Set(entry.results.map(r=>r.id)).size!==entry.results.length)return null;
   const rows=entry.results.map(r=>{
     const q=getPracticalQuestion(r.id,r.variant);
     const firstTool=PRACTICAL_TOOLS.some(t=>t.id===r.firstTool)?r.firstTool:null;
     const firstPage=WINDOWS_PAGES.some(p=>p[2]===r.firstPage)?r.firstPage:null;
+    const firstApp=getDesktopApp(r.firstApp)?.id??null;
     return {id:r.id,variant:r.variant,title:q.title,tool:q.tool,firstTool,firstPage,
       correct:r.correct,answered:r.answered===true,toolCorrect:firstTool===q.tool,
-      menuCorrect:q.tool==='server'?firstPage===WINDOW_PAGE[r.id]:null};
+      menuCorrect:q.tool==='server'?firstPage===WINDOW_PAGE[r.id]:null,
+      ...(firstApp?{firstApp,applicationCorrect:firstApp===expectedPracticalApp(r.id)}:{})};
   });
   return {sessionId:entry.sessionId,mode:entry.mode,finishedAt:entry.finishedAt,
     reason:['submitted','timeout','closed'].includes(entry.reason)?entry.reason:'submitted',
@@ -298,7 +357,7 @@ export function createPracticalHistory(storage){
   };
 }
 export function createPracticalSession({plan,mode='practice',now=Date.now,legacyStore=null,history=null,sessionId=null}={}){
-  if(!['practice','exam'].includes(mode)||!Array.isArray(plan)||!plan.length||plan.length>18||mode==='practice'&&plan.length!==1||new Set(plan.map(x=>x?.id)).size!==plan.length||!plan.every(x=>x&&PRACTICAL_IDS.includes(x.id)))throw Error('Invalid practical plan');
+  if(!['practice','exam'].includes(mode)||!Array.isArray(plan)||!plan.length||plan.length>18||mode==='practice'&&plan.length!==1||new Set(plan.map(x=>x?.id)).size!==plan.length||!plan.every(x=>x&&ALL_PRACTICAL_IDS.includes(x.id)))throw Error('Invalid practical plan');
   const start=now(),deadline=mode==='exam'?start+EXAM_MINUTES*60000:null;
   let result=null;
   const active=()=>!result&&(deadline===null||now()<deadline);

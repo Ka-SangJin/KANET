@@ -1,0 +1,21 @@
+
+#minigame-open {
+  display: none !important;
+}
+
+.minigame-utility-button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  background: #263749;
+  color: #e2e8f0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.minigame-utility-button:hover {
+  background: #354b61;
+}

@@ -1,0 +1,176 @@
+
+.security-game,
+.security-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.security-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  background: #303f53;
+  border-radius: 8px;
+}
+
+.security-header strong {
+  color: #f3dba3;
+}
+
+.security-header span[data-urgent="true"] {
+  color: #ff8d95;
+}
+
+.security-content h2,
+.security-content h3,
+.security-content p {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.security-visitor {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #9bb5c9;
+  border-left: 6px solid #86b7d5;
+  border-radius: 8px;
+  background: #30485b;
+}
+
+.security-visitor span {
+  color: #b1d4eb;
+  font: 12px monospace;
+  letter-spacing: 2px;
+}
+
+.security-visitor h2 {
+  color: #f0f7ff;
+}
+
+.security-policy,
+.security-review {
+  padding: 12px;
+  border: 1px solid #748a9e;
+  border-radius: 8px;
+  background: #283a4b;
+}
+
+.security-policy summary,
+.security-review summary {
+  cursor: pointer;
+}
+
+.security-policy p {
+  padding-top: 8px;
+  font-size: 12px;
+}
+
+.security-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.security-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.security-button {
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid #7996ac;
+  border-radius: 6px;
+  background: #3b5369;
+  color: #edf6ff;
+  cursor: pointer;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.security-button[data-checked="true"] {
+  background: #315447;
+  border-color: #8fc7a6;
+}
+
+.security-button[data-action="approve"] {
+  background: #315b49;
+}
+
+.security-button[data-action="deny"] {
+  background: #694047;
+}
+
+.security-button[data-action="verify"] {
+  background: #66583e;
+}
+
+.security-button[data-selected="true"] {
+  outline: 3px solid #f1d395;
+  outline-offset: 1px;
+}
+
+.security-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.security-button:focus-visible {
+  outline: 3px solid #c1e5ff;
+  outline-offset: 2px;
+}
+
+.security-evidence,
+.security-result {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #718da1;
+  border-radius: 8px;
+  background: #263746;
+}
+
+.security-evidence article,
+.security-review article {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #718da155;
+}
+
+.security-evidence strong {
+  color: #c3e2f5;
+}
+
+.security-result {
+  border-color: #ba8188;
+  background: #4c343b;
+}
+
+.security-result[data-success="true"] {
+  border-color: #8bbfa5;
+  background: #29483d;
+}
+
+@media (max-width: 600px) {
+  .security-header {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .security-visitor {
+    padding: 12px;
+  }
+
+  .security-button {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+}

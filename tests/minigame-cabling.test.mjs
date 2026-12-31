@@ -1,3 +1,4 @@
+import {readOfficeHTMLForTest} from './office-html-test-helper.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -680,10 +681,7 @@ test('Safe DOM and SVG rendering', () => {
 });
 
 test('Responsive cabling interface exists', () => {
-  const html = readFileSync(
-    new URL('../index.html', import.meta.url),
-    'utf8'
-  );
+  const html = readOfficeHTMLForTest();
 
   for (const selector of [
     '.cabling-topology',

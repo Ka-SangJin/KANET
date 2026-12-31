@@ -1,0 +1,155 @@
+
+.diagnosis-game,
+.diagnosis-content {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.diagnosis-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #293b48;
+}
+
+.diagnosis-header strong {
+  color: #f4db9c;
+}
+
+.diagnosis-header span[data-urgent="true"] {
+  color: #ff8993;
+}
+
+.diagnosis-content h2,
+.diagnosis-content h3,
+.diagnosis-content p {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.diagnosis-incident,
+.diagnosis-result {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #b78079;
+  border-radius: 8px;
+  background: #493337;
+}
+
+.diagnosis-incident strong {
+  color: #ff9c9c;
+}
+
+.diagnosis-result[data-success="true"] {
+  border-color: #79b79b;
+  background: #29493e;
+}
+
+.diagnosis-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.diagnosis-button,
+.diagnosis-tool {
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid #7597ac;
+  border-radius: 6px;
+  background: #354e60;
+  color: #edf6ff;
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+
+.diagnosis-tool {
+  font-family: monospace;
+}
+
+.diagnosis-tool[data-checked="true"] {
+  border-color: #81c6a1;
+  background: #315344;
+}
+
+.diagnosis-button[data-selected="true"] {
+  outline: 2px solid #e8ca8c;
+  background: #66583c;
+}
+
+.diagnosis-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.diagnosis-button:focus-visible,
+.diagnosis-tool:focus-visible {
+  outline: 3px solid #c0e6ff;
+  outline-offset: 2px;
+}
+
+.diagnosis-terminal {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #4d7663;
+  border-radius: 8px;
+  background: #14241e;
+  color: #a8e6ba;
+  font: 12px/1.6 monospace;
+}
+
+.diagnosis-terminal pre {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diagnosis-feedback {
+  padding: 10px;
+  background: #263b48;
+  border-radius: 6px;
+}
+
+.diagnosis-review {
+  padding: 12px;
+  border: 1px solid #65869b;
+  border-radius: 8px;
+}
+
+.diagnosis-review article {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid #65869b55;
+}
+
+.diagnosis-review summary {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .diagnosis-header {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .diagnosis-tool {
+    font-size: 11px;
+  }
+
+  .diagnosis-terminal {
+    max-height: 190px;
+    padding: 10px;
+  }
+}

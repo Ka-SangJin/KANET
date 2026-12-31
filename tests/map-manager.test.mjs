@@ -20,11 +20,21 @@ function createWorld() {
   });
 }
 
-test('Map 01 - register fourteen maps', () => {
-  assert.equal(getAllMaps().length, 14);
+test('Map 01 - register twenty-three maps', () => {
+  assert.equal(getAllMaps().length, 23);
   assert.deepEqual(
     getAllMaps().map(m=>m.id).sort(),
-    ['cafe','cafeteria','ceo-office','hallway','home','lobby','lounge','market','meeting-room','office','outside','restroom','server-room','shops']
+    [
+      'cafe','cafeteria','ceo-office',
+      'finance','gallery','hallway',
+      'home','hotel','hotel-room',
+      'lobby','lounge','market',
+      'meeting-room','office','outside',
+      'plaza','restaurant','restroom',
+      'server-room','shops',
+      'tower-lobby','tower-office',
+      'tower-server'
+    ]
   );
 });
 

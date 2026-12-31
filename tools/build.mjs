@@ -1,3 +1,9 @@
+
+import {
+  assertPublicResources,
+  createPublicResourceFilter
+} from './public-assets.mjs';
+
 import { buildOfflineSupport } from './pwa-build.mjs';
 
 
@@ -119,6 +125,7 @@ console.log('Built dist/KANET.html');
 // =====================================
 
 if (isDeploy) {
+  assertPublicResources(root);
   const htmlFiles = [
     'index.html',
     'lab.html'
@@ -165,6 +172,36 @@ if (isDeploy) {
     'mobile-lab.mjs',
     'mobile-lab.css',
     'office.mjs',
+    'office-rendering.mjs',
+    'office-movement.mjs',
+    'office-npc-interaction.mjs',
+    'office-clock.mjs',
+    'office-save.mjs',
+    'office-base.css',
+    'office-reward-review.css',
+    'office-reward-details.css',
+    'office-door.css',
+    'office-transition.css',
+    'office-hud.css',
+    'office-dialogue.css',
+    'office-meeting.css',
+    'office-condition.css',
+    'office-cafeteria.css',
+    'office-lounge.css',
+    'office-restroom.css',
+    'office-economy.css',
+    'office-career.css',
+    'office-promotion.css',
+    'office-minigame.css',
+    'office-order.css',
+    'office-memory.css',
+    'office-coffee.css',
+    'office-hygiene.css',
+    'office-quiz.css',
+    'office-cabling.css',
+    'office-diagnosis.css',
+    'office-security.css',
+    'office-utility.css',
     'furniture-hd.mjs',
     'pwa-client.mjs',
     'pwa.css',
@@ -210,6 +247,10 @@ if (isDeploy) {
     'academy-system.mjs',
     'switching-system.mjs',
     'switching-ui.mjs',
+    'practical-desktop-system.mjs',
+    'practical-desktop-ui.mjs',
+    'advanced-network-system.mjs',
+    'advanced-network-ui.mjs',
     'academy-ui.mjs',
     'certification-system.mjs',
     'certification-ui.mjs',
@@ -290,11 +331,12 @@ if (isDeploy) {
   // 그래픽 및 사운드 리소스 지원
   if (existsSync(resolvePath('assets/'))) {
     cpSync(
-      resolvePath('assets/'),
-
+            resolvePath('assets/'),
       resolvePath('dist/assets/'),
-
-      { recursive: true }
+      {
+        recursive:true,
+        filter:createPublicResourceFilter(root)
+      }
     );
 
     console.log(
@@ -317,9 +359,12 @@ if (isDeploy) {
 
   if (existsSync(resolvePath('maps/'))) {
     cpSync(
-      resolvePath('maps/'),
+            resolvePath('maps/'),
       resolvePath('dist/maps/'),
-      { recursive: true }
+      {
+        recursive:true,
+        filter:createPublicResourceFilter(root)
+      }
     );
 
     console.log('Copied dist/maps/');

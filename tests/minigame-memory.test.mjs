@@ -1,3 +1,4 @@
+import {readOfficeHTMLForTest} from './office-html-test-helper.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -648,10 +649,7 @@ test('Controller uses safe DOM rendering', () => {
 });
 
 test('Card flip animation and reduced motion support', () => {
-  const html = readFileSync(
-    new URL('../index.html', import.meta.url),
-    'utf8'
-  );
+  const html = readOfficeHTMLForTest();
 
   assert.ok(html.includes('rotateY(180deg)'));
   assert.ok(html.includes('prefers-reduced-motion'));

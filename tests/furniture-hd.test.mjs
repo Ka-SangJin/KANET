@@ -1,3 +1,4 @@
+import {drawDepthSorted} from '../src/office-rendering.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -113,7 +114,31 @@ test('Deployment module registered',()=>{
 });
 
 test('Existing furniture depth ordering preserved',()=>{
-  assert.ok(
-    office.includes('objects.sort((a, b) => a.depth - b.depth)')
+  const rendering=readFileSync(
+    new URL('../src/office-rendering.mjs',import.meta.url),
+    'utf8'
   );
+
+  assert.ok(
+    /drawOfficeDepthLayer\s*\(\s*\{/.test(office),
+    'Office depth layer must be connected'
+  );
+
+  assert.ok(
+    /drawDepthSorted\(\s*objects\s*\)/.test(rendering),
+    'Depth layer must invoke depth sorting'
+  );
+
+  const order=[];
+
+  drawDepthSorted([
+    {depth:80,draw:()=>order.push('front')},
+    {depth:20,draw:()=>order.push('back')},
+    {depth:50,draw:()=>order.push('middle-a')},
+    {depth:50,draw:()=>order.push('middle-b')}
+  ]);
+
+  assert.deepEqual(order,[
+    'back','middle-a','middle-b','front'
+  ]);
 });

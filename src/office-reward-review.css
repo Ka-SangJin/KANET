@@ -1,0 +1,136 @@
+
+#reward-window {
+  box-sizing: border-box;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+#reward-review {
+  --grade-color: #a6b9cc;
+
+  margin: 18px 0;
+  padding: 18px;
+
+  text-align: left;
+
+  background: #101d2c;
+  border: 1px solid #30465d;
+  border-radius: 10px;
+}
+
+#reward-review[hidden],
+#reward-review [hidden] {
+  display: none !important;
+}
+
+#reward-review[data-grade="S"] {
+  --grade-color: #ffd36a;
+  border-color: #896d35;
+}
+
+#reward-review[data-grade="A"] {
+  --grade-color: #72dfa6;
+  border-color: #39795c;
+}
+
+#reward-review[data-grade="B"] {
+  --grade-color: #79baff;
+  border-color: #385e89;
+}
+
+#reward-review[data-grade="C"] {
+  --grade-color: #e5a86c;
+  border-color: #805936;
+}
+
+#reward-review[data-grade="D"] {
+  --grade-color: #ef8585;
+  border-color: #824747;
+}
+
+.reward-review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  color: #dce8f4;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#reward-review-ai {
+  padding: 4px 8px;
+
+  color: #a7d6ff;
+  background: #203e5d;
+  border-radius: 5px;
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+#reward-review-summary {
+  display: flex;
+  align-items: center;
+
+  gap: 18px;
+  margin: 15px 0;
+}
+
+#reward-review-grade {
+  display: grid;
+  place-items: center;
+
+  width: 62px;
+  height: 62px;
+
+  flex-shrink: 0;
+
+  color: var(--grade-color);
+  background: #162638;
+
+  border: 2px solid var(--grade-color);
+  border-radius: 10px;
+
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.reward-review-score-area {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reward-review-score-area span {
+  color: #8da4b9;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+#reward-review-score {
+  color: var(--grade-color);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+#reward-review-message {
+  margin: 12px 0 0;
+
+  color: #c2d2e3;
+  font-size: 13px;
+  line-height: 1.8;
+
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+#reward-review-warning {
+  margin-top: 10px;
+
+  color: #e8bd78;
+  font-size: 11px;
+  line-height: 1.6;
+}

@@ -1,0 +1,132 @@
+
+.order-game {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.order-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  background: #352e43;
+  border-radius: 8px;
+}
+
+.order-header strong {
+  color: #f4db9c;
+}
+
+.order-header span {
+  color: #b9ddc3;
+  font-size: 12px;
+}
+
+.order-timer {
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-timer-track {
+  height: 9px;
+  overflow: hidden;
+  background: #4b405a;
+  border-radius: 5px;
+}
+
+.order-timer-track[hidden] {
+  display: none;
+}
+
+.order-timer-bar {
+  height: 100%;
+  background: #9bceac;
+  transition: width 100ms linear;
+}
+
+.order-timer-bar[data-urgent="true"] {
+  background: #e37b83;
+}
+
+.order-content {
+  display: grid;
+  gap: 12px;
+}
+
+.order-content h2,
+.order-content h3,
+.order-content p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.order-sequence {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.order-food-card {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  padding: 8px;
+  border: 1px solid #79678d;
+  border-radius: 8px;
+  background: #3a3149;
+  text-align: center;
+  font-size: 15px;
+}
+
+.order-food-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.order-action {
+  min-height: 48px;
+  padding: 10px;
+  border: 1px solid #9b84b8;
+  border-radius: 8px;
+  background: #5a4674;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.order-action:hover {
+  background: #705990;
+}
+
+.order-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.order-action:focus-visible {
+  outline: 2px solid #e7d5ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .order-food-card {
+    min-height: 48px;
+    font-size: 13px;
+  }
+
+  .order-sequence {
+    grid-template-columns:
+      repeat(auto-fit, minmax(85px, 1fr));
+  }
+
+  .order-header {
+    padding: 8px;
+    font-size: 12px;
+  }
+}

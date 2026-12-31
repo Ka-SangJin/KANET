@@ -1,3 +1,4 @@
+import {readOfficeHTMLForTest} from './office-html-test-helper.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -184,10 +185,7 @@ for(const npcId of Object.keys(NPC_APPEARANCES)) {
   });
 }
 
-const html=readFileSync(
-  new URL('../index.html',import.meta.url),
-  'utf8'
-);
+const html=readOfficeHTMLForTest();
 
 const office=readFileSync(
   new URL('../src/office.mjs',import.meta.url),

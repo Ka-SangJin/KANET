@@ -1,3 +1,6 @@
+import {getNPCDisplayName} from '../src/office-npc-interaction.mjs';
+import * as towerRegression302 from '../src/tower.mjs';
+import * as communityRegression302 from '../src/community.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -108,6 +111,7 @@ function interactionFixture() {
     player:{...visitor},
     nearbyNPC:null, nearbyComputer:null, interactionUI,
     npcNameUI:{textContent:''},
+    getNPCDisplayName,
     getWorldCamera:()=>({x:0,y:0}),
     WORLD_WIDTH:640,WORLD_HEIGHT:360,
     canvas:{getBoundingClientRect:()=>({left:0,top:0,width:640,height:360})},
@@ -126,7 +130,12 @@ function interactionFixture() {
     startDialogue:npc=>called.push(npc.id),
     event:{code:'KeyE',key:'e',repeat:false,preventDefault(){},stopImmediatePropagation(){}}
   });
-  vm.runInContext(extract('updateRoomNPCInteraction')+'\n'+extract('handleDoorInteraction'),context);
+  Object.assign(context, {
+    isTowerMap: towerRegression302.isTowerMap,
+    isCommunityMap: communityRegression302.isCommunityMap
+  });
+
+vm.runInContext(extract('updateRoomNPCInteraction')+'\n'+extract('handleDoorInteraction'),context);
   return {context,called,interactionUI};
 }
 

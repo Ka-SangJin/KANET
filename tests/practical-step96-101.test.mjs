@@ -200,16 +200,27 @@ test('Integration preserves original quick test and adds practical offline modul
 
 // Tiny DOM harness: validates actual event wiring and rendering without external dependencies.
 class Element{
-  constructor(tag){this.tagName=tag;this.children=[];this.style={};this.attrs={};this.value='';this._text='';}
+  constructor(tag){this.tagName=tag;this.children=[];this.style={};this.attrs={};this.dataset={};this.value='';this._text='';this.ownerDocument=null;}
   set textContent(v){this._text=String(v);this.children=[];}
   get textContent(){return this._text+this.children.map(x=>x.textContent).join('');}
   setAttribute(k,v){this.attrs[k]=v;}
   appendChild(e){this.children.push(e);return e;}
+  append(...elements){for(const e of elements)this.appendChild(e);}
   replaceChildren(...e){this.children=e;this._text='';}
   focus(){}
 }
 function candidates(root,predicate){return [root,...root.children.flatMap(c=>candidates(c,predicate))].filter(predicate);}
 function click(root,text){const e=candidates(root,e=>e.tagName==='button'&&e.textContent===text)[0];assert.ok(e,'Button: '+text);assert.notEqual(e.disabled,true);e.onclick();}
+function clickApp(root,id){
+  const app=candidates(root,e=>
+    e.tagName==='button'&&e.dataset.application===id
+  )[0];
+
+  assert.ok(app,'Application: '+id);
+  assert.notEqual(app.disabled,true);
+  app.onclick();
+}
+
 function inputByLabel(root,label,v){
   const row=candidates(root,e=>e.tagName==='label'&&e.children[0]?.textContent===label)[0];
   assert.ok(row,'Field: '+label);const input=row.children[1];input.value=v;input.oninput?.();input.onchange?.();
@@ -217,17 +228,61 @@ function inputByLabel(root,label,v){
 test('UI: wrong tool, server navigation, apply and result / retry',()=>{
   const priorDoc=globalThis.document,priorConfirm=globalThis.confirm;
   const storage=memory(),content=new Element('div');let home=0;
-  globalThis.document={head:new Element('head'),createElement:tag=>new Element(tag)};
+  const mockDoc={
+    head:new Element('head'),
+    createElement(tag){
+      const element=new Element(tag);
+      element.ownerDocument=mockDoc;
+      return element;
+    },
+    getElementById(id){
+      return candidates(mockDoc.head,e=>e.id===id)[0]??null;
+    }
+  };
+
+  mockDoc.head.ownerDocument=mockDoc;
+  content.ownerDocument=mockDoc;
+  globalThis.document=mockDoc;
   globalThis.confirm=()=>true;
   try{
     const ui=createPracticalUI({content,storage,legacyStore:createAcademyStore(storage),onHome:()=>home++});
     ui.open();click(content,'교육센터로');assert.equal(home,1);
     click(content,'서버 IPv4 고정 설정');
-    assert.ok(content.textContent.includes('실습 도구 선택'));
-    const router=candidates(content,e=>e.tagName==='button'&&e.textContent.startsWith('라우터 콘솔네트워크'))[0];router.onclick();
-    assert.match(content.textContent,/작업 대상이 연결되어 있지/);click(content,'도구 목록으로');
-    const server=candidates(content,e=>e.tagName==='button'&&e.textContent.startsWith('서버 관리실가상'))[0];server.onclick();
-    click(content,'네트워크 연결');click(content,'IPv4 속성');
+    assert.match(content.textContent,/KANET Practice Desktop/);
+
+    // Every application is independently accessible.
+    const apps=candidates(content,e=>
+      e.tagName==='button'&&e.dataset.application
+    );
+
+    assert.equal(apps.length,10);
+
+    // Wrong router application opens a sandbox.
+    clickApp(content,'router');
+    assert.match(content.textContent,/가상 네트워크/);
+    click(content,'바탕화면으로');
+
+    // Wrong DNS application can be explored without revealing the answer.
+    clickApp(content,'dns');
+    click(content,'▸ 정방향 영역');
+    click(content,'새 호스트 (A)');
+
+    inputByLabel(content,'이름','temporary');
+    inputByLabel(content,'IP 주소','192.168.1.50');
+
+    click(content,'설정 적용');
+
+    assert.match(
+      content.textContent,
+      /가상 작업 영역에 설정을 적용했습니다/
+    );
+
+    click(content,'바탕화면으로');
+
+    // Correct application and settings.
+    clickApp(content,'network');
+    click(content,'IPv4 속성');
+
     const taskText=content.textContent;
     const ip=taskText.match(/IPv4 주소 (192\.168\.\d+\.10)/)[1];
     const base=ip.slice(0,ip.lastIndexOf('.')+1);
@@ -236,6 +291,19 @@ test('UI: wrong tool, server navigation, apply and result / retry',()=>{
     click(content,'설정 적용');assert.match(content.textContent,/가상 서버에 설정을 적용/);
     click(content,'채점하기');assert.match(content.textContent,/100점/);
     assert.equal(createAcademyStore(storage).get('win-ip').correct,1);
+
+    // Correct final settings do not hide the incorrect first choice.
+    const record=createPracticalHistory(storage).list()[0];
+
+    assert.equal(record.score,100);
+    assert.equal(record.results[0].firstApp,'router');
+    assert.equal(record.results[0].applicationCorrect,false);
+    assert.equal(record.results[0].correct,true);
+
+    assert.match(
+      content.textContent,
+      /첫 애플리케이션 선택 정확도 0 \/ 1/
+    );
     click(content,'실습 목록');click(content,'통합 모의시험 시작');
     assert.match(content.textContent,/남은 시간/);assert.doesNotMatch(content.textContent,/정답 및 해설/);
     click(content,'다음');assert.match(content.textContent,/현재 문제 2/);

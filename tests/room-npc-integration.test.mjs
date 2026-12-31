@@ -1,3 +1,4 @@
+import {getNPCDisplayName} from '../src/office-npc-interaction.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,6 +43,7 @@ function setup(mapId, position, options = {}) {
   };
 
   const context = vm.createContext({
+    getNPCDisplayName,
     getWorldCamera: () => ({x:0,y:0}),
     WORLD_WIDTH: 640,
     WORLD_HEIGHT: 360,

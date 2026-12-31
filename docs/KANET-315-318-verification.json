@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "local-release-verification",
+  "generatedAt": "2026-12-31T06:00:38.724Z",
+  "fingerprint": "0dbd2652e35f7c595c0fec6eb99644d7ae9445214545612bb26dd5917e897ef6",
+  "results": [
+    {
+      "suite": "unit",
+      "status": "PASS",
+      "startedAt": "2026-12-31T05:53:22.406Z",
+      "commit": "d289daf6a4ffd24a749ec69f8da49c9f3a81e3b8",
+      "dirty": true,
+      "fingerprint": "0dbd2652e35f7c595c0fec6eb99644d7ae9445214545612bb26dd5917e897ef6",
+      "node": "v26.13.0",
+      "platform": "win32",
+      "unit-build": {
+        "exitCode": 0,
+        "durationMs": 154
+      },
+      "unit-tests": {
+        "exitCode": 0,
+        "durationMs": 12026
+      },
+      "tests": 5513,
+      "passed": 5513,
+      "failed": 0,
+      "finishedAt": "2026-12-31T05:53:35.216Z"
+    },
+    {
+      "suite": "ops",
+      "status": "PASS",
+      "startedAt": "2026-12-31T05:53:21.653Z",
+      "commit": "d289daf6a4ffd24a749ec69f8da49c9f3a81e3b8",
+      "dirty": true,
+      "fingerprint": "0dbd2652e35f7c595c0fec6eb99644d7ae9445214545612bb26dd5917e897ef6",
+      "node": "v26.13.0",
+      "platform": "win32",
+      "operations": {
+        "status": "PASS",
+        "scope": "local-metrics-fixture",
+        "upstreamCalls": 0,
+        "testedAt": "2026-12-31T05:53:22.338Z",
+        "privacyCheck": "PASS",
+        "summary": {
+          "version": 1,
+          "requests": 7,
+          "endpoints": {
+            "gemini": {
+              "requests": 3,
+              "success": 1,
+              "rateLimited": 1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "statusCounts": {
+                "200": 1,
+                "429": 1,
+                "503": 1
+              },
+              "codeCounts": {
+                "OK": 1,
+                "AI_MINUTE_LIMIT": 1,
+                "AI_LIMITER_UNAVAILABLE": 1
+              }
+            },
+            "cloud": {
+              "requests": 4,
+              "success": 1,
+              "rateLimited": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "statusCounts": {
+                "200": 1,
+                "404": 1,
+                "409": 1,
+                "429": 1
+              },
+              "codeCounts": {
+                "OK": 1,
+                "RATE_LIMIT": 1,
+                "REVISION_CONFLICT": 1,
+                "NOT_FOUND": 1
+              }
+            }
+          }
+        }
+      },
+      "finishedAt": "2026-12-31T05:53:22.330Z"
+    },
+    {
+      "suite": "pwa",
+      "status": "PASS",
+      "startedAt": "2026-12-31T05:53:35.270Z",
+      "commit": "d289daf6a4ffd24a749ec69f8da49c9f3a81e3b8",
+      "dirty": true,
+      "fingerprint": "0dbd2652e35f7c595c0fec6eb99644d7ae9445214545612bb26dd5917e897ef6",
+      "node": "v26.13.0",
+      "platform": "win32",
+      "pwa-build": {
+        "exitCode": 0,
+        "durationMs": 416
+      },
+      "offline": {
+        "version": "5ac6de9df078f8589ff7",
+        "assets": 169
+      },
+      "pwa-browser": {
+        "exitCode": 0,
+        "durationMs": 23592
+      },
+      "browser": {
+        "startTime": "2026-12-31T05:53:36.831Z",
+        "duration": 23042.759,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "finishedAt": "2026-12-31T05:53:59.903Z"
+    },
+    {
+      "suite": "game",
+      "status": "PASS",
+      "startedAt": "2026-12-31T05:53:59.984Z",
+      "commit": "d289daf6a4ffd24a749ec69f8da49c9f3a81e3b8",
+      "dirty": true,
+      "fingerprint": "0dbd2652e35f7c595c0fec6eb99644d7ae9445214545612bb26dd5917e897ef6",
+      "node": "v26.13.0",
+      "platform": "win32",
+      "game-build": {
+        "exitCode": 0,
+        "durationMs": 496
+      },
+      "offline": {
+        "version": "5ac6de9df078f8589ff7",
+        "assets": 169
+      },
+      "game-browser": {
+        "exitCode": 0,
+        "durationMs": 396695
+      },
+      "browser": {
+        "startTime": "2026-12-31T05:54:01.785Z",
+        "duration": 396023.641,
+        "expected": 97,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "finishedAt": "2026-12-31T06:00:37.866Z"
+    }
+  ]
+}

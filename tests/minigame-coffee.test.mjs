@@ -1,3 +1,4 @@
+import {readOfficeHTMLForTest} from './office-html-test-helper.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -654,10 +655,7 @@ test('Controller uses safe DOM rendering', () => {
 });
 
 test('Extraction gauge and mobile layout exist', () => {
-  const html = readFileSync(
-    new URL('../index.html', import.meta.url),
-    'utf8'
-  );
+  const html = readOfficeHTMLForTest();
 
   for (const name of [
     '.coffee-gauge',

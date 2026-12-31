@@ -1,0 +1,666 @@
+
+
+:root {
+  --kanet-hud-height: 72px;
+  --kanet-hud-space: 0px;
+}
+
+html.kanet-hud-active {
+  --kanet-hud-space: var(--kanet-hud-height);
+}
+
+/* 기존 HUD는 데이터 공급용으로 유지 */
+
+html.kanet-hud-ready #game-hud {
+  display: none !important;
+}
+
+/* 게임 화면 */
+
+html.kanet-playing #game {
+  position: fixed !important;
+
+  left: 50% !important;
+
+  top: calc(
+    50% + var(--kanet-hud-space) / 2
+  ) !important;
+
+  transform: translate(-50%, -50%) !important;
+
+  width: min(
+    100vw,
+    calc((100vh - var(--kanet-hud-space)) * 16 / 9)
+  ) !important;
+
+  height: auto !important;
+
+  max-width: none !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  image-rendering: pixelated;
+}
+
+/* 상단 HUD */
+
+#kanet-topbar {
+  position: fixed;
+
+  top: 0;
+  left: 0;
+  right: 0;
+
+  height: var(--kanet-hud-height);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 18px;
+
+  padding: 0 26px;
+
+  box-sizing: border-box;
+
+  background:
+    linear-gradient(
+      180deg,
+      #172b3e,
+      #102132
+    );
+
+  border-bottom: 1px solid #38536a;
+
+  box-shadow: 0 3px 14px rgba(0,0,0,0.25);
+
+  color: #e8f1fa;
+
+  font-family: "Malgun Gothic", sans-serif;
+
+  user-select: none;
+
+  z-index: 30;
+}
+
+#kanet-topbar::after {
+  content: "";
+
+  position: absolute;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  height: 2px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      #4ac5b6,
+      #6baade,
+      transparent
+    );
+
+  pointer-events: none;
+}
+
+#kanet-topbar[hidden],
+#compact-hud-show[hidden],
+#compact-quest-dot[hidden] {
+  display: none !important;
+}
+
+/* 플레이어 정보 */
+
+.kanet-hud-profile {
+  display: flex;
+  align-items: center;
+
+  gap: 18px;
+
+  min-width: 0;
+}
+
+.kanet-hud-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  flex-shrink: 0;
+
+  background: #1e3c50;
+
+  border: 1px solid #416375;
+  border-radius: 9px;
+}
+
+.kanet-signal {
+  display: flex;
+  align-items: flex-end;
+
+  gap: 3px;
+
+  height: 22px;
+}
+
+.kanet-signal i {
+  width: 4px;
+
+  background: #66deca;
+
+  border-radius: 1px;
+}
+
+.kanet-signal i:nth-child(1) {
+  height: 6px;
+}
+
+.kanet-signal i:nth-child(2) {
+  height: 11px;
+}
+
+.kanet-signal i:nth-child(3) {
+  height: 16px;
+}
+
+.kanet-signal i:nth-child(4) {
+  height: 21px;
+}
+
+.kanet-user-info {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+}
+
+#compact-name {
+  color: #f2f6fb;
+
+  font-size: 16px;
+  font-weight: 800;
+
+  max-width: 140px;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#compact-rank {
+  color: #8ebee9;
+
+  font-size: 11px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+/* 경험치 */
+
+.kanet-exp-area {
+  display: flex;
+  flex-direction: column;
+
+  gap: 7px;
+
+  width: clamp(95px, 10vw, 160px);
+
+  flex-shrink: 0;
+}
+
+#compact-xp {
+  color: #b9d4ed;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  white-space: nowrap;
+}
+
+.kanet-exp-track {
+  height: 6px;
+
+  background: #293f55;
+
+  border-radius: 6px;
+
+  overflow: hidden;
+}
+
+#compact-exp-fill {
+  width: 0%;
+  height: 100%;
+
+  background:
+    linear-gradient(
+      90deg,
+      #4a9edb,
+      #74ddeb
+    );
+
+  border-radius: 6px;
+
+  transition: width 0.35s ease;
+}
+
+.kanet-hud-divider {
+  width: 1px;
+  height: 30px;
+
+  flex-shrink: 0;
+
+  background: #385267;
+}
+
+/* 보유 금액 */
+
+.kanet-money-area {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  white-space: nowrap;
+}
+
+.kanet-money-area span {
+  color: #8ba4bd;
+
+  font-size: 10px;
+}
+
+#compact-money {
+  color: #f0cf83;
+
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* 장소 정보 */
+
+.kanet-location-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 11px;
+
+  padding: 9px 22px;
+
+  border-radius: 8px;
+
+  background: #152f42;
+
+  border: 1px solid #2e5064;
+}
+
+.kanet-location-icon {
+  display: flex;
+  align-items: center;
+
+  color: #66dac7;
+}
+
+.kanet-location-label {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  white-space: nowrap;
+}
+
+#compact-location-en {
+  color: #83a9bf;
+
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+
+#compact-location {
+  color: #deedf7;
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 시간 및 버튼 */
+
+.kanet-hud-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+
+  gap: 18px;
+
+  min-width: 0;
+}
+
+.kanet-time-area {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  white-space: nowrap;
+}
+
+#compact-day {
+  color: #a9bfd2;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#compact-time {
+  color: #f0f6fc;
+
+  font-size: 24px;
+  font-weight: 800;
+
+  font-variant-numeric: tabular-nums;
+}
+
+#compact-quest-button,
+#compact-hud-hide,
+#compact-hud-show {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+
+  font-family: inherit;
+
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+#compact-quest-button {
+  position: relative;
+
+  gap: 8px;
+
+  min-width: 84px;
+  height: 38px;
+
+  padding: 0 14px;
+
+  color: #ebd198;
+  background: #303b43;
+
+  border: 1px solid #756442;
+  border-radius: 7px;
+
+  font-size: 13px;
+  font-weight: 700;
+
+  white-space: nowrap;
+}
+
+#compact-quest-button:hover {
+  background: #49483e;
+  border-color: #c2a66c;
+}
+
+#compact-quest-button[aria-expanded="true"] {
+  background: #514630;
+  border-color: #dec181;
+}
+
+#compact-quest-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#compact-quest-dot {
+  position: absolute;
+
+  top: -3px;
+  right: -3px;
+
+  width: 8px;
+  height: 8px;
+
+  background: #f5ca6d;
+
+  border: 2px solid #132638;
+
+  border-radius: 50%;
+}
+
+#compact-hud-hide {
+  width: 32px;
+  height: 34px;
+
+  padding: 0;
+
+  color: #a5c5dc;
+  background: #1a354b;
+
+  border: 1px solid #36546b;
+  border-radius: 6px;
+}
+
+#compact-hud-hide:hover,
+#compact-hud-show:hover {
+  background: #2a4b64;
+}
+
+#compact-hud-show {
+  position: fixed;
+
+  top: 12px;
+  right: 14px;
+
+  gap: 7px;
+
+  padding: 7px 11px;
+
+  color: #bad5e9;
+  background: rgba(17, 38, 56, 0.85);
+
+  border: 1px solid #3d5d74;
+  border-radius: 6px;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  z-index: 30;
+}
+
+#compact-hud-show kbd {
+  padding: 2px 5px;
+
+  background: #304c63;
+  color: #cce4f5;
+
+  border-radius: 3px;
+
+  font-size: 10px;
+}
+
+/* 퀘스트 목록 */
+
+html.kanet-hud-ready #quest-hud {
+  display: none !important;
+}
+
+html.kanet-hud-active.kanet-quest-expanded
+#quest-hud:not([hidden]) {
+  display: block !important;
+
+  position: fixed !important;
+
+  top: calc(var(--kanet-hud-height) + 12px) !important;
+  right: 18px !important;
+
+  left: auto !important;
+  bottom: auto !important;
+
+  transform: none !important;
+
+  width: min(320px, calc(100vw - 36px)) !important;
+
+  max-height: calc(100vh - var(--kanet-hud-height) - 30px);
+
+  overflow-y: auto;
+
+  box-sizing: border-box;
+
+  z-index: 31;
+
+  background: rgba(15, 31, 47, 0.97);
+
+  border: 1px solid #9b8454;
+  border-radius: 10px;
+
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+
+  animation: compactQuestOpen 0.18s ease-out;
+}
+
+@keyframes compactQuestOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 화면 크기 대응 */
+
+@media (max-width: 1300px) {
+  #kanet-topbar {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .kanet-hud-profile,
+  .kanet-hud-actions {
+    gap: 12px;
+  }
+
+  .kanet-location-area {
+    padding: 8px 14px;
+  }
+
+  .kanet-hud-avatar {
+    display: none;
+  }
+
+  .kanet-time-area {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  #compact-time {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 1050px) {
+  .kanet-hud-divider {
+    display: none;
+  }
+
+  .kanet-exp-area {
+    width: 100px;
+  }
+
+  .kanet-money-area span,
+  #compact-location-en {
+    display: none;
+  }
+
+  #compact-money {
+    font-size: 13px;
+  }
+
+  #compact-name {
+    max-width: 90px;
+  }
+
+  .kanet-location-area {
+    padding: 8px 10px;
+  }
+
+  #compact-location {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 860px) {
+  :root {
+    --kanet-hud-height: 62px;
+  }
+
+  #kanet-topbar {
+    display: flex;
+    justify-content: space-between;
+
+    padding: 0 12px;
+  }
+
+  .kanet-location-area {
+    display: none;
+  }
+
+  .kanet-hud-profile,
+  .kanet-hud-actions {
+    gap: 10px;
+  }
+
+  #compact-day {
+    font-size: 10px;
+  }
+
+  #compact-quest-button {
+    min-width: 52px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .kanet-exp-area,
+  .kanet-money-area {
+    display: none;
+  }
+
+  #compact-quest-label {
+    display: none;
+  }
+
+  #compact-quest-button {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  #compact-time {
+    font-size: 17px;
+  }
+
+  #compact-rank {
+    font-size: 10px;
+  }
+
+  .kanet-hud-actions {
+    gap: 7px;
+  }
+}

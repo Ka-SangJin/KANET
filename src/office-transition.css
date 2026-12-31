@@ -1,0 +1,145 @@
+
+
+#map-transition-overlay {
+  position: fixed;
+  inset: 0;
+
+  background: #080f19;
+
+  opacity: 0;
+
+  z-index: 10000;
+
+  pointer-events: auto;
+  user-select: none;
+}
+
+#map-transition-overlay[hidden],
+#map-location-banner[hidden] {
+  display: none !important;
+}
+
+#map-location-banner {
+  position: fixed;
+
+  top: 17%;
+  left: 50%;
+
+  width: min(360px, 85vw);
+
+  transform: translateX(-50%);
+
+  padding: 18px 28px 20px;
+
+  box-sizing: border-box;
+
+  text-align: center;
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(9, 20, 32, 0),
+      rgba(9, 20, 32, 0.92) 22%,
+      rgba(9, 20, 32, 0.92) 78%,
+      rgba(9, 20, 32, 0)
+    );
+
+  color: #ffffff;
+
+  pointer-events: none;
+  user-select: none;
+
+  z-index: 38;
+}
+
+#map-location-banner.location-visible {
+  animation: locationAppear 2.8s ease both;
+}
+
+.map-location-decoration {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  margin-bottom: 10px;
+}
+
+.map-location-decoration span {
+  width: 60px;
+  height: 1px;
+
+  background: #c5ad76;
+}
+
+.map-location-decoration i {
+  width: 6px;
+  height: 6px;
+
+  background: #e1c58a;
+
+  transform: rotate(45deg);
+}
+
+#map-location-english {
+  margin-bottom: 6px;
+
+  color: #a0c5df;
+
+  font-size: 10px;
+  font-weight: 600;
+
+  letter-spacing: 3px;
+}
+
+#map-location-name {
+  color: #f4f8fc;
+
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 800;
+
+  letter-spacing: 3px;
+
+  text-shadow: 0 2px 5px #000000;
+}
+
+.map-location-company {
+  margin-top: 9px;
+
+  color: #cdb481;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  letter-spacing: 2px;
+}
+
+@keyframes locationAppear {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #map-location-banner.location-visible {
+    animation: none;
+  }
+}

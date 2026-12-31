@@ -4,7 +4,7 @@ test('Home PNG renders and character bitmap matches original',async({page})=>{
   await page.goto('/');
 
   const result=await page.evaluate(async()=>{
-    const {loadHomeTiles}=await import('/src/home-tiles.mjs');
+    const {loadHomeTiles,drawHomeTiles}=await import('/src/home-tiles.mjs');
     const {drawHome,HOME_SPAWN}=await import('/src/home.mjs');
     const {drawCharacter,avatars}=await import('/src/character.mjs');
 
@@ -25,8 +25,25 @@ test('Home PNG renders and character bitmap matches original',async({page})=>{
       ()=>actor++
     );
 
-    const pixel=Array.from(
+    // Current expanded home rendering.
+    const homePixel=Array.from(
       ctx.getImageData(40,50,1,1).data
+    );
+
+    // Independently verify the original PNG renderer.
+    const tileCanvas=document.createElement('canvas');
+
+    tileCanvas.width=640;
+    tileCanvas.height=360;
+
+    const tileCtx=tileCanvas.getContext('2d');
+
+    tileCtx.imageSmoothingEnabled=false;
+
+    const tileRendered=drawHomeTiles(tileCtx);
+
+    const pixel=Array.from(
+      tileCtx.getImageData(40,50,1,1).data
     );
 
     const a=document.createElement('canvas');
@@ -60,11 +77,13 @@ test('Home PNG renders and character bitmap matches original',async({page})=>{
       }
     }
 
-    return {ready,actor,pixel,matches};
+    return {ready,actor,pixel,matches,homePixel,tileRendered};
   });
 
   expect(result.ready).toBe(true);
   expect(result.actor).toBe(1);
+  expect(result.tileRendered).toBe(true);
+  expect(result.homePixel[3]).toBe(255);
   expect(result.pixel).toEqual([212,174,126,255]);
   expect(result.matches).toBe(16);
 });

@@ -1,0 +1,144 @@
+
+#promotion-details[hidden] {
+  display: none !important;
+}
+
+#promotion-window {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#promotion-details {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  text-align: left;
+}
+
+#promotion-levels {
+  padding: 8px;
+  border: 1px solid #887449;
+  border-radius: 6px;
+  background: #423a28;
+  color: #f1d38d;
+  text-align: center;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.promotion-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.promotion-detail-grid article {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #4b5869;
+  border-radius: 8px;
+  background: #293341;
+}
+
+.promotion-detail-grid article span {
+  font-size: 11px;
+  color: #b7c4d5;
+}
+
+.promotion-detail-grid strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.promotion-xp-card {
+  grid-column: 1 / -1;
+}
+
+#promotion-salary-change {
+  color: #8cdbad;
+}
+
+#promotion-difficulty-change {
+  color: #efc76f;
+}
+
+#promotion-current-xp {
+  color: #9ec7ff;
+}
+
+.promotion-unlock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#promotion-unlock-count {
+  font-size: 12px;
+  color: #8cdbad;
+}
+
+#promotion-unlocks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.promotion-unlock-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #476b58;
+  border-radius: 6px;
+  background: #263d32;
+  color: #b8e7cb;
+  font-size: 13px;
+}
+
+.promotion-unlock-mark {
+  color: #8cdbad;
+  font-weight: bold;
+}
+
+.promotion-next-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #4c617c;
+  border-radius: 8px;
+  background: #29394e;
+}
+
+.promotion-next-card span,
+.promotion-next-card small {
+  font-size: 11px;
+  color: #b7c9df;
+}
+
+.promotion-next-card strong {
+  color: #c6dfff;
+}
+
+#promotion-confirm {
+  min-height: 44px;
+}
+
+.kanet-mobile #promotion-details {
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.kanet-mobile .promotion-detail-grid article {
+  padding: 8px;
+}
+
+.kanet-mobile .promotion-unlock-item {
+  padding: 8px;
+}

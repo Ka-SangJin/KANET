@@ -1,0 +1,47 @@
+
+#dialogue-affinity {
+  color: #a9e4cf;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+#dialogue-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#dialogue-choices[hidden],
+#dialogue-affinity[hidden] {
+  display: none;
+}
+
+.npc-dialogue-choice {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #54728c;
+  border-radius: 6px;
+  background: #193149;
+  color: #edf4fa;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.npc-dialogue-choice:hover,
+.npc-dialogue-choice:focus-visible {
+  background: #28566a;
+  border-color: #55e5c3;
+}
+
+@media (max-width: 600px) {
+  .npc-dialogue-choice {
+    font-size: 11px;
+  }
+
+  #dialogue-affinity {
+    font-size: 11px;
+  }
+}

@@ -1,0 +1,206 @@
+
+#minigame-open[hidden],
+#minigame-panel[hidden],
+#minigame-menu[hidden],
+#minigame-play-area[hidden] {
+  display: none !important;
+}
+
+#minigame-open {
+  position: fixed;
+  top: 245px;
+  right: 16px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid #a38ac5;
+  border-radius: 6px;
+  background: #403354;
+  color: #f1e5ff;
+  cursor: pointer;
+}
+
+#minigame-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #080611e8;
+}
+
+.minigame-window {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px;
+  border: 1px solid #77648e;
+  border-radius: 12px;
+  background: #252331;
+  color: #f2edf9;
+}
+
+.minigame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c3afd9;
+  font-size: 12px;
+}
+
+#minigame-close {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #827096;
+  border-radius: 6px;
+  background: #40364f;
+  color: #fff;
+  cursor: pointer;
+}
+
+.minigame-summary,
+.minigame-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.minigame-summary article,
+.minigame-record > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #51475e;
+  border-radius: 8px;
+  background: #312c3e;
+}
+
+.minigame-summary span,
+.minigame-record span {
+  font-size: 11px;
+  color: #c2b6d0;
+}
+
+.minigame-summary strong,
+.minigame-record strong {
+  overflow-wrap: anywhere;
+}
+
+#minigame-total-reward {
+  color: #a5ddb8;
+}
+
+#minigame-feedback {
+  padding: 12px;
+  border: 1px solid #5c506c;
+  border-radius: 7px;
+  background: #332d42;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#minigame-feedback[data-state="success"] {
+  color: #b1e5c1;
+  border-color: #567a64;
+}
+
+#minigame-feedback[data-state="error"] {
+  color: #ffc0c0;
+  border-color: #965c67;
+}
+
+#minigame-menu {
+  display: grid;
+  gap: 12px;
+}
+
+.minigame-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #655575;
+  border-radius: 10px;
+  background: #2e293a;
+}
+
+.minigame-card h3,
+.minigame-card p {
+  margin: 0;
+}
+
+.minigame-card h3 {
+  font-size: 18px;
+  color: #e1cef7;
+}
+
+.minigame-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c8bfd3;
+}
+
+.minigame-card .minigame-reward {
+  color: #e5cc90;
+}
+
+.minigame-card .minigame-quota {
+  color: #a9d9bb;
+}
+
+.minigame-start-button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #9c84b7;
+  border-radius: 7px;
+  background: #654d80;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.minigame-start-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#minigame-play-area {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #655575;
+  border-radius: 10px;
+  background: #211d2b;
+}
+
+.minigame-note {
+  color: #b7acc7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.kanet-mobile #minigame-open {
+  top: 280px;
+  right: 10px;
+}
+
+.kanet-mobile .minigame-window {
+  padding: 14px;
+}
+
+.kanet-mobile .minigame-card {
+  padding: 12px;
+}
+
+.kanet-mobile #minigame-play-area {
+  padding: 8px;
+}
+
+@media (max-height: 500px) {
+  .kanet-mobile #minigame-open {
+    top: auto;
+    bottom: 12px;
+    right: 110px;
+  }
+}
