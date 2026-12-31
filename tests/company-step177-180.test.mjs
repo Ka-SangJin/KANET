@@ -117,7 +117,29 @@ test('Original rendering available without private art',()=>{
   assert.equal(draws,1);
 });
 
-test('Seven purchased company assets installed',()=>{
+test('Company private artwork installation and public exclusion policy',()=>{
+  const privateRoot=new URL('../private-art/',import.meta.url);
+
+  // Purchased artwork is intentionally excluded from public builds.
+  assert.equal(
+    existsSync(new URL('../dist/private-art/',import.meta.url)),
+    false,
+    'Private artwork must not be included in dist'
+  );
+
+  const publicCheckout=
+    process.env.CI==='true'||!existsSync(privateRoot);
+
+  if(publicCheckout){
+    assert.equal(
+      existsSync(privateRoot),
+      false,
+      'Public checkout must not contain private artwork'
+    );
+    return;
+  }
+
+  // Local development: verify every required purchased asset.
   for(const key of [
     'company-desk-left',
     'company-desk-middle',
@@ -128,7 +150,7 @@ test('Seven purchased company assets installed',()=>{
     'company-server'
   ]){
     assert.ok(
-      existsSync('private-art/limezu/shops/'+key+'.png'),
+      existsSync(new URL('limezu/shops/'+key+'.png',privateRoot)),
       key
     );
   }
