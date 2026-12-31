@@ -20,7 +20,8 @@ import {
   STATION_NAMES,WEEKLY_BILL,
   billDue,isShopOpen,
   getShoppingState,getShopProduct,getShopProducts,
-  getShoppingShop,getCartTotal,isCheckoutStation
+  getShoppingShop,getCartTotal,isCheckoutStation,
+  CITY_PASSPORT_PLANS,getCityPassportProgress
 } from './life-system.mjs';
 
 
@@ -34,6 +35,8 @@ function effectText(item){
 }
 
 const errors={
+  'passport-already-claimed':'이미 스탬프를 받은 주간이거나 지난 주간입니다.',
+  'passport-incomplete':'이번 주 탐방 활동을 모두 완료해 주세요.',
   'seminar-completed':'이번 주 세미나를 완료했습니다.',
   'incorrect-answer':'정답이 아닙니다. 내용을 다시 확인하세요.',
   'already-viewed':'이미 관람 기록이 있습니다.',
@@ -229,6 +232,7 @@ export function installLifeUI({
       feedback=result.success
         ?['cartAdd','cartAddMany'].includes(action)?'장바구니에 담았습니다.'
         :action==='checkout'?'결제가 완료되었습니다.'
+        :result.passportAwarded?'도시 탐방 스탬프 획득! '+result.passportAwarded
         :result.xpAwarded?'세미나 완료! +'+result.xpAwarded+' XP'
         :'완료되었습니다.'
         :errors[result.reason]??'처리할 수 없습니다.';
@@ -473,7 +477,116 @@ export function installLifeUI({
   }
 
 
-  function paintInventory(s){
+  function paintCityPassport(s,t,atInfo=false){
+    const report=getCityPassportProgress(s,t.day);
+
+    if(!report)return;
+
+    el('h3','도시 탐방 패스포트');
+    el('p','이번 주 · '+report.plan.title);
+
+    el('p',
+      '탐방 진행 '+report.completed+'/'+report.total
+    );
+
+    const bar=document.createElement('progress');
+    bar.max=report.total;
+    bar.value=report.completed;
+    bar.style.width='100%';
+    dialog.append(bar);
+
+    for(const activity of report.activities){
+      const line=el('p',
+        (activity.completed?'완료 · ':'미완료 · ')+
+        activity.label+' / '+activity.location
+      );
+
+      if(activity.completed)line.style.color='#65d5ab';
+    }
+
+    el('p','이번 주 스탬프: '+report.plan.stamp);
+
+    if(report.claimed){
+      el('p','이번 주 스탬프 발급 완료');
+    }else if(atInfo){
+      button(
+        '도시 탐방 스탬프 발급',
+        ()=>act('claimCityPassport'),
+        !report.claimable||!isCommunityOpen('plaza',t.hour)
+      );
+    }else{
+      el('p','완료 후 문화센터 안내 데스크에서 스탬프를 받으세요.');
+    }
+
+    el('h3','스탬프 수집 기록');
+
+    el('p','누적 스탬프 '+report.passport.total+'개');
+
+    el('p',
+      '수집한 디자인 '+report.passport.collected.length+
+      '/'+CITY_PASSPORT_PLANS.length+'종'
+    );
+
+    for(const plan of CITY_PASSPORT_PLANS){
+      const earned=report.passport.collected.includes(plan.id);
+
+      const badge=el('p',
+        (earned?'획득 · ':'미획득 · ')+plan.stamp
+      );
+
+      badge.style.cssText=
+        'border:1px solid #52738c;border-radius:6px;'+
+        'padding:8px;color:'+(earned?'#f3cf81':'#a6b5c0');
+    }
+
+    if(report.passport.recent.length){
+      const details=el('details','');
+      const heading=document.createElement('summary');
+      heading.textContent='최근 탐방 기록';
+      details.append(heading);
+
+      for(const entry of report.passport.recent.slice(-5).reverse()){
+        const plan=CITY_PASSPORT_PLANS.find(
+          p=>p.id===entry.plan
+        );
+
+        const row=document.createElement('p');
+
+        row.textContent=
+          'DAY '+entry.day+' · '+plan.stamp;
+
+        details.append(row);
+      }
+    }
+
+    el('small','스탬프는 게임 내 수집 기록이며 금전이나 경험치 보상을 중복 지급하지 않습니다.');
+  }
+
+  function paintCityGuide(t){
+    el('h3','주요 시설 운영 안내');
+
+    const places=[
+      ['URBAN MARKET','08:00~23:00',isShopOpen('market',t.hour)],
+      ['LIVING AVENUE','10:00~20:00',isShopOpen('shops',t.hour)],
+      ['문화센터','09:00~20:00',isCommunityOpen('plaza',t.hour)],
+      ['IT 기술 세미나','10:00~18:00',isSeminarOpen(t.hour)],
+      ['CITY GALLERY','10:00~19:00',isCommunityOpen('gallery',t.hour)],
+      ['은행 창구','09:00~16:00',isBankOpen(t.hour)],
+      ['ATM','24시간',true],
+      ['KANET BISTRO','07:00~22:00',isRestaurantOpen(t.hour,t.minute??0)],
+      ['호텔 프런트','24시간',true]
+    ];
+
+    for(const [name,hours,open] of places){
+      const row=el('p',
+        name+' · '+hours+' · '+(open?'운영 중':'운영 종료')
+      );
+
+      if(open)row.style.color='#65d5ab';
+    }
+  }
+
+  function paintInventory(s,t){
 
     const bank=getBankState(s);
     const saving=bank.saving?.principal||0;
@@ -556,7 +669,8 @@ export function installLifeUI({
 
     if(station==='inventory'){
 
-      paintInventory(s);
+      paintInventory(s,t);
+      paintCityPassport(s,t,false);
 
     }else if(getShoppingShop(station)){
 
@@ -576,6 +690,9 @@ export function installLifeUI({
         el('p','세미나 운영 10:00 ~ 18:00');
         el('p','누적 세미나 '+community.seminars+'회');
         el('p','획득 경험치 '+community.seminarXP+' XP');
+
+        paintCityPassport(s,t,true);
+        paintCityGuide(t);
 
       }else if(station==='plaza-seminar'){
         el('h3',seminar.title);

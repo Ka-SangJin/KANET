@@ -1,7 +1,7 @@
 
 import {
   isCommunityMap,getCommunityStation,
-  normalizeCommunity,performCommunityAction
+  normalizeCommunity,performCommunityAction,getCommunityState,communityWeek,isCommunityOpen
 } from './community.mjs';
 
 import {
@@ -256,6 +256,198 @@ export function getCartTotal(state,shop){
   );
 }
 
+export const CITY_PASSPORT_PLANS=catalog([
+  {
+    id:'culture',
+    title:'문화 탐방 주간',
+    stamp:'문화 탐험가',
+    activities:Object.freeze(['seminar','expo','gallery'])
+  },
+  {
+    id:'daily-life',
+    title:'도시 생활 주간',
+    stamp:'도시 생활가',
+    activities:Object.freeze(['market','rest','gallery'])
+  },
+  {
+    id:'career',
+    title:'자기계발 주간',
+    stamp:'성장하는 시민',
+    activities:Object.freeze(['seminar','bank','expo'])
+  },
+  {
+    id:'neighborhood',
+    title:'우리 동네 탐방 주간',
+    stamp:'우리 동네 탐험가',
+    activities:Object.freeze(['market','bank','gallery'])
+  }
+]);
+
+const PASSPORT_ACTIVITIES=Object.freeze({
+  seminar:Object.freeze({
+    label:'IT 기술 세미나 완료',
+    location:'문화센터'
+  }),
+  expo:Object.freeze({
+    label:'기술 전시 관람',
+    location:'문화센터'
+  }),
+  gallery:Object.freeze({
+    label:'갤러리 작품 감상',
+    location:'CITY GALLERY'
+  }),
+  rest:Object.freeze({
+    label:'문화센터 휴식',
+    location:'문화센터 휴식 공간'
+  }),
+  market:Object.freeze({
+    label:'상품 구매 및 계산대 결제',
+    location:'URBAN MARKET'
+  }),
+  bank:Object.freeze({
+    label:'은행 또는 ATM 이용',
+    location:'은행'
+  })
+});
+
+const PASSPORT_HISTORY_LIMIT=24;
+
+function emptyCityPassport(){
+  return {
+    version:1,
+    total:0,
+    lastWeek:-1,
+    collected:[],
+    recent:[]
+  };
+}
+
+export function normalizeCityPassport(data){
+  if(data?.version!==1||
+     !Number.isSafeInteger(data.total)||
+     data.total<0||
+     !Number.isSafeInteger(data.lastWeek)||
+     data.lastWeek<-1||
+     data.lastWeek>1428571||
+     !validList(
+       data.collected,
+       CITY_PASSPORT_PLANS.map(p=>p.id)
+     )||
+     !Array.isArray(data.recent)||
+     data.recent.length!==Math.min(
+       data.total,PASSPORT_HISTORY_LIMIT
+     )||
+     data.collected.length>data.total){
+    return null;
+  }
+
+  if(data.total===0){
+    if(data.lastWeek!==-1||data.collected.length){
+      return null;
+    }
+  }else{
+    if(data.total>data.lastWeek+1||
+       !data.collected.length||
+       data.recent.at(-1)?.week!==data.lastWeek){
+      return null;
+    }
+  }
+
+  let previous=-1;
+
+  for(const entry of data.recent){
+    if(!entry||
+       !Number.isSafeInteger(entry.week)||
+       entry.week<=previous||
+       !validDay(entry.day)||
+       communityWeek(entry.day)!==entry.week||
+       CITY_PASSPORT_PLANS[
+         entry.week%CITY_PASSPORT_PLANS.length
+       ]?.id!==entry.plan||
+       !data.collected.includes(entry.plan)){
+      return null;
+    }
+
+    previous=entry.week;
+  }
+
+  return clone({
+    version:1,
+    total:data.total,
+    lastWeek:data.lastWeek,
+    collected:[...data.collected],
+    recent:data.recent.map(r=>({
+      week:r.week,
+      day:r.day,
+      plan:r.plan
+    }))
+  });
+}
+
+export function getCityPassport(state){
+  return normalizeCityPassport(state?.passport)||
+    emptyCityPassport();
+}
+
+export function getCityPassportProgress(state,day){
+  if(!validDay(day))return null;
+
+  const week=communityWeek(day);
+
+  const plan=CITY_PASSPORT_PLANS[
+    week%CITY_PASSPORT_PLANS.length
+  ];
+
+  const passport=getCityPassport(state);
+  const community=getCommunityState(state);
+  const shopping=getShoppingState(state);
+  const bank=normalizeBank(state?.bank);
+
+  const thisWeek=d=>
+    validDay(d)&&d<=day&&communityWeek(d)===week;
+
+  const claimed=passport.recent.some(
+    entry=>entry.week===week
+  );
+
+  const evidence={
+    seminar:community.seminarWeek===week,
+    expo:community.expoWeek===week,
+    gallery:thisWeek(community.lastGalleryDay),
+    rest:thisWeek(community.lastRestDay),
+    market:shopping.receipts.some(
+      r=>r.shop==='market'&&thisWeek(r.day)
+    ),
+    bank:(bank?.history??[]).some(
+      r=>thisWeek(r.day)&&[
+        'bankDeposit','bankWithdraw',
+        'bankSavingOpen','bankSavingPay','bankSavingClose'
+      ].includes(r.action)
+    )
+  };
+
+  const activities=plan.activities.map(id=>({
+    id,
+    ...PASSPORT_ACTIVITIES[id],
+    completed:claimed||Boolean(evidence[id])
+  }));
+
+  const completed=activities.filter(a=>a.completed).length;
+
+  return {
+    week,
+    plan,
+    activities,
+    completed,
+    total:activities.length,
+    claimed,
+    claimable:
+      completed===activities.length&&
+      passport.lastWeek<week,
+    passport
+  };
+}
+
 export function createLifeStore(){
 
   let state=initial();
@@ -331,6 +523,10 @@ export function createLifeStore(){
     const community=normalizeCommunity(s.community);
 
     if(community)state.community=community;
+
+    const passport=normalizeCityPassport(s.passport);
+
+    if(passport)state.passport=passport;
 
     return true;
   }
@@ -491,6 +687,91 @@ export function isShopOpen(id,hour){
   );
 }
 
+function claimCityPassport({
+  mapId,player,time,lifeStore,save
+}){
+  const fail=reason=>({success:false,reason});
+
+  if(mapId!=='plaza'||
+     getCommunityStation(mapId,player)!=='plaza-info'){
+    return fail('wrong-location');
+  }
+
+  if(!validDay(time?.day)||
+     !Number.isInteger(time.hour)||
+     time.hour<0||time.hour>23||
+     typeof save!=='function'){
+    return fail('invalid-state');
+  }
+
+  if(!isCommunityOpen('plaza',time.hour)){
+    return fail('closed');
+  }
+
+  const before=lifeStore.serialize();
+
+  const report=getCityPassportProgress(before,time.day);
+
+  if(report.passport.lastWeek>=report.week){
+    return fail('passport-already-claimed');
+  }
+
+  if(!report.claimable){
+    return fail('passport-incomplete');
+  }
+
+  const passport=report.passport;
+
+  passport.total++;
+  passport.lastWeek=report.week;
+
+  if(!passport.collected.includes(report.plan.id)){
+    passport.collected.push(report.plan.id);
+  }
+
+  passport.recent.push({
+    week:report.week,
+    day:time.day,
+    plan:report.plan.id
+  });
+
+  passport.recent=passport.recent.slice(
+    -PASSPORT_HISTORY_LIMIT
+  );
+
+  try{
+    if(!normalizeCityPassport(passport)||
+       !lifeStore.restore({...before,passport})){
+      throw Error('Invalid passport state');
+    }
+
+    if(save()!==true){
+      throw Error('Passport save failed');
+    }
+
+    return {
+      success:true,
+      passportAwarded:report.plan.stamp,
+      totalStamps:passport.total
+    };
+  }
+  catch{
+    lifeStore.restore(before);
+
+    let rollbackSaved=false;
+
+    try{
+      rollbackSaved=save()===true;
+    }catch{}
+
+    return {
+      success:false,
+      reason:'save-failed',
+      rollbackSaved
+    };
+  }
+}
+
 export function performLifeAction({
   action,id,mapId,player,time,lifeStore,
   career,economyStore,conditionStore,save,allowOutdoor=true,storage
@@ -498,6 +779,12 @@ export function performLifeAction({
 
   const fail=reason=>({success:false,reason});
 
+
+  if(action==='claimCityPassport'){
+    return claimCityPassport({
+      mapId,player,time,lifeStore,save
+    });
+  }
 
   if([
     'communitySeminar','communityExpo',
