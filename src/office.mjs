@@ -438,7 +438,10 @@ import {
   checkRestroomCollision
 } from './restroom.mjs';
 
-import { getDoors } from './door-system.mjs';
+import {
+  getDoors,
+  getExteriorReturnSpawn
+} from './door-system.mjs';
 
 import {
   LOUNGE_SPAWN,
@@ -1091,6 +1094,10 @@ function loadProfile() {
 
 // 게임 입장
 function enterOffice() {
+  // Preload local exterior artwork before the player exits.
+  // Public deployments retain the built-in drawings.
+  getDoors('outside');
+
   requestAnimationFrame(() => {
     showMapLocation(
       officeMapManager.getCurrentMap()
@@ -6573,7 +6580,14 @@ function enterHallwayMap(destination, previousMap) {
 
   let spawn;
 
-  if(isCommunityMap(destination)){
+  const exteriorReturn=destination==='outside'
+    ?getExteriorReturnSpawn(previousMap,checkOutsideCollision)
+    :null;
+
+  if(exteriorReturn){
+    spawn=exteriorReturn;
+
+  }else if(isCommunityMap(destination)){
     spawn={...COMMUNITY_SPAWN};
 
   }else if(destination==='outside'&&isCommunityMap(previousMap)){

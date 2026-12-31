@@ -2,7 +2,8 @@ import {
     fillExteriorSurface,
     drawDistrictGround,
     drawExteriorBuilding,
-    drawExteriorProp
+    drawExteriorProp,
+    getActiveExteriorDoorGeometry
   } from './city-art.mjs';
 import { CITY_AVENUES,getCityLighting } from './city-expansion.mjs';
 
@@ -88,6 +89,33 @@ export const CITY_WALKWAYS=Object.freeze(CITY_BUILDINGS.map(b=>{
     height:24
   });
 }));
+
+export function getCityWalkways(){
+  return CITY_WALKWAYS.map(path=>{
+    const building=CITY_BUILDINGS.find(
+      b=>b.id===path.id
+    );
+
+    const entry=getActiveExteriorDoorGeometry(building);
+
+    if(!entry)return path;
+
+    const x=Math.min(
+      path.x,entry.interactionX-12
+    );
+
+    const right=Math.max(
+      path.x+path.width,
+      entry.interactionX+12
+    );
+
+    return {
+      ...path,
+      x,
+      width:right-x
+    };
+  });
+}
 
 export const CITY_TREES = Object.freeze([
   [40,285],[320,300],[560,260],
@@ -202,13 +230,18 @@ export function drawCityGround(ctx,camera) {
       b.width+24,27,'#e2e5df'
     );
 
+    const entrance=getActiveExteriorDoorGeometry(b);
+
+    const entranceX=
+      entrance?.interactionX??b.x+b.width/2;
+
     rect(
-      ctx,b.x+b.width/2-24,
+      ctx,entranceX-24,
       b.y+b.height,48,39,'#c1c9c8'
     );
   }
 
-  for(const path of CITY_WALKWAYS){
+  for(const path of getCityWalkways()){
     if(!visible(path,camera,90)) continue;
 
     rect(ctx,path.x,path.y,path.width,path.height,'#aebbc0');

@@ -39,7 +39,7 @@ export function setCityHour(hour) {
 
 import {
   CITY_WIDTH,CITY_HEIGHT,CITY_OBSTACLES,
-  getCityCamera,drawCityGround,getCityLayers,CITY_WALKWAYS
+  getCityCamera,drawCityGround,getCityLayers,getCityWalkways
 } from './city-world.mjs';
 
 export const HQ_OFFSET_X = 640;
@@ -385,7 +385,7 @@ export function getOutsideSurface(x, y) {
 
   if(extended) return extended;
 
-  if(CITY_WALKWAYS.some(p=>
+  if(getCityWalkways().some(p=>
     x>=p.x&&x<p.x+p.width&&
     y>=p.y&&y<p.y+p.height
   )) return 'sidewalk';
