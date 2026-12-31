@@ -305,6 +305,7 @@ if (isDeploy) {
     'review-ui.mjs',
     'reward-review.mjs',
     'review-report.mjs',
+    'review-coaching.mjs',
     'review.css',
 
     'styles.css',
