@@ -1,3 +1,9 @@
+import {
+  getNPCSchedule,
+  getNextNPCSchedule,
+  formatScheduleTime
+} from './npc-schedule.mjs';
+
 const activityDialogues = {
   'barista-service': [
     '어서 오세요! 어떤 음료를 드릴까요?',
@@ -143,9 +149,12 @@ export function getTimeGreeting(hour) {
 }
 
 export function getTechnicalTip(id, day = 1, hour = 9) {
-  const tips = technicalTips[id];
+  if (!Object.hasOwn(technicalTips,id)) return null;
 
-  if (!tips?.length) return null;
+  const tips = [
+    ...technicalTips[id],
+    ...(id==='ceo'?[]:(extraTips[id]??[]))
+  ];
 
   const safeDay = Number.isFinite(day)
     ? Math.max(0, Math.floor(day))
@@ -171,7 +180,9 @@ export function createContextualDialogue({
     `${nickname || '엔지니어'} 씨, ${getTimeGreeting(hour)}`
   ];
 
-  const activity = activityDialogues[npc.activity];
+  const activity = Object.hasOwn(activityDialogues,npc.activity)
+    ?activityDialogues[npc.activity]
+    :null;
 
   if (activity) {
     lines.push(...activity);
@@ -296,6 +307,16 @@ export function resolveDialogueChoice({
   if (choice === 'casual') {
     lines = [...casualDialogues[npc.id]];
 
+    const topic=getNPCDailyTopic(npc.id,day);
+
+    if(topic)lines.push(topic);
+
+    if(Number.isFinite(affinity)&&affinity>=60){
+      const trusted=trustedTopics[npc.id];
+
+      if(trusted)lines.push(trusted);
+    }
+
     if (affinity >= 80) {
       lines.push('당신과 이야기하면 마음이 편해지네요.');
     } else if (affinity >= 60) {
@@ -309,6 +330,10 @@ export function resolveDialogueChoice({
     lines = Object.hasOwn(activityDialogues, npc.activity)
       ? [...activityDialogues[npc.activity]]
       : ['지금은 다음 업무를 준비하고 있습니다.'];
+
+    const schedule=getNPCScheduleDialogue(npc,hour);
+
+    if(schedule)lines.push(schedule);
   }
 
   if (choice === 'advice') {
@@ -330,4 +355,142 @@ export function resolveDialogueChoice({
     lines,
     reward: choice
   };
+}
+
+const dailyTopics=Object.freeze({
+  barista:[
+    '오늘은 원두의 향을 비교해 봤어요.',
+    '단골 손님의 취향을 기억하면 주문 준비가 편해져요.',
+    '퇴근 후에는 새로운 디저트 메뉴를 연구하고 있어요.',
+    '조용한 시간에 카페 음악을 들으면 기분이 좋아져요.'
+  ],
+  ceo:[
+    '신입 직원들의 교육 방향을 고민하고 있습니다.',
+    '앞으로 회사의 기술 역량을 더 발전시키고 싶습니다.',
+    '직원들이 직접 제안한 개선 사항을 검토하고 있습니다.',
+    '회사의 성장은 구성원들의 성장에서 시작됩니다.'
+  ],
+  infra_engineer:[
+    '오늘은 장비 점검 기록을 정리하고 있어요.',
+    '처음 처리했던 네트워크 장애가 아직도 기억나요.',
+    '요즘은 반복적인 점검을 줄이는 방법을 연구하고 있어요.',
+    '퇴근 후에도 가상 네트워크에서 새로운 설정을 연습해요.'
+  ],
+  project_manager:[
+    '오늘 프로젝트 일정에 여유 시간을 추가했어요.',
+    '팀원들과 변경 작업의 우선순위를 논의했어요.',
+    '최근 프로젝트의 회고 자료를 정리하고 있어요.',
+    '작업 전에 서로 기대하는 결과를 맞추는 것이 중요해요.'
+  ],
+  colleague:[
+    '이번 주에는 라우팅 실습을 더 해보려고요.',
+    '언젠가 복잡한 장애도 혼자 해결할 수 있으면 좋겠어요.',
+    '퇴근하면 도시를 산책하면서 머리를 식혀요.',
+    '요즘 자격증 공부도 조금씩 하고 있어요.'
+  ],
+  cafeteria_staff:[
+    '오늘은 직원들이 좋아하는 메뉴를 준비했어요.',
+    '식재료를 확인하면서 다음 식사를 계획하고 있어요.',
+    '직원들이 맛있게 먹으면 저도 기분이 좋아요.',
+    '요즘은 새로운 반찬을 연구하고 있답니다.'
+  ],
+  receptionist:[
+    '오늘은 방문객 안내 자료를 정리했어요.',
+    '신입 직원들에게 회사 시설을 설명해 드렸어요.',
+    '처음 방문하는 분들이 길을 잃지 않도록 돕고 있어요.',
+    '주말에는 도시의 문화시설을 둘러보고 싶어요.'
+  ],
+  security:[
+    '오늘은 주요 시설의 출입 상태를 확인했어요.',
+    '동료들과 안전 점검 결과를 공유하고 있어요.',
+    '작은 이상 징후도 기록하는 습관이 중요합니다.',
+    '아무 일 없이 근무를 마치는 것도 보람 있는 일이죠.'
+  ]
+});
+
+const trustedTopics=Object.freeze({
+  barista:'다음에 시간이 되면 커피 취향에 대해서도 이야기해요.',
+  ceo:'앞으로 어떤 엔지니어가 되고 싶은지 궁금하군요.',
+  infra_engineer:'복잡한 장애라도 함께 원인부터 분석해 봅시다.',
+  project_manager:'다음 프로젝트에서도 의견을 적극적으로 들려주세요.',
+  colleague:'같이 공부하면서 서로 부족한 부분을 채워 봐요.',
+  cafeteria_staff:'바쁜 날에도 건강을 잘 챙겼으면 좋겠어요.',
+  receptionist:'이제는 회사에서 마주치면 반가운 얼굴이네요.',
+  security:'책임감 있게 일하는 모습이 인상적입니다.'
+});
+
+const extraTips=Object.freeze({
+  ceo:[
+    '작업 완료 기준을 사전에 정의하면 불필요한 재작업을 줄일 수 있습니다.',
+    '장애 대응에서도 서비스 복구와 재발 방지를 구분해야 합니다.',
+    '개선 효과는 실제 운영 지표와 함께 평가하세요.'
+  ],
+  infra_engineer:[
+    'CRC 오류가 증가하면 케이블과 물리 계층 상태도 확인하세요.',
+    'VLAN 장애는 Access 포트와 Trunk의 허용 VLAN을 비교하세요.',
+    'OSPF 인접 관계가 형성되지 않으면 Area와 Hello 설정을 확인하세요.',
+    'NAT 변환 테이블과 라우팅 테이블을 함께 점검하세요.',
+    'ACL은 규칙 순서와 적용 방향이 모두 중요합니다.'
+  ],
+  colleague:[
+    'DHCP 주소를 받지 못하면 주소 풀과 Relay 구성을 확인해 보세요.',
+    'Ping 성공만으로 모든 애플리케이션이 정상이라고 판단할 수는 없어요.',
+    'Traceroute 결과와 반환 경로를 함께 분석해 보세요.',
+    '서브넷 중복이 있는지도 점검해 보세요.'
+  ],
+  project_manager:[
+    '장애 보고서에는 발생 범위와 확인된 사실을 구분해서 기록하세요.',
+    '작업 전 백업과 작업 후 검증 절차를 계획에 포함하세요.',
+    '변경 실패 시 복구할 기준과 담당자를 미리 결정하세요.'
+  ],
+  security:[
+    'ACL 변경 후 정상적으로 허용되어야 하는 통신도 확인하세요.',
+    '관리 인터페이스 접근 권한은 필요한 범위로 제한하세요.',
+    '장비 로그에 올바른 시간이 기록되는지 확인하세요.'
+  ]
+});
+
+const schedulePlaces=Object.freeze({
+  cafe:'카페',
+  'ceo-office':'대표이사실',
+  'server-room':'서버실',
+  'meeting-room':'회의실',
+  lounge:'휴게실',
+  cafeteria:'구내식당',
+  lobby:'로비',
+  hallway:'복도'
+});
+
+export function getNPCDailyTopic(id,day=1){
+  if(!Object.hasOwn(dailyTopics,id))return null;
+
+  const topics=dailyTopics[id];
+
+  const safeDay=Number.isSafeInteger(day)&&day>=1
+    ?day:1;
+
+  return topics[(safeDay-1)%topics.length];
+}
+
+export function getNPCScheduleDialogue(npc,hour){
+  if(!npc?.id||npc.activity==='travel')return null;
+
+  if(!Number.isFinite(hour))return null;
+
+  const current=getNPCSchedule(npc.id,hour);
+
+  if(!current||current.activity!==npc.activity)return null;
+
+  if(npc.mapId&&npc.mapId!==current.mapId)return null;
+
+  const next=getNextNPCSchedule(npc.id,hour);
+
+  if(!next)return null;
+
+  const place=schedulePlaces[next.mapId]??next.mapId;
+  const when=next.dayOffset?'내일 ':'오늘 ';
+
+  return '다음 일정: '+when
+    +formatScheduleTime(next.hour)
+    +' · '+place+' · '+next.label;
 }

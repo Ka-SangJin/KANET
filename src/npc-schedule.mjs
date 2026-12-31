@@ -114,9 +114,9 @@ export function normalizeHour(hour) {
 }
 
 export function getNPCSchedule(id, hour) {
-  const entries = NPC_SCHEDULES[id];
+  if (!Object.hasOwn(NPC_SCHEDULES,id)) return null;
 
-  if (!entries) return null;
+  const entries = NPC_SCHEDULES[id];
 
   const time = normalizeHour(hour);
   let current = entries[0];
@@ -160,4 +160,45 @@ export function getScheduleChanges(previousHour, currentHour) {
   }
 
   return changes;
+}
+
+export function getNextNPCSchedule(id,hour){
+  if(!Number.isFinite(hour))return null;
+
+  if(!Object.hasOwn(NPC_SCHEDULES,id))return null;
+
+  const time=normalizeHour(hour);
+  const current=getNPCSchedule(id,time);
+
+  for(let dayOffset=0;dayOffset<=1;dayOffset++){
+    for(const entry of NPC_SCHEDULES[id]){
+      const absolute=entry.hour+24*dayOffset;
+
+      if(absolute<=time)continue;
+
+      if(
+        entry.mapId===current.mapId&&
+        entry.activity===current.activity
+      )continue;
+
+      return {
+        id,
+        ...entry,
+        label:ACTIVITY_LABELS[entry.activity],
+        dayOffset,
+        afterHours:absolute-time
+      };
+    }
+  }
+
+  return null;
+}
+
+export function formatScheduleTime(hour){
+  if(!Number.isFinite(hour))return '';
+
+  const minutes=Math.floor(normalizeHour(hour)*60);
+
+  return String(Math.floor(minutes/60)).padStart(2,'0')
+    +':'+String(minutes%60).padStart(2,'0');
 }
