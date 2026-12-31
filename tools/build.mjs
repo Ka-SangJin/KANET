@@ -173,6 +173,7 @@ if (isDeploy) {
     'mobile-lab.css',
     'office.mjs',
     'office-rendering.mjs',
+    'office-compact-hud.mjs',
     'office-movement.mjs',
     'office-npc-interaction.mjs',
     'office-clock.mjs',
