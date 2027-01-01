@@ -2,9 +2,14 @@ import {
     fillExteriorSurface,
     drawDistrictGround,
     drawExteriorBuilding,
-    drawExteriorProp
+    drawExteriorProp,
+    getActiveExteriorDoorGeometry
   } from './city-art.mjs';
 import { CITY_AVENUES,getCityLighting } from './city-expansion.mjs';
+import {
+  drawOriginalBuilding,drawCityParkDetails,
+  drawWalkwayDetails,drawPixelTreeCrown
+} from './scene-polish.mjs';
 
 export const CITY_WIDTH = 1920;
 export const CITY_HEIGHT = 1080;
@@ -88,6 +93,33 @@ export const CITY_WALKWAYS=Object.freeze(CITY_BUILDINGS.map(b=>{
     height:24
   });
 }));
+
+export function getCityWalkways(){
+  return CITY_WALKWAYS.map(path=>{
+    const building=CITY_BUILDINGS.find(
+      b=>b.id===path.id
+    );
+
+    const entry=getActiveExteriorDoorGeometry(building);
+
+    if(!entry)return path;
+
+    const x=Math.min(
+      path.x,entry.interactionX-12
+    );
+
+    const right=Math.max(
+      path.x+path.width,
+      entry.interactionX+12
+    );
+
+    return {
+      ...path,
+      x,
+      width:right-x
+    };
+  });
+}
 
 export const CITY_TREES = Object.freeze([
   [40,285],[320,300],[560,260],
@@ -194,6 +226,8 @@ export function drawCityGround(ctx,camera) {
   rect(ctx,944,940,32,20,'#87b4c2');
   rect(ctx,950,944,20,2,'#c9eced');
 
+  drawCityParkDetails(ctx,camera);
+
   for(const b of CITY_BUILDINGS) {
     if(!visible(b,camera,90)) continue;
 
@@ -202,13 +236,18 @@ export function drawCityGround(ctx,camera) {
       b.width+24,27,'#e2e5df'
     );
 
+    const entrance=getActiveExteriorDoorGeometry(b);
+
+    const entranceX=
+      entrance?.interactionX??b.x+b.width/2;
+
     rect(
-      ctx,b.x+b.width/2-24,
+      ctx,entranceX-24,
       b.y+b.height,48,39,'#c1c9c8'
     );
   }
 
-  for(const path of CITY_WALKWAYS){
+  for(const path of getCityWalkways()){
     if(!visible(path,camera,90)) continue;
 
     rect(ctx,path.x,path.y,path.width,path.height,'#aebbc0');
@@ -221,11 +260,14 @@ export function drawCityGround(ctx,camera) {
     for(let x=path.x;x<path.x+path.width;x+=16){
       rect(ctx,x,path.y+2,1,path.height-4,'#b6c4c8');
     }
+
+    drawWalkwayDetails(ctx,path);
   }
 }
 
 export function drawBuilding(ctx,b,hour=12) {
   if(drawExteriorBuilding(ctx,b,hour))return;
+  if(drawOriginalBuilding(ctx,b,hour))return;
   ctx.save();
 
   try {
@@ -619,6 +661,8 @@ function drawTree(ctx,t) {
       ctx,x+dx,y+dy,ww,hh,color
     );
   }
+
+  drawPixelTreeCrown(ctx,x,y);
 }
 
 export function getCityLayers(ctx,camera,hour=12) {

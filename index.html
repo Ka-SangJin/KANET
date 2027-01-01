@@ -104,6 +104,7 @@
 
       <p id="nickname-error"></p>
 
+      <p>입사 후 상단 안내 버튼에서 다음 업무를 확인할 수 있습니다.</p>
       <button id="create-profile">입사하기</button>
       <button id="back-menu">돌아가기</button>
     </div>
@@ -508,8 +509,17 @@
     □ 의뢰인에게 업무 완료 보고하기
   </div>
 
+  <p id="quest-guide-hint" aria-live="polite"></p>
   <div id="quest-hud-reward"></div>
 </div>
+<section id="office-guide-panel" hidden aria-labelledby="office-guide-title">
+  <header>
+    <strong>업무 안내</strong>
+    <button id="office-guide-close" type="button">닫기</button>
+  </header>
+  <h3 id="office-guide-title"></h3>
+  <p id="office-guide-text"></p>
+</section>
 <div id="computer-interaction" hidden>
   [E] 업무용 컴퓨터 사용
 </div>
@@ -667,6 +677,14 @@
           <div class="reward-detail-footer">
             저장된 AI 평가 · 추가 API 호출 없음
           </div>
+        </div>
+      </details>
+
+      <details id="reward-coaching" hidden>
+        <summary>다음 업무 개선 계획</summary>
+        <div class="reward-detail-body">
+          <p id="reward-coaching-comparison"></p>
+          <ol id="reward-coaching-actions"></ol>
         </div>
       </details>
 

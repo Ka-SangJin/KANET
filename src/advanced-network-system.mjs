@@ -36,6 +36,22 @@ export const ADVANCED_LABS=Object.freeze([
   }
 ].map(Object.freeze));
 
+export const ADVANCED_RECOVERY_LABS=Object.freeze([
+  {id:'egress-acl',title:'외부망 송신 ACL 정책',
+    task:'R3 g0/1 출력 방향에 확장 ACL을 적용하세요. 게스트망 10.20.20.0/24의 서버 HTTPS만 차단하고 나머지 통신은 허용하세요.'},
+  {id:'pat-recovery',title:'PAT 인터페이스 장애 복구',
+    task:'기존 인터페이스 PAT 구성에서 inside/outside 설정 오류를 복구하세요. g0/0은 inside, g0/2는 outside이며 외부 인터페이스 주소를 공유합니다.'},
+  {id:'ospf-area-recovery',title:'OSPF Area 불일치 복구',
+    task:'기존 OSPF 설정에서 인접 관계 장애 원인을 찾아 모든 연결 네트워크를 Area 0으로 복구하세요.'},
+  {id:'ospf-passive',title:'OSPF Passive Interface',
+    task:'모든 연결 네트워크를 Area 0에 포함하세요. R1 g0/0, g0/1 및 R3 g0/1을 passive-interface로 구성하고 라우터 간 인접 관계는 유지하세요.'}
+].map(Object.freeze));
+
+export const COMPLETE_ADVANCED_LABS=Object.freeze([
+  ...ADVANCED_LABS,
+  ...ADVANCED_RECOVERY_LABS
+]);
+
 const clone=v=>JSON.parse(JSON.stringify(v));
 
 const hosts=Object.freeze({
@@ -52,7 +68,7 @@ const links=[
   ['R2','g0/1','R3','g0/0']
 ];
 
-const natLabs=['static-nat','dynamic-nat','pat','integrated'];
+const natLabs=['static-nat','dynamic-nat','pat','integrated','pat-recovery'];
 
 export const ADVANCED_DEVICES=Object.freeze([
   'R1','R2','R3','PC-A','PC-B','PC-C','PC-G'
@@ -115,13 +131,15 @@ function router(interfaces){
 }
 
 export function makeAdvancedLab(id){
-  if(!ADVANCED_LABS.some(x=>x.id===id)){
+  if(!COMPLETE_ADVANCED_LABS.some(x=>x.id===id)){
     throw new Error('Unknown advanced lab');
   }
 
-  return {
+  const lab={
     id,
-    dynamicRouting:['ospf','integrated'].includes(id),
+    dynamicRouting:[
+      'ospf','integrated','ospf-area-recovery','ospf-passive'
+    ].includes(id),
     sessions:[],
     routers:{
       R1:router({
@@ -139,6 +157,34 @@ export function makeAdvancedLab(id){
       })
     }
   };
+
+  if(id==='pat-recovery'){
+    const r=lab.routers.R1;
+    r.interfaces['g0/0'].nat='outside';
+    r.interfaces['g0/2'].nat='inside';
+    r.acl[1]=[
+      parseAdvancedACL('access-list 1 permit 10.10.10.0 0.0.0.255').rule
+    ];
+    r.rule={acl:1,pool:null,interface:'g0/2',overload:true};
+    r.saved=config(r);
+  }
+
+  if(id==='ospf-area-recovery'){
+    for(const [name,r] of Object.entries(lab.routers)){
+      r.ospf={
+        process:1,
+        routerId:null,
+        networks:Object.entries(r.interfaces).map(([port,f])=>({
+          network:textIP((ip(f.address)&ip(f.mask))>>>0),
+          wildcard:textIP((~ip(f.mask))>>>0),
+          area:name==='R2'&&port==='g0/0'?1:0
+        }))
+      };
+      r.saved=config(r);
+    }
+  }
+
+  return lab;
 }
 
 function readAddress(tokens,index){
@@ -287,6 +333,9 @@ function edgeActive(lab,link,ospf){
   const aa=area(ra,pa),ab=area(rb,pb);
 
   if(aa===null||aa!==ab)return false;
+
+  if(ra.ospf.passive?.includes(pa)||
+     rb.ospf.passive?.includes(pb))return false;
 
   if(ra.ospf.routerId&&
     ra.ospf.routerId===rb.ospf.routerId)return false;
@@ -497,7 +546,10 @@ export function traceAdvanced(lab,source,options={}){
     translation:null
   };
 
-  const fail=reason=>({...result,reason});
+  const fail=(reason,device=null,port=null,direction=null)=>({
+    ...result,reason,
+    ...(device?{failureAt:{device,port,direction}}:{})
+  });
 
   if(!h||target!==SERVER||
     !['icmp','tcp','udp'].includes(protocol)||
@@ -514,7 +566,7 @@ export function traceAdvanced(lab,source,options={}){
     src:h.ip,dst:target,protocol,sport,dport
   };
 
-  if(!aclPass(r1,h.port,'in',packet))return fail('ACL');
+  if(!aclPass(r1,h.port,'in',packet))return fail('ACL','R1',h.port,'in');
 
   const path=routePath(lab,'R1','R3','g0/1');
 
@@ -532,14 +584,16 @@ export function traceAdvanced(lab,source,options={}){
       result.translation=translated.translation;
     }
 
-    if(!aclPass(lab.routers[a],pa,'out',packet)||
-      !aclPass(lab.routers[b],pb,'in',packet)){
-      return fail('ACL');
+    if(!aclPass(lab.routers[a],pa,'out',packet)){
+      return fail('ACL',a,pa,'out');
+    }
+    if(!aclPass(lab.routers[b],pb,'in',packet)){
+      return fail('ACL',b,pb,'in');
     }
   }
 
   if(!aclPass(lab.routers.R3,'g0/1','out',packet)){
-    return fail('ACL');
+    return fail('ACL','R3','g0/1','out');
   }
 
   const translated=result.translation;
@@ -563,15 +617,17 @@ export function traceAdvanced(lab,source,options={}){
   };
 
   if(!aclPass(lab.routers.R3,'g0/1','in',reply)){
-    return fail('RETURN_ACL');
+    return fail('RETURN_ACL','R3','g0/1','in');
   }
 
   result.returnPath=['R3',...reverse.map(e=>e[2])];
 
   for(const [a,pa,b,pb] of reverse){
-    if(!aclPass(lab.routers[a],pa,'out',reply)||
-      !aclPass(lab.routers[b],pb,'in',reply)){
-      return fail('RETURN_ACL');
+    if(!aclPass(lab.routers[a],pa,'out',reply)){
+      return fail('RETURN_ACL',a,pa,'out');
+    }
+    if(!aclPass(lab.routers[b],pb,'in',reply)){
+      return fail('RETURN_ACL',b,pb,'in');
     }
 
     if(b==='R1'&&translated){
@@ -590,7 +646,7 @@ export function traceAdvanced(lab,source,options={}){
   if(reply.dst!==h.ip)return fail('RETURN_TRANSLATION');
 
   if(!aclPass(r1,h.port,'out',reply)){
-    return fail('RETURN_ACL');
+    return fail('RETURN_ACL','R1',h.port,'out');
   }
 
   return {...result,success:true,reason:'OK'};
@@ -658,6 +714,11 @@ function packetOutput(result){
     result.success?'SUCCESS: Reply received':'FAILED: '+result.reason
   ];
 
+  if(result.failureAt){
+    const f=result.failureAt;
+    rows.push('Drop: '+f.device+' '+f.port+' '+f.direction);
+  }
+
   if(result.path.length)rows.push('Path: '+result.path.join(' -> '));
 
   if(result.translation){
@@ -718,10 +779,10 @@ export function executeAdvanced(lab,id,input){
   if(raw==='?'){
     return ({
       user:'enable',
-      privileged:'configure terminal | show ip route | show access-lists | show ip nat translations | show ip ospf neighbor | show running-config | write memory | clear ip nat translation *',
+      privileged:'configure terminal | show ip route | show access-lists | show ip nat translations | show ip ospf neighbor | show ip ospf interface | show running-config | write memory | clear ip nat translation *',
       config:'interface g0/0 | access-list NUMBER permit/deny ... | ip nat pool NAME START END netmask MASK | ip nat inside source static LOCAL GLOBAL | ip nat inside source list NUMBER pool NAME [overload] | router ospf ID | end',
       interface:'ip access-group NUMBER in/out | ip nat inside/outside | shutdown | no shutdown | exit | end',
-      ospf:'network IP WILDCARD area AREA | router-id IP | exit | end'
+      ospf:'network IP WILDCARD area AREA | router-id IP | passive-interface PORT | no passive-interface PORT | exit | end'
     })[r.mode];
   }
 
@@ -764,6 +825,18 @@ export function executeAdvanced(lab,id,input){
 
     if(command==='show ip ospf neighbor'){
       return advancedNeighbors(lab,id).join('\n')||'No neighbors';
+    }
+
+    if(command==='show ip ospf interface'){
+      if(!r.ospf)return 'OSPF not configured';
+
+      return Object.keys(r.interfaces).map(port=>{
+        const a=area(r,port);
+        const passive=r.ospf.passive?.includes(port);
+
+        return port+' Area '+(a??'unassigned')+
+          ' '+(passive?'PASSIVE':'ACTIVE');
+      }).join('\n');
     }
 
     if(command==='show ip nat translations'){
@@ -979,6 +1052,25 @@ export function executeAdvanced(lab,id,input){
     const removing=t[0]==='no';
     const p=removing?t.slice(1):t;
 
+    if(p[0]==='passive-interface'&&p.length===2){
+      const port=p[1].replace(/^gigabitethernet/,'g');
+
+      if(!Object.hasOwn(r.interfaces,port)){
+        return '% Unknown interface';
+      }
+
+      if(removing){
+        if(r.ospf.passive){
+          r.ospf.passive=r.ospf.passive.filter(x=>x!==port);
+        }
+      }else{
+        r.ospf.passive??=[];
+        if(!r.ospf.passive.includes(port))r.ospf.passive.push(port);
+      }
+
+      return 'OK';
+    }
+
     if(p[0]==='network'&&p.length===5&&p[3]==='area'){
       const a=Number(p[4]);
 
@@ -1008,6 +1100,9 @@ export function executeAdvanced(lab,id,input){
 }
 
 export function evaluateAdvancedLab(lab){
+  if(!COMPLETE_ADVANCED_LABS.some(x=>x.id===lab?.id)){
+    return {checks:[{label:'Unknown lab',ok:false}],success:false};
+  }
   // Grading never modifies the player's running lab.
   const work=clone(lab);
   work.sessions=[];
@@ -1022,6 +1117,33 @@ export function evaluateAdvancedLab(lab){
   }
 
   const denied=r=>!r.success&&r.reason==='ACL';
+
+  if(lab.id==='egress-acl'){
+    const blocked=packet('PC-G','tcp',443);
+
+    add('Guest HTTPS blocked',denied(blocked)&&
+      blocked.failureAt?.device==='R3'&&
+      blocked.failureAt?.port==='g0/1'&&
+      blocked.failureAt?.direction==='out');
+
+    add('Guest HTTP permitted',packet('PC-G','tcp',80).success);
+    add('Guest ICMP permitted',packet('PC-G').success);
+    add('Other HTTPS permitted',
+      ['PC-A','PC-B','PC-C'].every(h=>packet(h,'tcp',443).success));
+    add('Extended outbound ACL',
+      extended(work.routers.R3.interfaces['g0/1'].acl.out));
+  }
+
+  if(lab.id==='pat-recovery'){
+    const r=work.routers.R1;
+
+    add('Correct NAT roles',
+      r.interfaces['g0/0'].nat==='inside'&&
+      r.interfaces['g0/2'].nat==='outside');
+
+    add('Interface PAT rule',
+      r.rule?.interface==='g0/2'&&r.rule.overload===true);
+  }
 
   if(lab.id==='standard-acl'){
     add('PC-A blocked',denied(packet('PC-A')));
@@ -1076,7 +1198,7 @@ export function evaluateAdvancedLab(lab){
     add('Released addresses reusable',packet('PC-C').success);
   }
 
-  if(['pat','integrated'].includes(lab.id)){
+  if(['pat','integrated','pat-recovery'].includes(lab.id)){
     work.sessions=[];
 
     const a=packet('PC-A','tcp',443);
@@ -1094,7 +1216,7 @@ export function evaluateAdvancedLab(lab){
       new Set([a,b,c].map(x=>x.translation?.publicPort)).size===3);
   }
 
-  if(['ospf','integrated'].includes(lab.id)){
+  if(['ospf','integrated','ospf-area-recovery','ospf-passive'].includes(lab.id)){
     add('OSPF neighbors established',
       advancedNeighbors(work,'R1').includes('R2')&&
       advancedNeighbors(work,'R2').includes('R3'));
@@ -1109,12 +1231,20 @@ export function evaluateAdvancedLab(lab){
     add('End-to-end routing',p.success&&
       p.path.join(',')==='R1,R2,R3');
 
-    if(lab.id==='ospf'){
+    if(['ospf','ospf-area-recovery','ospf-passive'].includes(lab.id)){
       add('Guest network reachable',packet('PC-G').success);
     }
   }
 
-  const required=lab.dynamicRouting?['R1','R2','R3']:['R1'];
+  if(lab.id==='ospf-passive'){
+    add('LAN passive interfaces',
+      work.routers.R1.ospf?.passive?.includes('g0/0')&&
+      work.routers.R1.ospf?.passive?.includes('g0/1')&&
+      work.routers.R3.ospf?.passive?.includes('g0/1'));
+  }
+
+  const required=lab.dynamicRouting?['R1','R2','R3']:
+    lab.id==='egress-acl'?['R3']:['R1'];
 
   add('Configuration saved',required.every(id=>
     lab.routers[id].saved===config(lab.routers[id])
@@ -1136,7 +1266,7 @@ export function createAdvancedProgress(storage){
       );
 
       return Object.fromEntries(
-        ADVANCED_LABS.filter(x=>data?.[x.id]===true)
+        COMPLETE_ADVANCED_LABS.filter(x=>data?.[x.id]===true)
           .map(x=>[x.id,true])
       );
     }

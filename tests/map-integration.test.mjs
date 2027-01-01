@@ -1,3 +1,5 @@
+import {HQ_MAP_IDS,getHQSpawn} from '../src/hq-campus.mjs';
+import {RESEARCH_MAP_ID,RESEARCH_SPAWN} from '../src/research-district.mjs';
 
 import {
   readOfficeSnapshot,
@@ -184,7 +186,7 @@ function extract(name) {
 }
 
 function restorePlayer(saved, collision = () => false) {
-  const map = createMapManager({availableMaps:[...maps,'cafe','outside','home']});
+  const map = createMapManager({availableMaps:[...maps,'cafe','outside','home',RESEARCH_MAP_ID,...HQ_MAP_IDS]});
   const player = { x: 394, y: 185, direction: 'down' };
 
   const spawn = {
@@ -200,6 +202,9 @@ function restorePlayer(saved, collision = () => false) {
     normalizeOfficePosition,
     restoreOfficeTimeAndMoney,
     isHomeMap: () => map.getCurrentMapId() === 'home',
+    isResearchDistrict: () => map.getCurrentMapId() === RESEARCH_MAP_ID,
+    RESEARCH_SPAWN,
+    getHQSpawn,
     RESTAURANT_SPAWN,
     FINANCE_SPAWN,
     HOTEL_SPAWN,
@@ -451,3 +456,60 @@ test('Life save restored by office loader',()=>{
     'casual'
   );
 });
+
+
+test('Research district saved position survives restore',()=>{
+  const district=createMapManager({
+    initialMap:RESEARCH_MAP_ID,
+    availableMaps:[RESEARCH_MAP_ID]
+  });
+
+  const result=restorePlayer({
+    nickname:'Tester',
+    map:district.serialize(),
+    player:{x:1200,y:480,direction:'right'}
+  });
+
+  assert.equal(result.map.getCurrentMapId(),RESEARCH_MAP_ID);
+  assert.equal(result.player.x,1200);
+  assert.equal(result.player.y,480);
+  assert.equal(result.player.direction,'right');
+});
+
+test('Research district invalid position recovers safely',()=>{
+  const district=createMapManager({
+    initialMap:RESEARCH_MAP_ID,
+    availableMaps:[RESEARCH_MAP_ID]
+  });
+
+  const result=restorePlayer({
+    nickname:'Tester',
+    map:district.serialize(),
+    player:{x:null,y:null,direction:'invalid'}
+  });
+
+  assert.equal(result.map.getCurrentMapId(),RESEARCH_MAP_ID);
+  assert.equal(result.player.x,RESEARCH_SPAWN.x);
+  assert.equal(result.player.y,RESEARCH_SPAWN.y);
+  assert.equal(result.player.direction,RESEARCH_SPAWN.direction);
+});
+
+
+for(const id of HQ_MAP_IDS){
+  test(id+': office loader restores map and position',()=>{
+    const original=createMapManager({
+      initialMap:id,availableMaps:[id]
+    });
+
+    const result=restorePlayer({
+      nickname:'Tester',
+      map:original.serialize(),
+      player:getHQSpawn(id)
+    });
+
+    assert.equal(result.map.getCurrentMapId(),id);
+    const expected=getHQSpawn(id);
+    assert.equal(result.player.x,expected.x);
+    assert.equal(result.player.y,expected.y);
+  });
+}

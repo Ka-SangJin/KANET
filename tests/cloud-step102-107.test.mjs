@@ -27,6 +27,16 @@ const entries={
  'router-academy-practice-v1':JSON.stringify({version:1,xp:0,completed:[],labs:{}}),
  'kanet-academy-v1':JSON.stringify({enable:{attempts:2,correct:1,lastCorrect:true}}),
  'kanet-practical-history-v1':JSON.stringify([{sessionId:'exam-test',score:90}]),
+ 'kanet-hq-work-progress-v1':JSON.stringify({
+   version:1,
+   profiles:[
+     {
+       nickname:'테스트',
+       completed:['linux-service'],
+       started:['linux-service','sql-index']
+     }
+   ]
+ }),
  'kanet-certification-v1':JSON.stringify({
    records:{
      'ip-05':{
@@ -84,12 +94,16 @@ function makeStore(redis=fakeRedis(),scope='local'){
 }
 const tokenHash=hashArchiveToken('a'.repeat(64));
 
-test('Ten exact game keys collected; unrelated browser data never collected',()=>{
+test('Eleven exact game keys collected; unrelated browser data never collected',()=>{
  const storage=memory({...entries,'secret-api-key':'NEVER','router-academy-unknown':'NEVER'});
  const result=captureSnapshot(storage,()=>1);
- assert.equal(result.schemaVersion,CLOUD_SCHEMA_VERSION);assert.equal(Object.keys(result.entries).length,10);
+ assert.equal(result.schemaVersion,CLOUD_SCHEMA_VERSION);assert.equal(Object.keys(result.entries).length,11);
+ assert.deepEqual(
+   [...CLOUD_STORAGE_KEYS].sort(),
+   Object.keys(entries).sort()
+ );
  assert.equal(JSON.stringify(result).includes('NEVER'),false);assert.deepEqual(result.entries,entries);
- assert.deepEqual(summarizeSnapshot(result),{createdAt:1,nickname:'테스트',day:7,xp:1000,missions:1,reviews:1,academy:1,examHistory:1,entries:10});
+ assert.deepEqual(summarizeSnapshot(result),{createdAt:1,nickname:'테스트',day:7,xp:1000,missions:1,reviews:1,academy:1,examHistory:1,entries:11});
 });
 test('Schema v1 migration keeps missing keys untouched and explicit null',()=>{
  const older={schemaVersion:1,savedAt:123,storage:{'router-academy-profile':profile,'router-academy-reviews-v1':null}};
@@ -123,6 +137,23 @@ test('Restore preserves unrelated keys and explicit absence',()=>{
  assert.equal(local.getItem('unrelated'),'keep');
  for(const k of CLOUD_STORAGE_KEYS)assert.equal(local.getItem(k),entries[k]);
 });
+test('Explicitly absent HQ progress is removed during restore',()=>{
+ const key='kanet-hq-work-progress-v1';
+ const initial=memory({...entries,unrelated:'keep'});
+ const previous=memory(entries);
+
+ previous.removeItem(key);
+
+ const saved=captureSnapshot(previous,()=>123456);
+
+ assert.equal(saved.entries[key],null);
+
+ restoreSnapshot(initial,saved);
+
+ assert.equal(initial.getItem(key),null);
+ assert.equal(initial.getItem('unrelated'),'keep');
+});
+
 test('Restore detects another tab save before overwriting',()=>{
  const local=memory(entries),expected=getLocalEntries(local);
  local.setItem('router-academy-profile','{"nickname":"new"}');

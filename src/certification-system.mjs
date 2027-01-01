@@ -603,11 +603,248 @@ export const QUESTIONS=Object.freeze([
 
 ]);
 
-const questionMap=new Map(QUESTIONS.map(q=>[q.id,q]));
+export const ADVANCED_QUESTIONS=Object.freeze([
+  // Information processing: software design
+  mc('ip-56',E,0,
+    '기존 코드를 수정하지 않고 새로운 결제 방식을 추가할 수 있도록 설계하는 SOLID 원칙은?',
+    ['개방 폐쇄 원칙','단일 책임 원칙','리스코프 치환 원칙','인터페이스 분리 원칙'],0,
+    '개방 폐쇄 원칙은 확장에는 열려 있고 변경에는 닫혀 있는 설계를 지향한다.'),
+
+  mc('ip-57',E,0,
+    '복잡한 서브시스템에 대해 단순한 통합 인터페이스를 제공하는 패턴은?',
+    ['Observer','Facade','Iterator','Prototype'],1,
+    'Facade 패턴은 복잡한 내부 시스템의 사용 방법을 단순화한다.'),
+
+  mc('ip-58',E,0,
+    '사용자 로그인 과정에서 객체 사이의 메시지 전달 순서를 표현하기 적절한 UML 다이어그램은?',
+    ['배치 다이어그램','클래스 다이어그램','시퀀스 다이어그램','패키지 다이어그램'],2,
+    '시퀀스 다이어그램은 시간 순서에 따른 객체 간 메시지 교환을 표현한다.'),
+
+  mc('ip-59',E,0,
+    '주문 객체가 결제 대기, 결제 완료, 취소 상태에 따라 서로 다르게 동작하도록 구성하는 패턴은?',
+    ['Singleton','Builder','Adapter','State'],3,
+    'State 패턴은 객체의 내부 상태에 따라 행동을 변경한다.'),
+
+  // Software development
+  mc('ip-60',E,1,
+    '입력 허용 범위가 1부터 100까지일 때 경계값 분석에 가장 적합한 테스트 값은?',
+    ['0,1,100,101','10,20,30,40','25,50,75,90','1,10,20,30'],0,
+    '경계 바로 안쪽과 바깥쪽을 검증하여 범위 처리 오류를 확인한다.'),
+
+  mc('ip-61',E,1,
+    '기능 수정 이후 기존 기능에 새로운 결함이 발생하지 않았는지 확인하는 테스트는?',
+    ['부하 테스트','회귀 테스트','설치 테스트','사용성 테스트'],1,
+    '회귀 테스트는 변경이 기존 기능에 미치는 부작용을 검사한다.'),
+
+  short('ip-62',E,1,
+    '배열 [5,2,4,1]을 오름차순 삽입 정렬할 때 첫 번째 삽입 단계 이후 배열은?',
+    ['[2,5,4,1]','[2, 5, 4, 1]'],
+    '두 번째 원소 2를 앞의 정렬된 영역 [5]에 삽입하면 [2,5,4,1]이 된다.'),
+
+  mc('ip-63',E,1,
+    '모든 간선의 가중치가 같은 그래프에서 시작점으로부터 최소 간선 수 경로를 찾기 적합한 탐색은?',
+    ['순차 탐색','깊이 우선 탐색','너비 우선 탐색','이진 탐색'],2,
+    'BFS는 시작점과의 거리가 짧은 정점부터 탐색한다.'),
+
+  // Database
+  mc('ip-64',E,2,
+    '부모 테이블의 행 삭제 시 이를 참조하는 자식 행도 자동으로 삭제하도록 지정하는 외래키 옵션은?',
+    ['ON UPDATE SET NULL','ON DELETE CASCADE','ORDER BY','GROUP BY'],1,
+    'ON DELETE CASCADE는 참조 관계에 따라 자식 행도 함께 삭제한다.'),
+
+  short('ip-65',E,2,
+    'A.key 값이 1,1,2이고 B.key 값이 1,1,1,2이다. key의 동등 조건으로 INNER JOIN한 결과 행 수는?',
+    ['7'],
+    '키 1은 2×3=6행, 키 2는 1×1=1행으로 총 7행이다.'),
+
+  mc('ip-66',E,2,
+    '인덱스를 추가할 때 발생할 수 있는 단점으로 가장 적절한 것은?',
+    ['모든 SELECT가 실패한다','외래키가 삭제된다','INSERT 및 UPDATE 시 인덱스 유지 비용이 추가된다','트랜잭션이 항상 취소된다'],2,
+    '인덱스는 조회를 도울 수 있지만 데이터 변경 시 저장 공간과 갱신 비용이 필요하다.'),
+
+  mc('ip-67',E,2,
+    '자식 테이블의 외래키가 존재하지 않는 부모 행을 참조하지 않도록 보장하는 제약은?',
+    ['개체 무결성','도메인 무결성','정렬 무결성','참조 무결성'],3,
+    '외래키를 통해 참조하는 부모 행의 존재 여부를 보장한다.'),
+
+  // Programming language
+  short('ip-68',E,3,
+    'C 코드: int x=6; x <<= 1; printf("%d",x); 의 출력값은?',
+    ['12'],
+    '6의 이진 표현을 한 비트 왼쪽으로 이동하면 12가 된다.'),
+
+  short('ip-69',E,3,
+    'Python 코드: print(sum([x for x in range(1,7) if x%2==0]))의 출력값은?',
+    ['12'],
+    'range(1,7)의 짝수는 2,4,6이며 합은 12이다.'),
+
+  short('ip-70',E,3,
+    'Java 코드: int s=0; for(int i=1;i<=5;i++){if(i==3)continue; s+=i;} System.out.print(s); 의 출력값은?',
+    ['12'],
+    'continue로 3을 제외하면 1+2+4+5=12이다.'),
+
+  short('ip-71',E,3,
+    'C 코드: int n=3; int *p=&n; *p+=4; printf("%d",n); 의 출력값은?',
+    ['7'],
+    'p가 n을 가리키므로 역참조를 통한 변경은 n에 반영된다.'),
+
+  // Information system
+  short('ip-72',E,4,
+    '일반적인 IPv4 /26 서브넷에서 네트워크 및 브로드캐스트 주소를 제외한 호스트 주소 수는?',
+    ['62','62개','62대'],
+    '호스트 비트가 6개이므로 전체 64개 주소 중 일반적인 호스트 주소는 62개이다.'),
+
+  mc('ip-73',E,4,
+    '두 디스크에 동일한 데이터를 기록하여 한쪽 디스크 장애에 대비하는 RAID 방식은?',
+    ['RAID 0','RAID 1','JBOD','단일 디스크'],1,
+    'RAID 1은 미러링을 통해 동일한 데이터 사본을 저장한다.'),
+
+  short('ip-74',E,4,
+    '재해 발생 시 허용할 수 있는 데이터 손실 시점을 나타내는 지표의 약어는?',
+    ['RPO'],
+    'RPO는 Recovery Point Objective로 복구할 데이터의 목표 시점을 의미한다.'),
+
+  mc('ip-75',E,4,
+    '네트워크를 통과하는 의심 트래픽을 탐지하고 정책에 따라 차단하는 시스템은?',
+    ['DNS','DHCP','IPS','NTP'],2,
+    'IPS는 침입 시도를 탐지하고 차단하는 기능을 제공한다.'),
+
+  // SQLD: data modeling
+  mc('sql-51',S,0,
+    '부모 식별자가 자식 엔터티의 외래키이지만 기본키의 구성 요소에는 포함되지 않는 관계는?',
+    ['식별 관계','비식별 관계','재귀 함수','집합 연산'],1,
+    '비식별 관계에서는 부모의 식별자가 자식의 기본 식별자에 포함되지 않는다.'),
+
+  mc('sql-52',S,0,
+    '행을 유일하게 식별하면서 불필요한 속성을 제거할 수 없는 키는?',
+    ['외래키','인덱스','후보키','뷰'],2,
+    '후보키는 유일성과 최소성을 모두 만족해야 한다.'),
+
+  mc('sql-53',S,0,
+    '주문 수량과 단가로 계산 가능한 주문 금액은 속성 유형 중 무엇에 해당하는가?',
+    ['기본 속성','독립 엔터티','관계 차수','파생 속성'],3,
+    '파생 속성은 다른 속성의 값이나 연산으로 산출된다.'),
+
+  mc('sql-54',S,0,
+    '수강 테이블의 기본키가 (학생ID,과목ID)이고 과목명은 과목ID에만 종속된다. 어떤 정규화 문제인가?',
+    ['부분 함수 종속','이행적 함수 종속','트랜잭션 격리','외부 조인'],0,
+    '복합키의 일부에 비주요 속성이 종속하므로 제2정규형의 조건을 위반한다.'),
+
+  // SQL basics
+  short('sql-55',S,1,
+    'T의 x 값은 1,2,3이다.\nSELECT COUNT(*) FROM T WHERE x NOT IN (1,NULL);\n결과는?',
+    ['0'],
+    'NULL이 포함된 NOT IN 조건에서 2와 3의 비교 결과는 UNKNOWN이며 1은 거짓이다. WHERE는 참인 행만 선택한다.'),
+
+  short('sql-56',S,1,
+    'SELECT CASE WHEN NULL = NULL THEN 1 ELSE 0 END의 결과는?',
+    ['0'],
+    'NULL과 NULL의 일반 동등 비교 결과는 UNKNOWN이므로 ELSE가 선택된다.'),
+
+  short('sql-57',S,1,
+    'NULLIF(5,5)의 결과는?',
+    ['NULL'],
+    'NULLIF는 두 표현식이 같으면 NULL을 반환한다.'),
+
+  mc('sql-58',S,1,
+    "T의 name 값이 AB, A, AX, ABC이다. WHERE name LIKE 'A_' 조건을 만족하는 값은?",
+    ['A, ABC','AB, AX','A, AB, AX, ABC','ABC'],1,
+    'LIKE의 밑줄은 정확히 한 문자를 의미한다.'),
+
+  // SQL applications
+  short('sql-59',S,2,
+    'A.key는 1,1,2이고 B.key는 1,1,3이다.\nA LEFT JOIN B ON A.key=B.key의 결과 행 수는?',
+    ['5'],
+    '키 1은 2×2=4행이고, 일치하지 않는 A의 키 2도 한 행 유지되어 총 5행이다.'),
+
+  mc('sql-60',S,2,
+    "A LEFT JOIN B 이후 WHERE B.status='Y'를 적용하면 일치하지 않은 A의 행은 어떻게 되는가?",
+    ['항상 유지된다','두 번 반환된다','제외된다','B에 삽입된다'],2,
+    '매칭되지 않은 B의 status는 NULL이므로 WHERE 비교 조건을 만족하지 않는다.'),
+
+  short('sql-61',S,2,
+    'A.id는 1,2,3이고 B.id는 1,1,2이다.\nSELECT COUNT(*) FROM A WHERE EXISTS (SELECT 1 FROM B WHERE B.id=A.id)의 결과는?',
+    ['2'],
+    'EXISTS는 존재 여부만 확인하므로 B의 중복 행이 A의 개수를 늘리지 않는다.'),
+
+  mc('sql-62',S,2,
+    '표준 SQL의 EXCEPT 연산에서 첫 조회 결과가 1,1,2,3이고 두 번째 결과가 2,4라면 결과 집합은?',
+    ['1,1,3','2,4','1,2,3,4','1,3'],3,
+    'EXCEPT는 두 번째 결과에 없는 첫 번째 결과의 서로 다른 행을 반환한다.'),
+
+  // SQL aggregation and window functions
+  short('sql-63',S,3,
+    'T의 dept 값이 A,A,NULL,NULL이다.\nSELECT dept, COUNT(*) FROM T GROUP BY dept의 결과 행 수는?',
+    ['2'],
+    'GROUP BY에서 NULL 값들은 하나의 그룹으로 묶이므로 A 그룹과 NULL 그룹이 생성된다.'),
+
+  short('sql-64',S,3,
+    '부서 A의 매출이 10,20이고 부서 B의 매출이 30이다. SUM(sales) OVER(PARTITION BY dept)를 적용하면 A의 첫 행에는 어떤 값이 표시되는가?',
+    ['30'],
+    '윈도우 집계는 행을 유지하면서 동일 부서의 합계 30을 각 행에 표시한다.'),
+
+  short('sql-65',S,3,
+    'id가 1,2,3이고 sales가 각각 10,20,30이다.\nSUM(sales) OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)의 id=2 결과는?',
+    ['30'],
+    '첫 번째 행부터 현재 행까지의 누적합이므로 10+20=30이다.'),
+
+  short('sql-66',S,3,
+    'T의 부서 값은 A,A,A,B,B,C이다.\nSELECT dept FROM T GROUP BY dept HAVING COUNT(*)>=2의 결과 행 수는?',
+    ['2'],
+    '행 수가 2 이상인 A와 B 두 그룹만 선택된다.'),
+
+  // Transactions
+  mc('sql-67',S,4,
+    '같은 범위 조건으로 두 번 조회하는 사이 다른 트랜잭션의 삽입으로 결과 행이 증가하는 현상은?',
+    ['Phantom Read','Dirty Read','Index Scan','Normalization'],0,
+    'Phantom Read는 범위 조회의 결과 집합에 새로운 행이 나타나거나 사라지는 현상이다.'),
+
+  short('sql-68',S,4,
+    '트랜잭션에서 x를 10으로 변경한 후 SAVEPOINT S1을 설정하고 x를 20으로 변경했다. ROLLBACK TO SAVEPOINT S1 이후 x는?',
+    ['10'],
+    '저장점 이후의 변경만 취소하므로 x는 저장점 당시의 10으로 돌아간다.'),
+
+  mc('sql-69',S,4,
+    '트랜잭션 A와 B가 서로 상대방이 가진 잠금을 기다리며 진행하지 못하는 상황은?',
+    ['Commit','Deadlock','Normalization','Full Scan'],1,
+    '서로가 보유한 자원의 해제를 기다리는 순환 대기는 교착 상태를 발생시킬 수 있다.'),
+
+  mc('sql-70',S,4,
+    'SQL 표준의 READ COMMITTED 격리 수준에서 방지되는 현상은?',
+    ['모든 잠금','모든 범위 조회 변화','Dirty Read','모든 교착 상태'],2,
+    'READ COMMITTED는 커밋되지 않은 데이터를 읽는 Dirty Read를 방지한다.')
+]);
+
+export const COMPLETE_QUESTIONS=Object.freeze([
+  ...QUESTIONS,
+  ...ADVANCED_QUESTIONS
+]);
+
+const advancedIds=new Set(ADVANCED_QUESTIONS.map(q=>q.id));
+
+const questionMap=new Map(
+  COMPLETE_QUESTIONS.map(q=>[q.id,q])
+);
 const newCerts=['engineer','sqld'];
 
 export function getQuestion(id){
   return questionMap.get(id)??null;
+}
+
+export function isAdvancedQuestion(id){
+  return advancedIds.has(id);
+}
+
+export function getAdvancedQuestions(cert,topic=null){
+  return ADVANCED_QUESTIONS.filter(q=>
+    q.cert===cert&&(topic===null||topic===q.topic)
+  );
+}
+
+export function getCompleteQuestions(cert,topic=null){
+  return COMPLETE_QUESTIONS.filter(q=>
+    q.cert===cert&&(topic===null||topic===q.topic)
+  );
 }
 
 export function getQuestions(cert,topic=null){
@@ -676,6 +913,23 @@ export function makeCertificationExam(cert,random=Math.random){
   return shuffle(selected,random).map(q=>q.id);
 }
 
+
+export function makeExpandedCertificationExam(cert,random=Math.random){
+  if(!newCerts.includes(cert))return [];
+
+  const selected=[];
+
+  for(let topic=0;topic<5;topic++){
+    const base=shuffle(getQuestions(cert,topic),random);
+    const advanced=shuffle(getAdvancedQuestions(cert,topic),random);
+
+    if(!base.length||!advanced.length)return [];
+
+    selected.push(base.pop(),advanced.pop());
+  }
+
+  return shuffle(selected,random).map(q=>q.id);
+}
 
 export const CERTIFICATION_XP=Object.freeze({
   network:300,
@@ -815,13 +1069,14 @@ function validTopicScores(r){
     r.topicScores.reduce((n,t)=>n+t.correct,0)===r.correct;
 }
 
-export function getCertificationReport(state,cert){
+export function getCertificationReport(state,cert,includeAdvanced=false){
   const definition=CERTIFICATIONS.find(c=>c.id===cert);
 
   if(!definition||cert==='network')return null;
 
   const records=state?.records??{};
-  const questions=getQuestions(cert);
+  const questions=includeAdvanced?
+    getCompleteQuestions(cert):getQuestions(cert);
 
   const ai=(state?.ai?.questions??[])
     .filter(q=>q.cert===cert&&!q.flagged);
@@ -997,7 +1252,10 @@ export function isValidCertificationState(s){
     count(r.at)&&count(r.correct)&&
     r.total===EXAM_COUNT&&r.correct<=r.total&&
     r.score===Math.round(r.correct/r.total*100)&&
-    r.passed===(r.score>=PASS_SCORE)&&validTopicScores(r)
+    r.passed===(r.score>=PASS_SCORE)&&
+    (r.advancedCount===undefined||
+      (count(r.advancedCount)&&r.advancedCount<=r.total))&&
+    validTopicScores(r)
   )) return false;
 
   return Object.entries(s.earned).every(([id,at])=>
@@ -1063,8 +1321,8 @@ export function createCertificationStore(storage){
       return getStudyActivity(read(),at);
     },
 
-    report(cert){
-      return getCertificationReport(read(),cert);
+    report(cert,includeAdvanced=false){
+      return getCertificationReport(read(),cert,includeAdvanced);
     },
 
     setDailyGoal(goal){
@@ -1102,9 +1360,10 @@ export function createCertificationStore(storage){
       return {correct,saved:save(s)};
     },
 
-    summary(cert,topic=null){
+    summary(cert,topic=null,includeAdvanced=false){
       const s=read();
-      const questions=getQuestions(cert,topic);
+      const questions=includeAdvanced?
+        getCompleteQuestions(cert,topic):getQuestions(cert,topic);
       const records=questions.map(q=>s.records[q.id]);
 
       return {
@@ -1115,10 +1374,13 @@ export function createCertificationStore(storage){
       };
     },
 
-    wrong(cert){
+    wrong(cert,includeAdvanced=false){
       const s=read();
 
-      return getQuestions(cert).filter(q=>
+      const questions=includeAdvanced?
+        getCompleteQuestions(cert):getQuestions(cert);
+
+      return questions.filter(q=>
         s.records[q.id]?.attempts>0&&
         !s.records[q.id].lastCorrect
       );
@@ -1150,8 +1412,11 @@ export function createCertificationStore(storage){
       const score=Math.round(correct/ids.length*100);
       const passed=score>=PASS_SCORE;
 
+      const advancedCount=ids.filter(isAdvancedQuestion).length;
+
       s.history.unshift({
         cert,at,correct,total:ids.length,score,passed,
+        ...(advancedCount?{advancedCount}:{}),
         topicScores:[0,1,2,3,4].map(topic=>
           topicScore(results,topic)
         )

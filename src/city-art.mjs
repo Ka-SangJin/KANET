@@ -162,6 +162,96 @@ export function getExteriorBuildingPlan(b){
   };
 }
 
+// Entrance rectangles measured in cropped artwork coordinates.
+// Format: center X, left X, top Y, right X, bottom Y.
+const EXTERIOR_ENTRANCES=Object.freeze({
+  home:[128,112,184,145,216],
+  cafe:[40,30,80,49,113],
+  finance:[56,34,220,81,270],
+  plaza:[200,177,220,224,272],
+  tower:[55,40,202,72,239],
+  hotel:[136,120,304,152,352],
+  gallery:[104,81,262,128,290],
+  market:[56,44,100,68,132],
+  shops:[56,44,100,68,132]
+});
+
+const entranceCache=new WeakMap();
+
+export function getExteriorDoorGeometry(
+  building,
+  plan=getExteriorBuildingPlan(building)
+){
+  if(!building||!plan)return null;
+
+  if(!Object.hasOwn(EXTERIOR_ENTRANCES,building.id))
+    return null;
+
+  const [center,left,top,right,bottom]=
+    EXTERIOR_ENTRANCES[building.id];
+
+  const [cropX,cropY]=buildings[building.id];
+
+  const sourceX=cropX+center;
+
+  // Ignore repeated facade modules when selecting the main door.
+  const part=plan.parts.find(part=>
+    part.kind==='base' &&
+    sourceX>=part.sx &&
+    sourceX<part.sx+part.sw
+  );
+
+  if(!part)return null;
+
+  const scaleX=part.width/part.sw;
+  const scaleY=part.height/part.sh;
+
+  const interactionX=
+    part.x+(sourceX-part.sx)*scaleX;
+
+  const visualY=
+    part.y+(cropY+top-part.sy)*scaleY;
+
+  const visualHeight=(bottom-top)*scaleY;
+  const visualWidth=(right-left)*scaleX;
+
+  return {
+    x:interactionX-visualWidth/2,
+    y:visualY,
+    width:visualWidth,
+    height:visualHeight,
+    visualBottom:visualY+visualHeight,
+    interactionX,
+    interactionY:building.y+building.height+4
+  };
+}
+
+export function getActiveExteriorDoorGeometry(building){
+  if(
+    !building ||
+    !Object.hasOwn(EXTERIOR_ENTRANCES,building.id)
+  )return null;
+
+  // Public deployments never request private artwork.
+  if(!getImage(building.id))return null;
+
+  if(Object.isFrozen(building)&&entranceCache.has(building)){
+    return entranceCache.get(building);
+  }
+
+  const geometry=getExteriorDoorGeometry(building);
+
+  if(!geometry)return null;
+
+  const result=Object.freeze(geometry);
+
+  if(Object.isFrozen(building)){
+    entranceCache.set(building,result);
+  }
+
+  return result;
+}
+
 export function drawExteriorBuilding(ctx,b,hour=12){
   const p=getExteriorBuildingPlan(b);
   if(!p)return false;
@@ -179,6 +269,21 @@ export function drawExteriorBuilding(ctx,b,hour=12){
         image,a.sx,a.sy,a.sw,a.sh,
         a.x,a.y,a.width,a.height
       );
+    }
+
+    // Identify the accessible entrance, including buildings
+    // that have decorative secondary doors.
+    const entrance=getExteriorDoorGeometry(b,p);
+
+    if(entrance){
+      const x=entrance.interactionX;
+      const y=entrance.interactionY+14;
+
+      ctx.fillStyle='#304b4c';
+      ctx.fillRect(x-12,y-2,24,5);
+
+      ctx.fillStyle='#78d7ba';
+      ctx.fillRect(x-10,y,20,2);
     }
 
     const label=b.name||'KANET';

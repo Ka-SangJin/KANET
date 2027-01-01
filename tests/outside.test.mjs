@@ -83,7 +83,7 @@ test('Lobby has outdoor exit', () => {
 test('Outside entrance is registered', () => {
   assert.deepEqual(
     getDoors('outside').map(d=>d.destination).sort(),
-    ['cafe','finance','gallery','home','hotel','lobby','market','plaza','restaurant','shops','tower-lobby']
+    ['cafe','finance','gallery','home','hotel','lobby','market','plaza','research-district','restaurant','shops','tower-lobby']
   );
   for(const door of getDoors('outside')){
     assert.ok(isValidDoor(door));

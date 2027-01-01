@@ -2,6 +2,10 @@ import {
   createReviewReportService
 } from './review-report.mjs';
 
+import {
+  formatReviewComparison
+} from './review-coaching.mjs';
+
 export function createRewardReviewModel(report) {
   if (
     !report?.available ||
@@ -106,6 +110,12 @@ export function renderRewardReview(
       documentRef
     );
 
+    renderRewardCoaching(
+      model.available ? report : null,
+      reportService,
+      documentRef
+    );
+
     panel.hidden = false;
 
     return model.available;
@@ -177,4 +187,57 @@ export function renderRewardReviewDetails(
   details.hidden = false;
 
   return true;
+}
+
+export function renderRewardCoaching(
+  report,
+  service,
+  documentRef=globalThis.document
+){
+  const panel=documentRef.getElementById('reward-coaching');
+
+  if(!panel)return false;
+
+  panel.hidden=true;
+  panel.open=false;
+
+  const comparison=documentRef.getElementById(
+    'reward-coaching-comparison'
+  );
+
+  const list=documentRef.getElementById(
+    'reward-coaching-actions'
+  );
+
+  if(!comparison||!list)return false;
+
+  try{
+    comparison.textContent='';
+    list.replaceChildren();
+
+    if(report?.available!==true)return false;
+
+    const coaching=service?.getCoaching?.(report.reviewId);
+
+    if(!coaching)return false;
+
+    comparison.textContent=formatReviewComparison(
+      coaching.comparison
+    );
+
+    for(const action of coaching.actions){
+      const item=documentRef.createElement('li');
+
+      item.textContent=action;
+      list.append(item);
+    }
+
+    panel.hidden=false;
+
+    return true;
+
+  }catch(error){
+    panel.hidden=true;
+    return false;
+  }
 }

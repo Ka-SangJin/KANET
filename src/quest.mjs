@@ -486,6 +486,23 @@ export function getNPCQuestState(npcId) {
   return 'none';
 }
 
+export function getNextTrainingQuest() {
+  const next=Object.values(quests).find(quest=>
+    quest.status==='available' &&
+    isQuestUnlocked(quest) &&
+    canAccessQuest(quest)
+  );
+
+  if(!next)return null;
+
+  return {
+    id:next.id,
+    title:next.title,
+    npcId:next.npcId,
+    requester:next.requester
+  };
+}
+
 function isQuestUnlocked(quest) {
   if (!quest.prerequisite) {
     return true;

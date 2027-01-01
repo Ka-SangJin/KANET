@@ -1,9 +1,16 @@
+import {HQ_STAFF} from './hq-staff.mjs';
+import {
+  RESEARCH_GUIDES,RESEARCH_MAP_ID,checkResearchCollision,
+  RESEARCH_FACILITY_GUIDES,RESEARCH_FACILITY_MAP_IDS,
+  checkResearchFacilityCollision
+} from './research-district.mjs';
+import {checkHQCollision,getHQMovementRoom} from './hq-campus.mjs';
 import { checkCafeCollision } from './cafe.mjs';
 import { checkOutsideCollision } from './outside.mjs';
 import { createContextualDialogue } from './npc-dialogue.mjs';
 import {
   getTravelLeg,
-  findDoorApproach
+  findDoorApproach,getNPCNavigationBounds
 } from './npc-travel.mjs';
 
 import {
@@ -157,6 +164,14 @@ const definitions = [
 ];
 
 const collisionChecks = {
+  'hq-elevator':(x,y)=>checkHQCollision('hq-elevator',x,y),
+  [RESEARCH_MAP_ID]:checkResearchCollision,
+  ...Object.fromEntries(RESEARCH_FACILITY_MAP_IDS.map(id=>[
+    id,(x,y)=>checkResearchFacilityCollision(id,x,y)
+  ])),
+  ...Object.fromEntries(HQ_STAFF.map(staff=>[
+    staff.mapId,(x,y)=>checkHQCollision(staff.mapId,x,y)
+  ])),
   hallway: checkHallwayCollision,
   'server-room': checkServerRoomCollision,
   'meeting-room': checkMeetingRoomCollision,
@@ -202,9 +217,21 @@ export const ROOM_NPC_DEFINITIONS = Object.freeze(
   }))
 );
 
-export function createRoomNPCStore() {
-  const records = ROOM_NPC_DEFINITIONS.map(npc => ({
+export function createRoomNPCStore({
+  includeHQ=false,campusLife=false
+}={}) {
+  const availableDefinitions=[
+    ...ROOM_NPC_DEFINITIONS,
+    ...(includeHQ?HQ_STAFF:[]),
+    ...(campusLife?[...RESEARCH_GUIDES,...RESEARCH_FACILITY_GUIDES]:[])
+  ];
+
+  const records = availableDefinitions.map(npc => ({
     ...npc,
+    campusSchedule:campusLife&&(
+      HQ_STAFF.some(s=>s.id===npc.id)||
+      [...RESEARCH_GUIDES,...RESEARCH_FACILITY_GUIDES].some(s=>s.id===npc.id)
+    ),
     ...findSafePosition(npc),
     width: 32,
     height: 48,
@@ -226,7 +253,7 @@ export function createRoomNPCStore() {
 
     const plans = records.map(npc => ({
       npc,
-      schedule: getNPCSchedule(npc.id, hour)
+      schedule: getNPCSchedule(npc.id, hour, campusLife)
     }));
 
     const key = plans.map(({ npc, schedule }) =>
@@ -245,6 +272,14 @@ export function createRoomNPCStore() {
     }
 
     for (const { npc, schedule } of plans) {
+      const existing=traveling.get(npc.id);
+
+      if(campusLife&&npc.campusSchedule&&existing&&
+         existing.destination===schedule.mapId&&
+         existing.activity===schedule.activity){
+        continue;
+      }
+
       movement.delete(npc.id);
 
       if (npc.mapId === schedule.mapId) {
@@ -339,13 +374,16 @@ export function createRoomNPCStore() {
 
       const leg = getTravelLeg(
         npc.mapId,
-        state.destination
+        state.destination,
+        campusLife
       );
 
       if (!leg) {
         state.retry = 2;
         continue;
       }
+
+      const bounds=getNPCNavigationBounds(npc.mapId);
 
       const collision = (x, y) =>
         staticCollision(npc.mapId, x, y);
@@ -379,7 +417,8 @@ export function createRoomNPCStore() {
             selectedPath = findNPCPath(
               npc,
               goal,
-              dynamicCollision
+              dynamicCollision,
+              bounds
             );
 
             if (!selectedPath.length) {
@@ -387,12 +426,13 @@ export function createRoomNPCStore() {
                 npc,
                 goal,
                 dynamicCollision,
-                { grid: 4 }
+                {...bounds,grid:4}
               );
             }
 
             return selectedPath.length > 0;
-          }
+          },
+          bounds
         );
 
         state.path = selectedPath;
@@ -413,7 +453,8 @@ export function createRoomNPCStore() {
           state.path = findNPCPath(
             npc,
             state.goal,
-            dynamicCollision
+            dynamicCollision,
+            bounds
           );
 
           if (!state.path.length) {
@@ -421,7 +462,7 @@ export function createRoomNPCStore() {
               npc,
               state.goal,
               dynamicCollision,
-              { grid: 4 }
+              {...bounds,grid:4}
             );
           }
         }
@@ -461,7 +502,9 @@ export function createRoomNPCStore() {
         (x, y) =>
           staticCollision(leg.nextMap, x, y),
         (x, y) =>
-          occupied(npc, leg.nextMap, x, y)
+          occupied(npc, leg.nextMap, x, y),
+        ()=>true,
+        getNPCNavigationBounds(leg.nextMap)
       );
 
       if (!arrival) {
@@ -479,7 +522,7 @@ export function createRoomNPCStore() {
       state.path = [];
       state.goal = null;
       state.blocked = 0;
-      state.retry = 0.3;
+      state.retry = leg.nextMap==='hq-elevator'?1.5:0.3;
 
       if (npc.mapId === state.destination) {
         npc.activity = state.activity;
@@ -540,7 +583,8 @@ export function createRoomNPCStore() {
         'break',
         'meeting',
         'reception',
-        'serving'
+        'serving',
+        'research-guidance'
       ].includes(npc.activity);
 
       const atDesk = deskDuty && Math.hypot(
@@ -620,10 +664,21 @@ export function createRoomNPCStore() {
             ) < 32
           ) continue;
 
+          const room=getHQMovementRoom(mapId);
+
+          const options=room?{
+            minX:room.x,
+            maxX:room.x+room.width-32,
+            minY:room.y+24,
+            maxY:room.y+room.height-48,
+            maxNodes:12000
+          }:{};
+
           state.path = findNPCPath(
             npc,
             goal,
-            staticCollision
+            staticCollision,
+            options
           );
 
           if (state.path.length) break;
@@ -670,7 +725,7 @@ export function createRoomNPCStore() {
 
     const plans = records.map(npc => ({
       npc,
-      schedule: getNPCSchedule(npc.id, hour)
+      schedule: getNPCSchedule(npc.id, hour, campusLife)
     }));
 
     const key = plans.map(({ npc, schedule }) =>
@@ -709,7 +764,7 @@ export function createRoomNPCStore() {
     }
 
     for (const { npc, schedule } of plans) {
-      const original = ROOM_NPC_DEFINITIONS.find(
+      const original = availableDefinitions.find(
         item => item.id === npc.id
       );
 
@@ -726,8 +781,27 @@ export function createRoomNPCStore() {
       if (safe(mapId, preferred.x, preferred.y)) {
         position = preferred;
       } else {
-        for (let y = 60; y <= 292 && !position; y += 16) {
-          for (let x = 48; x <= 560; x += 16) {
+        const bounds=campusLife
+          ?getNPCNavigationBounds(mapId)
+          :{minX:48,maxX:560,minY:60,maxY:292};
+
+        if(campusLife&&npc.campusSchedule){
+          for(let radius=16;radius<=144&&!position;radius+=16){
+            for(let angle=0;angle<360;angle+=30){
+              const rad=angle*Math.PI/180;
+              const x=Math.round(preferred.x+Math.cos(rad)*radius);
+              const y=Math.round(preferred.y+Math.sin(rad)*radius);
+
+              if(safe(mapId,x,y)){
+                position={x,y};
+                break;
+              }
+            }
+          }
+        }
+
+        for (let y = Math.max(60,bounds.minY); y <= bounds.maxY && !position; y += 16) {
+          for (let x = Math.max(48,bounds.minX); x <= bounds.maxX; x += 16) {
             if (safe(mapId, x, y)) {
               position = { x, y };
               break;
@@ -832,7 +906,7 @@ export function createRoomNPCStore() {
     traveling.clear();
 
     for (const npc of records) {
-      const original = ROOM_NPC_DEFINITIONS.find(
+      const original = availableDefinitions.find(
         item => item.id === npc.id
       );
 
@@ -865,7 +939,7 @@ export function createRoomNPCStore() {
 }
 
 export function getRoomNPCDialogue(id, nickname, context = null) {
-  const npc = ROOM_NPC_DEFINITIONS.find(
+  const npc = [...ROOM_NPC_DEFINITIONS,...HQ_STAFF,...RESEARCH_GUIDES,...RESEARCH_FACILITY_GUIDES].find(
     item => item.id === id
   );
 

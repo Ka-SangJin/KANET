@@ -6,6 +6,10 @@ import {
   createReviewSessionStore
 } from './review-session.mjs';
 
+import {
+  createReviewCoaching
+} from './review-coaching.mjs';
+
 export const REVIEW_REPORT_VERSION = 1;
 
 export const GRADE_RESPONSES = Object.freeze({
@@ -160,7 +164,28 @@ export function createReviewReportService({
     }
   }
 
+  function getCoaching(reviewId){
+    if(typeof reviewId!=='string'||!reviewId)return null;
+
+    try{
+      const current=reviewStore.get(reviewId);
+
+      if(!current)return null;
+
+      const records=reviewStore.list({
+        missionType:current.missionType
+      });
+
+      return createReviewCoaching(current,records);
+
+    }catch(error){
+      console.warn('Review coaching unavailable:',error);
+      return null;
+    }
+  }
+
   return {
-    getReport
+    getReport,
+    getCoaching
   };
 }

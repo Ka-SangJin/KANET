@@ -5,8 +5,10 @@ import {
   EXAM_MINUTES,
   PASS_SCORE,
   getQuestion,
-  getQuestions,
+  getCompleteQuestions,
+  isAdvancedQuestion,
   makeCertificationExam,
+  makeExpandedCertificationExam,
   createCertificationStore,
   CERTIFICATION_XP,
   certificationRewardStatus,
@@ -206,14 +208,14 @@ export function createCertificationUI({
       return;
     }
 
-    const report=store.report(cert);
+    const report=store.report(cert,true);
 
     if(!report)return home();
 
     const summary=card();
 
     add('h3','학습 진도',summary);
-    add('p',report.completed+' / '+report.total+' 기본 문제 완료',summary);
+    add('p',report.completed+' / '+report.total+' 문제 완료',summary);
     progressBar(report.completed,report.total,summary);
     reward(cert,summary);
 
@@ -223,7 +225,7 @@ export function createCertificationUI({
       const panel=card();
 
       add('h3',area.name,panel);
-      add('p',area.completed+'/'+area.total+' 기본 문제 완료',panel);
+      add('p',area.completed+'/'+area.total+' 문제 완료',panel);
 
       progressBar(area.completed,area.total,panel);
 
@@ -234,7 +236,7 @@ export function createCertificationUI({
         panel
       );
 
-      add('p','복습 필요 기본 문제 '+area.wrong+'개',panel);
+      add('p','복습 필요 문제 '+area.wrong+'개',panel);
     }
 
     if(report.weakest){
@@ -276,7 +278,7 @@ export function createCertificationUI({
       }
 
       for(const result of report.history.slice(0,5)){
-        add('p',date(result.at)+' · '+result.score+'점',scores);
+        add('p',date(result.at)+' · '+result.score+'점'+(result.advancedCount?' · 심화':''),scores);
         progressBar(result.score,100,scores);
       }
 
@@ -295,8 +297,10 @@ export function createCertificationUI({
     }
 
     button('전체 문제',()=>course(cert));
+    button('심화 문제',()=>course(cert,false,true));
     button('오답노트',()=>course(cert,true));
     button('모의시험 시작',()=>beginExam(cert));
+    button('심화 모의시험',()=>beginExam(cert,true));
     button('Gemini AI 학습',()=>aiUI.open());
   }
 
@@ -318,7 +322,7 @@ export function createCertificationUI({
 
       const s=cert.id==='network'
         ?legacyStore.summary()
-        :store.summary(cert.id);
+        :store.summary(cert.id,null,true);
 
       add('h3',cert.name,section);
       add('p',`학습 완료 ${s.completed}/${s.total}`,section);
@@ -343,6 +347,7 @@ export function createCertificationUI({
         button('학습 시작',()=>course(cert.id),section);
         button('오답노트',()=>course(cert.id,true),section);
         button('모의시험',()=>beginExam(cert.id),section);
+        button('심화 모의시험',()=>beginExam(cert.id,true),section);
       }
 
       button('학습 대시보드',()=>dashboard(cert.id),section);
@@ -361,17 +366,21 @@ export function createCertificationUI({
     button('기존 네트워크 교육센터',onNetwork);
   }
 
-  function course(cert,wrongOnly=false){
+  function course(cert,wrongOnly=false,advancedOnly=false){
     clear();
 
     add('h2',title(cert));
     button('자격증 목록',home);
     button('전체 학습',()=>course(cert));
+    button('심화 문제',()=>course(cert,false,true));
     button('오답노트',()=>course(cert,true));
     button('모의시험 시작',()=>beginExam(cert));
+    button('심화 모의시험',()=>beginExam(cert,true));
 
     const definition=CERTIFICATIONS.find(c=>c.id===cert);
-    const questions=wrongOnly?store.wrong(cert):getQuestions(cert);
+    const questions=(wrongOnly?
+      store.wrong(cert,true):getCompleteQuestions(cert))
+      .filter(q=>!advancedOnly||isAdvancedQuestion(q.id));
     const records=store.snapshot().records;
 
     for(let topic=0;topic<definition.topics.length;topic++){
@@ -379,7 +388,10 @@ export function createCertificationUI({
 
       if(wrongOnly&&!list.length) continue;
 
-      const s=store.summary(cert,topic);
+      const s=advancedOnly?{
+        total:list.length,
+        completed:list.filter(q=>records[q.id]?.correct>0).length
+      }:store.summary(cert,topic,true);
 
       add('h3',definition.topics[topic]);
       add('p',`학습 완료 ${s.completed}/${s.total}`);
@@ -391,8 +403,10 @@ export function createCertificationUI({
           ?'정답'
           :r?.attempts?'복습 필요':'미학습';
 
-        const b=button(`${mark} · ${q.title}`,()=>
-          practice(q.id,wrongOnly)
+        const prefix=isAdvancedQuestion(q.id)?'[심화] ':'';
+
+        const b=button(mark+' · '+prefix+q.title,()=>
+          practice(q.id,wrongOnly,()=>course(cert,wrongOnly,advancedOnly))
         );
 
         b.className='academy-question';
@@ -457,7 +471,7 @@ export function createCertificationUI({
     button('문제 목록',returnTo);
     add('h2',title(q.cert));
     add('p',q.source);
-    add('h3',q.title);
+    add('h3',q.title).style.whiteSpace='pre-wrap';
 
     const control=answerControl(q);
     const result=add('div','');
@@ -487,15 +501,18 @@ export function createCertificationUI({
     });
   }
 
-  function beginExam(cert){
+  function beginExam(cert,advanced=false){
     reset();
 
-    const ids=makeCertificationExam(cert);
+    const ids=advanced?
+      makeExpandedCertificationExam(cert):
+      makeCertificationExam(cert);
 
     if(!ids.length) return home();
 
     exam={
       cert,
+      advanced,
       ids,
       index:0,
       answers:ids.map(()=>''),
@@ -540,7 +557,7 @@ export function createCertificationUI({
     const current=exam.index;
     const q=getQuestion(exam.ids[current]);
 
-    add('h2',`${title(exam.cert)} 모의시험`);
+    add('h2',title(exam.cert)+(exam.advanced?' 심화':'')+' 모의시험');
 
     clock=add('h3','');
 
@@ -553,7 +570,7 @@ export function createCertificationUI({
       `자체 모의시험 · ${PASS_SCORE}점 이상 학습 인증`
     );
 
-    add('h3',q.title);
+    add('h3',q.title).style.whiteSpace='pre-wrap';
 
     answerControl(q,exam.answers[current],value=>{
       if(exam) exam.answers[current]=value;
@@ -610,7 +627,7 @@ export function createCertificationUI({
       return;
     }
 
-    add('h2','모의시험 결과');
+    add('h2',session.advanced?'심화 모의시험 결과':'모의시험 결과');
     add('h3',`${result.score}점`);
     add('p',`${result.correct}/${EXAM_COUNT} 정답`);
 

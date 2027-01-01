@@ -1,4 +1,8 @@
 import { getDoors } from './door-system.mjs';
+import {HQ_MAP_IDS,getHQMovementRoom} from './hq-campus.mjs';
+import {
+  RESEARCH_MAP_ID,RESEARCH_WIDTH,RESEARCH_HEIGHT
+} from './research-district.mjs';
 
 export const NPC_TRAVEL_MAPS = Object.freeze([
   'hallway',
@@ -11,11 +15,40 @@ export const NPC_TRAVEL_MAPS = Object.freeze([
   'ceo-office'
 ]);
 
-export function findMapRoute(from, to) {
-  if (
-    !NPC_TRAVEL_MAPS.includes(from) ||
-    !NPC_TRAVEL_MAPS.includes(to)
-  ) return [];
+export function getNPCNavigationBounds(mapId){
+  const room=getHQMovementRoom(mapId);
+
+  if(room){
+    return {
+      minX:room.x,
+      maxX:room.x+room.width-32,
+      minY:room.y+24,
+      maxY:room.y+room.height-48,
+      maxNodes:12000
+    };
+  }
+
+  if(mapId===RESEARCH_MAP_ID){
+    return {
+      minX:0,maxX:RESEARCH_WIDTH-32,
+      minY:0,maxY:RESEARCH_HEIGHT-48,
+      maxNodes:12000
+    };
+  }
+
+  return {
+    minX:32,maxX:576,
+    minY:44,maxY:292,
+    maxNodes:6000
+  };
+}
+
+export function findMapRoute(from, to, includeHQ=false) {
+  const maps=includeHQ
+    ?[...NPC_TRAVEL_MAPS,...HQ_MAP_IDS]
+    :NPC_TRAVEL_MAPS;
+
+  if (!maps.includes(from)||!maps.includes(to))return [];
 
   if (from === to) return [from];
 
@@ -30,7 +63,7 @@ export function findMapRoute(from, to) {
       const next = door.destination;
 
       if (
-        !NPC_TRAVEL_MAPS.includes(next) ||
+        !maps.includes(next) ||
         visited.has(next)
       ) continue;
 
@@ -46,8 +79,8 @@ export function findMapRoute(from, to) {
   return [];
 }
 
-export function getTravelLeg(from, to) {
-  const route = findMapRoute(from, to);
+export function getTravelLeg(from, to, includeHQ=false) {
+  const route = findMapRoute(from, to, includeHQ);
 
   if (route.length < 2) return null;
 
@@ -77,7 +110,8 @@ export function findDoorApproach(
   door,
   collision,
   occupied = () => false,
-  reachable = () => true
+  reachable = () => true,
+  bounds = getNPCNavigationBounds(null)
 ) {
   if (
     !door ||
@@ -103,8 +137,8 @@ export function findDoorApproach(
       );
 
       if (
-        x < 32 || x > 576 ||
-        y < 44 || y > 292 ||
+        x < bounds.minX || x > bounds.maxX ||
+        y < bounds.minY || y > bounds.maxY ||
         collision(x, y) ||
         occupied(x, y)
       ) continue;
@@ -135,8 +169,8 @@ export function findDoorApproach(
   return null;
 }
 
-export function createNPCTravelState(from, destination) {
-  const route = findMapRoute(from, destination);
+export function createNPCTravelState(from, destination,includeHQ=false) {
+  const route = findMapRoute(from, destination,includeHQ);
 
   if (route.length < 2) return null;
 

@@ -1,5 +1,5 @@
 import {
-  ADVANCED_LABS,
+  ADVANCED_RECOVERY_LABS,COMPLETE_ADVANCED_LABS,
   ADVANCED_DEVICES,
   makeAdvancedLab,
   executeAdvanced,
@@ -9,6 +9,14 @@ import {
 } from './advanced-network-system.mjs';
 
 const LABELS={
+  'Guest HTTPS blocked':'게스트 HTTPS 차단',
+  'Guest HTTP permitted':'게스트 HTTP 허용',
+  'Guest ICMP permitted':'게스트 ICMP 허용',
+  'Other HTTPS permitted':'다른 PC HTTPS 허용',
+  'Extended outbound ACL':'확장 출력 ACL 적용',
+  'Correct NAT roles':'NAT 방향 설정 복구',
+  'Interface PAT rule':'인터페이스 PAT 설정',
+  'LAN passive interfaces':'LAN Passive Interface 적용',
   'PC-A blocked':'PC-A 차단',
   'PC-A TCP blocked':'PC-A TCP 차단',
   'PC-B permitted':'PC-B 통신 허용',
@@ -66,9 +74,12 @@ export function createAdvancedNetworkUI({content,storage,onHome}){
 
     const done=store.snapshot();
 
-    add('p','실습 완료 '+Object.keys(done).length+'/'+ADVANCED_LABS.length);
+    add('p','실습 완료 '+Object.keys(done).length+'/'+COMPLETE_ADVANCED_LABS.length);
 
-    for(const task of ADVANCED_LABS){
+    for(const task of COMPLETE_ADVANCED_LABS){
+      if(task.id===ADVANCED_RECOVERY_LABS[0].id){
+        add('h3','장애 복구 및 심화 실습');
+      }
       button(
         (done[task.id]?'완료 · ':'')+task.title,
         ()=>start(task.id)
@@ -87,7 +98,7 @@ export function createAdvancedNetworkUI({content,storage,onHome}){
   function render(focus=false){
     content.replaceChildren();
 
-    const task=ADVANCED_LABS.find(x=>x.id===lab.id);
+    const task=COMPLETE_ADVANCED_LABS.find(x=>x.id===lab.id);
 
     add('h2',task.title);
 

@@ -1,4 +1,5 @@
 import {isValidCertificationState} from './certification-system.mjs';
+import {HQ_WORK_STORAGE_KEY,isValidHQWorkProgress} from './hq-work-system.mjs';
 // Cloud archive schema, shared by client and server. No browser storage data is read here.
 export const CLOUD_SCHEMA_VERSION=2;
 export const CLOUD_ENVELOPE_VERSION=1;
@@ -11,7 +12,8 @@ export const CLOUD_STORAGE_KEYS=Object.freeze([
   'router-academy-quests-v1','router-academy-dynamic-missions-v1',
   'router-academy-reviews-v1','router-academy-practice-v1','kanet-academy-v1',
   'kanet-practical-history-v1',
-  'kanet-certification-v1'
+  'kanet-certification-v1',
+  HQ_WORK_STORAGE_KEY
 ]);
 export const SNAPSHOT_MIGRATIONS=Object.freeze([
   Object.freeze({from:1,to:2,description:'Rename storage to entries and keep missing keys untouched.'})
@@ -63,6 +65,12 @@ function parseEntry(key,raw){
     case 'router-academy-reviews-v1':
       if(v.version!==1||!Array.isArray(v.records))throw fail('INVALID_SNAPSHOT','Invalid review store');
       break;
+    case HQ_WORK_STORAGE_KEY:
+      if(!isValidHQWorkProgress(v)){
+        throw fail('INVALID_SNAPSHOT','Invalid HQ work progress');
+      }
+      break;
+
     case 'kanet-certification-v1':
       if(!isValidCertificationState(v)){
         throw fail('INVALID_SNAPSHOT','Invalid certification records');

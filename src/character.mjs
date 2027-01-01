@@ -1,3 +1,7 @@
+import {
+  drawCharacterShadowDetail,getPixelWalkBob
+} from './scene-polish.mjs';
+
 // 캐릭터 색상 프리셋
 export const avatars = [
   {
@@ -1070,13 +1074,7 @@ export function drawCharacter(
   };
 
   // 그림자
-  ctx.fillStyle = 'rgba(20, 48, 65, 0.25)';
-  ctx.fillRect(
-    x + 2 * scale,
-    y + 22 * scale,
-    12 * scale,
-    3 * scale
-  );
+  drawCharacterShadowDetail(ctx,x,y,scale,walkFrame);
 
   // 캐릭터 출력
       const baseSprite = sprites[direction] || frontSprite;
@@ -1128,7 +1126,7 @@ export function drawCharacter(
   }
 
   // 캐릭터 전체를 함께 이동
-  const bob = isWalking ? -1 : 0;
+  const bob = getPixelWalkBob(walkFrame,scale);
 
   const detailScale = scale / 2;
 

@@ -1,3 +1,7 @@
+import {drawResearchGateway} from './research-district.mjs';
+import {
+  getSceneLighting,drawPixelGlow
+} from './scene-polish.mjs';
 import {getExteriorCollisionRects} from './city-art.mjs';
 import {
   HQ_BUILDING,
@@ -39,7 +43,7 @@ export function setCityHour(hour) {
 
 import {
   CITY_WIDTH,CITY_HEIGHT,CITY_OBSTACLES,
-  getCityCamera,drawCityGround,getCityLayers,CITY_WALKWAYS
+  getCityCamera,drawCityGround,getCityLayers,getCityWalkways
 } from './city-world.mjs';
 
 export const HQ_OFFSET_X = 640;
@@ -385,7 +389,7 @@ export function getOutsideSurface(x, y) {
 
   if(extended) return extended;
 
-  if(CITY_WALKWAYS.some(p=>
+  if(getCityWalkways().some(p=>
     x>=p.x&&x<p.x+p.width&&
     y>=p.y&&y<p.y+p.height
   )) return 'sidewalk';
@@ -1261,6 +1265,7 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
 
 
 
+    drawResearchGateway(ctx,'outside');
     drawOutsideLandscape(ctx, player, drawPlayer);
 
   } finally {
@@ -1270,6 +1275,39 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
 
 export function drawCityNightOverlay(ctx,player) {
   drawCityNight(ctx,getCityCamera(player),cityHour);
+
+  const camera=getCityCamera(player);
+  const light=getSceneLighting(cityHour);
+
+  if(light.lamp>0){
+    ctx.save();
+
+    try{
+      for(const object of OUTSIDE_LANDSCAPE){
+        if(object.type!=='light')continue;
+
+        const x=object.x+13;
+        const y=object.y-46;
+
+        if(x<camera.x-40||x>camera.x+680||
+          y<camera.y-40||y>camera.y+400)continue;
+
+        if(object.type==='light'){
+          const overlapsSign=OUTSIDE_LANDSCAPE.some(s=>
+            s.type==='sign'&&
+            x>=s.x-19&&x<=s.x+s.width+19&&
+            y>=s.y-36&&y<=s.y+s.height+19
+          );
+
+          if(!overlapsSign){
+            drawPixelGlow(ctx,x,y,light.lamp);
+          }
+        }
+      }
+    }finally{
+      ctx.restore();
+    }
+  }
 }
 
 export function getTrafficSignalLayers(ctx,time=0){

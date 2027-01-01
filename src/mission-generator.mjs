@@ -511,6 +511,56 @@ export const INCIDENT_TYPES=Object.freeze([
   })
 ]);
 
+export const ADVANCED_INCIDENT_TYPES=Object.freeze([
+  Object.freeze({
+    id:'lan-gateway-mismatch',
+    title:'본사·지사 게이트웨이 설정 불일치',
+    difficulty:2,
+    severity:'P2',
+    xp:450,
+    symptom:'네트워크 변경 이후 본사와 지사 단말이 기본 게이트웨이를 통해 통신하지 못합니다.'
+  }),
+  Object.freeze({
+    id:'return-shadow',
+    title:'응답 패킷 경로 충돌',
+    difficulty:3,
+    severity:'P1',
+    xp:650,
+    symptom:'서버에는 요청이 도착하지만 특정 클라이언트에 대한 응답이 전달되지 않습니다.'
+  }),
+  Object.freeze({
+    id:'middle-route-loss',
+    title:'중간 라우터 경로 정보 손실',
+    difficulty:3,
+    severity:'P1',
+    xp:760,
+    symptom:'중간 라우터의 설정 변경 이후 본사와 지사 사이 통신이 양방향으로 중단됐습니다.'
+  }),
+  Object.freeze({
+    id:'core-link-split',
+    title:'코어 전송 구간 복합 구성 장애',
+    difficulty:4,
+    severity:'P1',
+    xp:1150,
+    symptom:'코어 네트워크 유지보수 이후 전송 주소 및 라우팅 설정에 복합 장애가 발생했습니다.'
+  })
+]);
+
+export function getAdvancedIncidentAccess(xp=0){
+  const rank=getRank(xp);
+
+  return ADVANCED_INCIDENT_TYPES.filter(
+    item=>item.difficulty<=rank.difficulty
+  );
+}
+
+export function getDepartmentIncidentAccess(xp=0){
+  return [
+    ...getIncidentAccess(xp),
+    ...getAdvancedIncidentAccess(xp)
+  ];
+}
+
 export function getIncidentAccess(xp=0){
   const rank=getRank(xp);
 
@@ -562,11 +612,34 @@ export function generateDepartmentIncident(
   if(!def)
     throw Error('Incident unavailable for current rank');
 
+  return buildDepartmentIncident(xp,def);
+}
+
+// Department assignments include both legacy and advanced types.
+export function generateDepartmentWork(xp=0,type=null){
+  const available=getDepartmentIncidentAccess(xp);
+
+  if(!available.length&&type===null){
+    return generateMission(xp);
+  }
+
+  const def=type===null?
+    pick(available):
+    available.find(item=>item.id===type);
+
+  if(!def){
+    throw Error('Incident unavailable for current rank');
+  }
+
+  return buildDepartmentIncident(xp,def);
+}
+
+function buildDepartmentIncident(xp,def){
   let lab;
 
-  if(def.id==='dual-interface'){
+  if(['dual-interface','middle-route-loss'].includes(def.id)){
     lab=createMultiRouterMission(3);
-  }else if(def.id==='core-address'){
+  }else if(['core-address','core-link-split'].includes(def.id)){
     lab=createMultiRouterMission(4);
   }else{
     lab=createRoutingMission();
@@ -689,6 +762,114 @@ export function generateDepartmentIncident(
       break;
     }
 
+    case 'lan-gateway-mismatch':{
+      addIncidentRoutes(lab);
+
+      const faults=[
+        ['R1','g0/0'],
+        ['R2','g0/1']
+      ];
+
+      requirements.interfaces=[];
+
+      for(const [routerId,name] of faults){
+        const port=incidentPort(lab,routerId,name);
+
+        requirements.interfaces.push({
+          routerId,
+          port:name,
+          ip:port.ip,
+          mask:port.mask,
+          up:true
+        });
+
+        port.ip=port.ip.split('.')
+          .slice(0,3).join('.')+'.254';
+      }
+
+      break;
+    }
+
+    case 'return-shadow':{
+      incidentTransit29(lab);
+      addIncidentRoutes(lab);
+
+      const host=lab.hosts.find(h=>h.id==='PC-A');
+
+      const via=incidentPort(lab,'R2','g0/0').ip
+        .split('.').slice(0,3).join('.')+'.3';
+
+      const wrong={
+        network:host.ip,
+        mask:'255.255.255.255',
+        via
+      };
+
+      lab.routers.find(r=>r.id==='R2').routes.push(wrong);
+
+      requirements.absentRoutes=[{
+        routerId:'R2',
+        network:wrong.network,
+        mask:wrong.mask
+      }];
+
+      break;
+    }
+
+    case 'middle-route-loss':{
+      for(const router of lab.routers){
+        for(const port of router.ports){
+          port.up=true;
+        }
+      }
+
+      requirements.interfaces=[];
+
+      addIncidentRoutes(lab,r=>r.routerId==='R2');
+
+      break;
+    }
+
+    case 'core-link-split':{
+      for(const router of lab.routers){
+        for(const port of router.ports){
+          port.up=true;
+        }
+      }
+
+      requirements.interfaces=[];
+
+      const first=incidentPort(lab,'R2','g0/1');
+      const second=incidentPort(lab,'R3','g0/0');
+
+      for(const [routerId,port] of [
+        ['R2',first],
+        ['R3',second]
+      ]){
+        requirements.interfaces.push({
+          routerId,
+          port:port.name,
+          ip:port.ip,
+          mask:port.mask,
+          up:true
+        });
+      }
+
+      const destination=lab.hosts[1].ip
+        .split('.').slice(0,3).join('.')+'.0';
+
+      const omitted=requirements.routes.find(
+        r=>r.routerId==='R3'&&r.network===destination
+      );
+
+      addIncidentRoutes(lab,r=>r===omitted);
+
+      first.mask='255.255.255.255';
+      second.ip='10.255.254.2';
+
+      break;
+    }
+
     case 'core-address':{
       for(const r of lab.routers){
         for(const p of r.ports)p.up=true;
@@ -778,7 +959,7 @@ export function generateDepartmentIncident(
 
   lab.hints=[
     'show ip interface brief와 show ip route를 확인하고 양방향 패킷 경로를 비교하세요.',
-    def.id==='shadow-route'
+    ['shadow-route','return-shadow'].includes(def.id)
       ?'더 구체적인 목적지 경로가 정상 네트워크 경로보다 우선되는지 확인하세요.'
       :'직접 연결 주소, 서브넷 및 원격 네트워크의 다음 홉을 확인하세요.',
     solutions.join('\n')+'\n모든 필수 라우터에서 write memory'
@@ -817,7 +998,13 @@ export function getIncidentDiagnostics(lab){
     active:r.ports.filter(p=>p.up).length,
     addresses:r.ports.filter(p=>p.ip&&p.mask).length,
     routes:r.routes.length,
-    saved:r.saved===true
+    saved:r.saved===true,
+    ports:r.ports.map(p=>({
+      name:p.name,
+      ip:p.ip??null,
+      mask:p.mask??null,
+      up:p.up===true
+    }))
   }));
 
   return {
@@ -827,6 +1014,14 @@ export function getIncidentDiagnostics(lab){
     activeLinks:lab.links.filter(
       link=>linkStatus(lab,link)==='up'
     ).length,
+    linkDetails:lab.incident?lab.links.map(link=>({
+      from:link[0].join(' / '),
+      to:link[1].join(' / '),
+      status:linkStatus(lab,link)
+    })):[],
+    phase:!evaluation.connected?'diagnose':
+      !evaluation.configOK?'configuration':
+      !evaluation.saved?'save':'verified',
     forward,
     reverse,
     connected:evaluation.connected,
@@ -836,6 +1031,76 @@ export function getIncidentDiagnostics(lab){
   };
 }
 
+
+export function getIncidentRecoveryReport(original,current){
+  if(!original?.incident||!current?.incident||
+     original.id!==current.id||
+     original.incident.id!==current.incident.id){
+    return null;
+  }
+
+  const before=getIncidentDiagnostics(original);
+  const after=getIncidentDiagnostics(current);
+
+  const summarize=state=>({
+    activeLinks:state.activeLinks,
+    links:state.links,
+    forward:state.forward.ok,
+    reverse:state.reverse.ok,
+    connected:state.connected,
+    configOK:state.configOK,
+    saved:state.saved
+  });
+
+  const routeKeys=lab=>new Set(
+    lab.routers.flatMap(router=>
+      router.routes.map(route=>JSON.stringify([
+        router.id,route.network,route.mask,route.via
+      ]))
+    )
+  );
+
+  const oldRoutes=routeKeys(original);
+  const newRoutes=routeKeys(current);
+
+  const portSnapshot=port=>JSON.stringify([
+    port.ip??null,
+    port.mask??null,
+    port.up===true
+  ]);
+
+  let changedInterfaces=0;
+
+  for(const router of current.routers){
+    const oldRouter=original.routers.find(
+      r=>r.id===router.id
+    );
+
+    for(const port of router.ports){
+      const oldPort=oldRouter?.ports.find(
+        p=>p.name===port.name
+      );
+
+      if(oldPort&&portSnapshot(oldPort)!==portSnapshot(port)){
+        changedInterfaces++;
+      }
+    }
+  }
+
+  return {
+    incidentId:current.incident.id,
+    before:summarize(before),
+    after:summarize(after),
+    changedInterfaces,
+    addedRoutes:[...newRoutes].filter(
+      route=>!oldRoutes.has(route)
+    ).length,
+    removedRoutes:[...oldRoutes].filter(
+      route=>!newRoutes.has(route)
+    ).length,
+    verified:after.success
+  };
+}
 
 export const EXECUTIVE_MISSIONS = Object.freeze([
   Object.freeze({

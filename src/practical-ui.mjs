@@ -5,7 +5,9 @@ import {
   renderPracticalDesktop,installPracticalDesktopStyle
 } from './practical-desktop-ui.mjs';
 import {
-  ALL_PRACTICAL_IDS,expectedPracticalApp,makeDesktopExamPlan,createPracticalTask
+  COMPLETE_PRACTICAL_IDS,ADVANCED_PRACTICAL_IDS,
+  expectedPracticalApp,makeDesktopExamPlan,makeAdvancedExamPlan,createPracticalTask,
+  getPracticalPageFields,validatePracticalFields,practicalCheckLabels
 } from './practical-system.mjs';
 import {
   PRACTICAL_TOOLS,PRACTICAL_IDS,NEW_PRACTICAL_IDS,WINDOWS_PAGES,EXAM_QUOTAS,EXAM_MINUTES,
@@ -65,6 +67,7 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
 
   const navigation=new WeakMap();
   const neutral=new WeakMap();
+  const neutralStatus=new WeakMap();
   const sandboxes=new WeakMap();
 
   const history=createPracticalHistory(storage);
@@ -100,30 +103,33 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     add('p','문제 이동 및 수정 가능 · 최종 제출 전 정답 비공개 · 시간 종료 시 자동 제출. 새로고침하면 진행 중인 시험이 사라집니다.',exam);
     button('통합 모의시험 시작',()=>begin(makeExamPlan(),'exam'),exam);
     button('확장 모의시험 시작',()=>begin(makeDesktopExamPlan(),'exam'),exam);
+    button('심화 모의시험 시작',()=>begin(makeAdvancedExamPlan(),'exam'),exam);
+    add('p','심화 시험은 라우팅 장애 복구와 추가 서버 설정 유형을 포함합니다.',exam);
 
     add('p','확장 시험에는 신규 관리 도구 실습 문제가 포함됩니다.',exam);
 
     button('랜덤 도구 선택 훈련',()=>{
-      const ids=ALL_PRACTICAL_IDS;
+      const ids=COMPLETE_PRACTICAL_IDS;
       const id=ids[Math.floor(Math.random()*ids.length)];
 
       begin([{id,variant:variant()}],'practice');
     },exam);
     const bar=box('pr-bar');button('오답 복습',showWrong,bar);button('시험 성적표',showHistory,bar);
     button('앱 선택 오답 복습',showApplicationReview,bar);
-    add('h3','도구 선택형 연습 · '+ALL_PRACTICAL_IDS.length+'개 유형');
+    add('h3','도구 선택형 연습 · '+COMPLETE_PRACTICAL_IDS.length+'개 유형');
     const filters=box('pr-bar');
-    selectField(filters,'연습 분류',filter,[['all','전체'],['new','추가 문제 12개'],['desktop','신규 관리자 실습'],...PRACTICAL_TOOLS.map(t=>[t.id,t.label])],v=>{filter=v;renderList();});
+    selectField(filters,'연습 분류',filter,[['all','전체'],['new','추가 문제 12개'],['desktop','신규 관리자 실습'],['advanced','심화 문제 7개'],...PRACTICAL_TOOLS.map(t=>[t.id,t.label])],v=>{filter=v;renderList();});
     const searchInput=textField(filters,{label:'문제 검색'},search,v=>{search=v;renderList();});
     const items=box('pr-grid');
     function renderList(){
       items.replaceChildren();
       let count=0;
-      for(const id of ALL_PRACTICAL_IDS){
+      for(const id of COMPLETE_PRACTICAL_IDS){
         const q=getPracticalQuestion(id);
         if(filter==='new'&&!NEW_PRACTICAL_IDS.includes(id))continue;
         if(filter==='desktop'&&!DESKTOP_PRACTICAL_IDS.includes(id))continue;
-        if(!['all','new','desktop'].includes(filter)&&filter!==q.tool)continue;
+        if(filter==='advanced'&&!ADVANCED_PRACTICAL_IDS.includes(id))continue;
+        if(!['all','new','desktop','advanced'].includes(filter)&&filter!==q.tool)continue;
         if(search.trim()&&!((q.title+' '+q.task).toLowerCase().includes(search.trim().toLowerCase())))continue;
         const b=button(q.title,()=>begin([{id,variant:variant()}],'practice'),items);b.style.textAlign='left';count++;
       }
@@ -271,13 +277,27 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     return pages.get(page);
   }
 
+  function neutralSettings(task,page){
+    if(!neutralStatus.has(task)){
+      neutralStatus.set(task,new Map());
+    }
+
+    const pages=neutralStatus.get(task);
+
+    if(!pages.has(page)){
+      pages.set(page,{applied:false,dirty:false});
+    }
+
+    return pages.get(page);
+  }
+
   function sandbox(task,tool){
     if(!sandboxes.has(task))sandboxes.set(task,new Map());
 
     const tools=sandboxes.get(task);
 
     if(!tools.has(tool)){
-      const id=ALL_PRACTICAL_IDS.find(id=>
+      const id=COMPLETE_PRACTICAL_IDS.find(id=>
         getPracticalQuestion(id).tool===tool
       );
 
@@ -344,8 +364,21 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
 
     const actual=task.menuMatches();
 
-    const fields=actual?q.fields:getNeutralDesktopFields(s.menuPage);
+    const legacyFields=
+      !actual&&!ADVANCED_PRACTICAL_IDS.includes(q.id)?
+      getNeutralDesktopFields(s.menuPage):[];
+
+    const legacyNeutral=legacyFields.length>0;
+
+    const fields=actual?q.fields:
+      legacyNeutral?legacyFields:
+      getPracticalPageFields(s.menuPage);
     const draft=actual?s.draft:neutralDraft(task,s.menuPage);
+    const shadow=actual?null:neutralSettings(task,s.menuPage);
+
+    const applied=actual?
+      s.windowsApplied&&!s.windowsDirty:
+      !legacyNeutral&&shadow.applied&&!shadow.dirty;
 
     const page=box('pr-box',section);
 
@@ -353,7 +386,7 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
 
     const grid=box('pr-grid',page);
     const status=add('p',
-      actual&&s.windowsApplied&&!s.windowsDirty?
+      applied?
         '설정 적용 완료':'설정 항목을 입력하세요.',
       page
     );
@@ -363,7 +396,12 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
 
     function edit(f,value){
       if(actual)task.setField(f.key,value);
-      else draft[f.key]=value;
+      else{
+        if(String(draft[f.key]??'').trim()!==String(value??'').trim()){
+          shadow.dirty=true;
+        }
+        draft[f.key]=value;
+      }
 
       status.textContent='변경 사항 미적용';
     }
@@ -373,12 +411,12 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
         selectField(grid,f.label,draft[f.key]??'',
           [['','선택'],...f.options],v=>edit(f,v));
       }
-      else if(f.key==='active'&&actual){
+      else if(f.key==='active'&&(actual||!legacyNeutral)){
         selectField(grid,f.label,draft[f.key]??'',
           [['','선택'],['yes','활성화'],['no','비활성화']],
           v=>edit(f,v));
       }
-      else if(f.key==='protocol'&&actual){
+      else if(f.key==='protocol'&&(actual||!legacyNeutral)){
         selectField(grid,f.label,draft[f.key]??'',
           [['','선택'],['http','HTTP'],['https','HTTPS']],
           v=>edit(f,v));
@@ -392,11 +430,22 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
       if(actual){
         status.textContent=task.applyWindows().message;
       }
-      else if(fields.every(f=>String(draft[f.key]??'').trim())){
-        status.textContent='가상 작업 영역에 설정을 적용했습니다.';
+      else if(legacyNeutral){
+        if(fields.every(f=>String(draft[f.key]??'').trim())){
+          status.textContent='가상 작업 영역에 설정을 적용했습니다.';
+        }
+        else{
+          status.textContent='비어 있는 설정 항목이 있습니다.';
+        }
       }
       else{
-        status.textContent='비어 있는 설정 항목이 있습니다.';
+        const validation=validatePracticalFields(fields,draft);
+        status.textContent=validation.message;
+
+        if(validation.ok){
+          shadow.applied=true;
+          shadow.dirty=false;
+        }
       }
     },page);
   }
@@ -466,6 +515,24 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
           ' / 필요 앱: '+(getDesktopApp(expectedPracticalApp(row.id))?.label??'미정'),item);
       }
 
+      if(row.checks?.length){
+        const details=box('pr-box',item);
+        const labels=practicalCheckLabels(q);
+
+        add('strong','상세 채점 결과',details);
+
+        for(const check of row.checks){
+          if(!Object.hasOwn(labels,check.key))continue;
+
+          const line=add('p',
+            (check.ok?'충족 · ':'미충족 · ')+labels[check.key],
+            details
+          );
+
+          line.className=check.ok?'pr-status':'pr-warning';
+        }
+      }
+
       if(row.firstApp&&row.applicationCorrect===false&&row.correct){
         button('앱 선택 다시 연습',()=>begin([{id:row.id,variant:row.variant}],'practice'),item);
       }
@@ -488,15 +555,9 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
     add('h2','애플리케이션 선택 복습',head);
     button('실습 목록',list,head);
 
-    const seen=new Set();
     let count=0;
 
-    for(const record of history.list()){
-      for(const row of record.results){
-        if(!row.firstApp||row.applicationCorrect!==false)continue;
-        if(seen.has(row.id))continue;
-
-        seen.add(row.id);
+    for(const row of history.applicationWrong()){
         count++;
 
         const q=getPracticalQuestion(row.id,row.variant);
@@ -511,7 +572,6 @@ export function createPracticalUI({content,legacyStore,storage,onHome}){
         button('다시 연습',()=>begin([
           {id:row.id,variant:row.variant}
         ],'practice'),card);
-      }
     }
 
     if(!count)add('p','저장된 애플리케이션 선택 오답이 없습니다.');

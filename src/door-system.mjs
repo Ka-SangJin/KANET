@@ -1,3 +1,9 @@
+import {HQ_DOORS} from './hq-campus.mjs';
+import {
+  RESEARCH_CITY_DOOR,RESEARCH_RETURN_DOOR,
+  RESEARCH_FACILITY_ENTRANCES,RESEARCH_FACILITY_DOORS,
+  isResearchFacility
+} from './research-district.mjs';
 import {COMMUNITY_DOORS,COMMUNITY_OUTSIDE_DOORS} from './community.mjs';
 import {TOWER_DOORS,TOWER_OUTSIDE_DOOR} from './tower.mjs';
 
@@ -13,6 +19,10 @@ import {
 } from './cafe.mjs';
 
 import { OUTSIDE_DOORS } from './outside.mjs';
+import { CITY_BUILDINGS } from './city-world.mjs';
+import {
+  getActiveExteriorDoorGeometry
+} from './city-art.mjs';
 import { HOME_DOORS, HOME_OUTSIDE_DOOR } from './home.mjs';
 import { LOBBY_DOORS } from './lobby.mjs';
 import { CEO_OFFICE_DOORS } from './ceo-office.mjs';
@@ -53,8 +63,10 @@ export const DOORS = Object.freeze({
   cafeteria: CAFETERIA_DOORS,
   restroom: RESTROOM_DOORS,
   lobby: LOBBY_DOORS,
+  ...HQ_DOORS,
   outside: Object.freeze([
     ...OUTSIDE_DOORS,
+    RESEARCH_CITY_DOOR,
     CAFE_OUTSIDE_DOOR,
     HOME_OUTSIDE_DOOR,
     ...SHOP_OUTSIDE_DOORS,
@@ -64,6 +76,11 @@ export const DOORS = Object.freeze({
     TOWER_OUTSIDE_DOOR,
     ...COMMUNITY_OUTSIDE_DOORS
   ]),
+  'research-district': Object.freeze([
+    RESEARCH_RETURN_DOOR,
+    ...RESEARCH_FACILITY_ENTRANCES
+  ]),
+  ...RESEARCH_FACILITY_DOORS,
   cafe: CAFE_DOORS,
   home: HOME_DOORS,
   market: SHOP_DOORS.market,
@@ -95,11 +112,91 @@ export const DOORS = Object.freeze({
   ])
 });
 
-// 현재 공간의 출입문 목록
+// Resolve the logical door against the artwork currently in use.
+function resolveExteriorDoor(door){
+  const building=CITY_BUILDINGS.find(
+    b=>door.id==='outside-'+b.id
+  );
 
+  const geometry=getActiveExteriorDoorGeometry(building);
+
+  if(!geometry)return door;
+
+  return Object.freeze({
+    ...door,
+    ...geometry
+  });
+}
+
+// Quick travel works for both default and private exterior artwork.
+export function getExteriorWarpSpawn(destination,blocked){
+  if(typeof blocked!=='function')return null;
+
+  const exteriorMap=isResearchFacility(destination)
+    ?'research-district':'outside';
+
+  const door=getDoors(exteriorMap).find(
+    item=>item.destination===destination
+  );
+
+  if(!door)return null;
+
+  for(const dy of [28,24,20,16,12,8,36,4,0]){
+    for(const dx of [0,-8,8,-16,16,-24,24]){
+      const player={
+        x:Math.round(door.interactionX-16+dx),
+        y:Math.round(door.interactionY+dy-44),
+        direction:'up'
+      };
+
+      if(isNearDoor(player,door)&&!blocked(player.x,player.y)){
+        return player;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function getExteriorReturnSpawn(
+  destination,
+  blocked=()=>false
+){
+  const original=DOORS.outside.find(
+    door=>door.destination===destination
+  );
+
+  if(!original)return null;
+
+  const door=resolveExteriorDoor(original);
+
+  // Preserve existing return spawn logic in fallback graphics.
+  if(door===original)return null;
+
+  for(const dy of [16,12,20,24,28,8,32]){
+    for(const dx of [0,-8,8,-16,16]){
+      const x=Math.round(door.interactionX-16+dx);
+      const y=Math.round(door.interactionY+dy-44);
+
+      const player={x,y,direction:'down'};
+
+      if(!blocked(x,y)&&isNearDoor(player,door)){
+        return player;
+      }
+    }
+  }
+
+  return null;
+}
+
+// 현재 공간의 출입문 목록
 export function getDoors(mapId) {
   if (!Object.hasOwn(DOORS, mapId)) {
     return [];
+  }
+
+  if(mapId==='outside'){
+    return DOORS.outside.map(resolveExteriorDoor);
   }
 
   return [...DOORS[mapId]];

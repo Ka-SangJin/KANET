@@ -36,6 +36,22 @@ export const DESKTOP_PRACTICAL_IDS=Object.freeze(
   Object.keys(DESKTOP_PAGE_BY_ID)
 );
 
+export const ADVANCED_DESKTOP_PAGE_BY_ID=Object.freeze({
+  'pr-dns-zone-create':'dns-zone',
+  'pr-dhcp-options':'dhcp-options',
+  'pr-ftp-permission':'ftp-access',
+  'pr-iis-logging':'iis-logs'
+});
+
+export const ADVANCED_DESKTOP_IDS=Object.freeze(
+  Object.keys(ADVANCED_DESKTOP_PAGE_BY_ID)
+);
+
+export const ADVANCED_DESKTOP_PAGES=Object.freeze([
+  ['dns','DNS 관리자','dns-zone','정방향 영역 / 새 영역'],
+  ['dhcp','DHCP 관리자','dhcp-options','IPv4 / 범위 옵션']
+].map(Object.freeze));
+
 const field=(key,label,value,type='text',options=null)=>({
   key,label,value,type,...(options?{options}:{})
 });
@@ -43,13 +59,65 @@ const field=(key,label,value,type='text',options=null)=>({
 const opts=(...values)=>values.map(v=>[v,v]);
 
 export function getDesktopQuestion(id,n){
-  if(!DESKTOP_PRACTICAL_IDS.includes(id))return null;
+  if(!DESKTOP_PRACTICAL_IDS.includes(id)&&
+     !ADVANCED_DESKTOP_IDS.includes(id))return null;
 
   n=Math.max(10,Math.min(200,Math.floor(Number(n)||10)));
 
   const address='192.168.'+n+'.10';
 
   const bank={
+    'pr-dns-zone-create':{
+      title:'DNS 정방향 조회 영역 생성',
+      task:'branch'+n+'.kanet.test 영역을 표준 주 영역으로 생성하세요.',
+      fields:[
+        field('zone','영역 이름','branch'+n+'.kanet.test'),
+        field('zoneType','영역 유형','primary','text',[
+          ['primary','주 영역'],
+          ['secondary','보조 영역'],
+          ['stub','스텁 영역']
+        ])
+      ],
+      explanation:'주 영역은 DNS 영역 데이터를 관리하는 기본 영역입니다.'
+    },
+    'pr-dhcp-options':{
+      title:'DHCP 범위 옵션 구성',
+      task:'OFFICE'+n+' 범위의 기본 게이트웨이를 192.168.'+n+
+        '.1, DNS 서버를 192.168.'+n+'.10으로 설정하세요.',
+      fields:[
+        field('scope','범위 이름','OFFICE'+n),
+        field('gateway','003 라우터','192.168.'+n+'.1','ip'),
+        field('dns','006 DNS 서버','192.168.'+n+'.10','ip')
+      ],
+      explanation:'DHCP 범위 옵션으로 클라이언트에 기본 게이트웨이와 DNS 주소를 제공합니다.'
+    },
+    'pr-ftp-permission':{
+      title:'FTP 사용자 접근 권한 설정',
+      task:'FTP 사용자 netuser'+n+'에게 읽기 및 쓰기 권한을 부여하세요.',
+      fields:[
+        field('username','사용자','netuser'+n),
+        field('access','접근 권한','both','text',[
+          ['read','읽기'],
+          ['write','쓰기'],
+          ['both','읽기 및 쓰기']
+        ])
+      ],
+      explanation:'FTP 접근 권한은 사용자별 파일 읽기 및 쓰기 작업을 제어합니다.'
+    },
+    'pr-iis-logging':{
+      title:'IIS 웹 사이트 로그 구성',
+      task:'WEB'+n+' 사이트의 로그 형식을 W3C로 지정하고 로그 디렉터리를 C:\\Logs\\WEB'+n+'로 설정하세요.',
+      fields:[
+        field('site','사이트 이름','WEB'+n),
+        field('path','로그 경로','C:\\Logs\\WEB'+n),
+        field('format','로그 형식','w3c','text',[
+          ['w3c','W3C'],
+          ['iis','IIS'],
+          ['ncsa','NCSA']
+        ])
+      ],
+      explanation:'웹 서버 로그는 요청 기록을 보관하여 장애 및 접근 문제 분석에 활용할 수 있습니다.'
+    },
     'pr-dns-ptr':{
       title:'역방향 DNS 레코드',
       task:'IP 주소 '+address+
