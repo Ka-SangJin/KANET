@@ -1,4 +1,10 @@
 
+import {
+  drawRoofDetails,drawPixelTreeCrown,
+  drawWaterDetails,drawSceneNight as drawNightWithLights,filterSignLights,
+  getSceneLighting,drawMonitorDetail
+} from './scene-polish.mjs';
+
 export const RESEARCH_MAP_ID='research-district';
 export const RESEARCH_WIDTH=1920;
 export const RESEARCH_HEIGHT=1080;
@@ -360,6 +366,24 @@ export const RESEARCH_GATEWAY_SIGNS=Object.freeze({
   })
 });
 
+function drawSceneNight(ctx,camera,hour,lights=[]){
+  const signs=[
+    RESEARCH_GATEWAY_SIGNS[RESEARCH_MAP_ID],
+    ...RESEARCH_INFO_KIOSKS.map(k=>({
+      x:k.x,y:k.y,width:84,height:24
+    })),
+    ...RESEARCH_BUILDINGS.map(b=>({
+      x:b.x+b.width/2-104,
+      y:b.y+82,width:208,height:26
+    })),
+    {x:1320,y:652,width:300,height:32}
+  ].filter(Boolean);
+
+  drawNightWithLights(
+    ctx,camera,hour,filterSignLights(lights,signs)
+  );
+}
+
 export function drawResearchGateway(ctx,mapId){
   const outside=mapId==='outside';
   const sign=RESEARCH_GATEWAY_SIGNS[mapId];
@@ -391,7 +415,7 @@ export function drawResearchGateway(ctx,mapId){
   }
 }
 
-function drawBuilding(ctx,b){
+function drawBuilding(ctx,b,hour=12){
   const {x,y,width:w,height:h}=b;
 
   rect(ctx,x+8,y+8,w,h,'#53634e');
@@ -402,13 +426,21 @@ function drawBuilding(ctx,b){
   rect(ctx,x+12,y+12,w-24,4,'#d6dedb');
   rect(ctx,x+12,y+76,w-24,6,'#455c65');
 
+  drawRoofDetails(
+    ctx,x+12,y+12,w-24,70,b.color,
+    b.id==='tech-library'?'tiled':'flat'
+  );
+
   rect(ctx,x+4,y+96,w-8,h-100,b.color);
   rect(ctx,x+4,y+96,w-8,7,'#d6d5c9');
 
   for(let ry=y+120;ry<y+h-32;ry+=46){
     for(let wx=x+22;wx<x+w-48;wx+=64){
       rect(ctx,wx,ry,44,30,'#374d58');
-      rect(ctx,wx+3,ry+3,38,24,'#9cc0cf');
+      const lit=getSceneLighting(hour).lamp>.3&&
+        Math.floor((wx+ry)/8)%3!==0;
+
+      rect(ctx,wx+3,ry+3,38,24,lit?'#efd3a1':'#9cc0cf');
       rect(ctx,wx+21,ry+3,2,24,'#536f81');
       rect(ctx,wx+3,ry+4,38,3,'#d5e7e9');
     }
@@ -454,6 +486,8 @@ function drawTree(ctx,t){
   rect(ctx,t.x-6,t.y-40,36,34,'#427d4b');
   rect(ctx,t.x-2,t.y-40,26,8,'#75a55d');
   rect(ctx,t.x-2,t.y-3,28,7,'#254f38');
+
+  drawPixelTreeCrown(ctx,t.x,t.y);
 }
 
 export function drawResearchDistrict(
@@ -464,8 +498,11 @@ export function drawResearchDistrict(
   try{
     rect(ctx,0,0,RESEARCH_WIDTH,RESEARCH_HEIGHT,'#7caa6a');
 
-    for(let y=0;y<RESEARCH_HEIGHT;y+=32){
-      for(let x=0;x<RESEARCH_WIDTH;x+=32){
+    const startX=Math.max(0,Math.floor(camera.x/32)*32);
+    const startY=Math.max(0,Math.floor(camera.y/32)*32);
+
+    for(let y=startY;y<Math.min(RESEARCH_HEIGHT,camera.y+392);y+=32){
+      for(let x=startX;x<Math.min(RESEARCH_WIDTH,camera.x+672);x+=32){
         if((x/32+y/32)%3===0){
           rect(ctx,x+5,y+6,3,4,'#6a985d');
           rect(ctx,x+10,y+10,2,3,'#94bc79');
@@ -500,6 +537,8 @@ export function drawResearchDistrict(
         24,2,'#b7d5d8');
     }
 
+    drawWaterDetails(ctx,p,hour);
+
     rect(ctx,1320,652,300,32,'#38614a');
     label(ctx,'테크노 파크',1470,668,18);
 
@@ -508,7 +547,7 @@ export function drawResearchDistrict(
     const layers=[
       ...RESEARCH_BUILDINGS.map(b=>({
         depth:b.y+b.height,
-        draw:()=>drawBuilding(ctx,b)
+        draw:()=>drawBuilding(ctx,b,hour)
       })),
       ...RESEARCH_TREES.map(t=>({
         depth:t.y+t.height,
@@ -527,13 +566,14 @@ export function drawResearchDistrict(
 
     for(const layer of layers)layer.draw();
 
-    const darkness=hour>=21||hour<5?0.34:
-      hour>=19||hour<7?0.17:0;
-
-    if(darkness>0){
-      ctx.fillStyle='rgba(20,28,65,'+darkness+')';
-      ctx.fillRect(camera.x,camera.y,640,360);
-    }
+    drawSceneNight(ctx,camera,hour,[
+      ...RESEARCH_INFO_KIOSKS.map(k=>({
+        x:k.x+42,y:k.y+10
+      })),
+      ...RESEARCH_FACILITY_ENTRANCES.map(d=>({
+        x:d.interactionX,y:d.y
+      }))
+    ]);
   }finally{
     ctx.restore();
   }
@@ -650,6 +690,8 @@ function drawFacilityObject(ctx,o,style){
     rect(ctx,x+3,y+3,w-6,h-8,'#d1c3a6');
     rect(ctx,x+38,y-18,44,31,'#30444f');
     rect(ctx,x+42,y-14,36,23,'#90c3bf');
+
+    drawMonitorDetail(ctx,x+42,y-14,36,23);
     rect(ctx,x+56,y+13,8,7,'#5f7176');
     rect(ctx,x+40,y+24,40,8,'#596e74');
     rect(ctx,x+83,y+22,9,10,'#72868b');
@@ -705,6 +747,13 @@ export function drawResearchFacility(
     }
 
     rect(ctx,278,84,84,238,'#d2d4c9');
+
+    rect(ctx,282,84,2,234,'#edf0e4');
+    rect(ctx,356,84,2,234,'#879e98');
+
+    for(let y=100;y<306;y+=24){
+      rect(ctx,286,y,68,1,'#afbeb1');
+    }
 
     rect(ctx,160,30,320,38,'#283e48');
     label(ctx,RESEARCH_FACILITY_NAMES[id],320,43,16);

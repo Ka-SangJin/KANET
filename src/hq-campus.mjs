@@ -1,4 +1,7 @@
 import {HQ_WORK_STATIONS} from './hq-work-system.mjs';
+import {
+  drawInteriorTileDetails,drawMonitorDetail
+} from './scene-polish.mjs';
 
 export const HQ_ELEVATOR_ID='hq-elevator';
 export const HQ_LIFT_ROOM=Object.freeze({
@@ -310,6 +313,8 @@ function drawFurniture(ctx,o,floor){
       rect(ctx,x+dx,y-8,34,23,'#263b4a');
       rect(ctx,x+dx+2,y-6,30,18,'#447287');
 
+      drawMonitorDetail(ctx,x+dx+2,y-6,30,18,floor.color);
+
       for(let i=0;i<3;i++){
         rect(ctx,x+dx+5,y-2+i*4,16+i*3,2,
           floor.color);
@@ -401,6 +406,18 @@ export function drawHQCampus(ctx,id,player,drawPlayer,liftFloor=1,collectCharact
 
       rect(ctx,232,294,176,6,'#657a85');
 
+      rect(ctx,228,113,184,3,'#dce7e4');
+
+      for(const x of [242,282,322,362]){
+        rect(ctx,x,114,24,3,'#f8f1db');
+      }
+
+      rect(ctx,221,129,3,110,'#f0f4ef');
+      rect(ctx,413,129,3,110,'#f0f4ef');
+
+      rect(ctx,280,49,2,51,'#e0e5e3');
+      rect(ctx,323,49,2,51,'#e0e5e3');
+
       label(ctx,'E : 층 선택',320,332,13,'#bdcbd0');
 
       drawPlayer();
@@ -418,11 +435,16 @@ export function drawHQCampus(ctx,id,player,drawPlayer,liftFloor=1,collectCharact
       rect(ctx,zone.x,158,496,448,floor.color);
       rect(ctx,zone.x+4,162,488,440,'#afbdc0');
 
+      drawInteriorTileDetails(ctx,zone.x+4,162,488,440);
+
       label(ctx,zone.label,zone.x+248,174,15,'#263d4b');
     }
 
     rect(ctx,574,84,132,616,'#a1b2b7');
     rect(ctx,582,84,116,616,'#bac9ca');
+
+    rect(ctx,586,84,2,616,'#e2ece8');
+    rect(ctx,692,84,2,616,'#849ea9');
 
     label(ctx,floor.floor+'F',640,156,26,'#3c5867');
 

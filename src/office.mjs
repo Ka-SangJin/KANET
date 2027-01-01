@@ -1,5 +1,6 @@
 import {HQ_ELEVATOR_ID,getHQLiftFloor} from './hq-campus.mjs';
 import {installHQLiftUI} from './hq-lift-ui.mjs';
+import {installGameAudio} from './game-audio-ui.mjs';
 import {getQuickTravelTarget,isExteriorWarpDestination} from './warp-system.mjs';
 import {getExteriorWarpSpawn} from './door-system.mjs';
 
@@ -21,6 +22,11 @@ import {installHQWorkUI} from './hq-work-ui.mjs';
 let hqPendingPromotion=null;
 
 const hqWorkUI=installHQWorkUI({
+  getClock:()=>({
+    day:gameTime.day,
+    hour:gameTime.hour,
+    minute:gameTime.minute
+  }),
   onOpen(){
     keys.clear();player.moving=false;player.walkFrame=0;
   },
@@ -1929,6 +1935,7 @@ const lifeStore=createLifeStore();
 const restaurantSession=createRestaurantSession();
 
 const lifeUI=installLifeUI({
+  getAffinity:id=>npcAffinityStore.get(id).score,
 
   getStation:()=>getLifeStation(
     officeMapManager.getCurrentMapId(),player,{allowOutdoor:false}
@@ -1989,6 +1996,7 @@ const lifeUI=installLifeUI({
     }
 
     const result=performLifeAction({
+      affinityStore:npcAffinityStore,
       allowOutdoor:false,
 
       action,
@@ -7328,3 +7336,28 @@ function updateRoomNPCInteraction() {
 
   interactionUI.hidden = false;
 }
+
+// STEP 681-710: Independent game audio integration.
+installGameAudio({
+  frame:computerFrame,
+  onOpen(){
+    keys.clear();
+    player.moving=false;
+    player.walkFrame=0;
+  },
+  getState(){
+    return {
+      active:titleScreen.hidden,
+      map:officeMapManager.getCurrentMapId(),
+      moving:player.moving,
+      x:player.x,
+      y:player.y,
+      transitioning:officeTransition.isActive(),
+      reward:isRewardOpen,
+      promotion:isPromotionOpen,
+      device:isComputerOpen||
+        hqWorkUI.isOpen()||
+        serverDevicePanel.isOpen()
+    };
+  }
+});

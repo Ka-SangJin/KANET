@@ -305,3 +305,111 @@
   border-radius:5px;
   font:14px system-ui,sans-serif;
 }
+
+
+/* STEP 537-565: Project management */
+.hq-project-card{
+  background:#202f3b;
+  border:1px solid #49616f;
+  border-radius:8px;
+  padding:16px;
+  margin:12px 0;
+  overflow-wrap:anywhere;
+}
+.hq-project-card h3{
+  margin:8px 0;
+  color:#e5f1f6;
+}
+.hq-project-card progress{
+  width:100%;
+  height:10px;
+  accent-color:#65bca1;
+}
+.hq-project-roadmap{
+  padding-left:22px;
+  line-height:1.9;
+  color:#91a6b4;
+}
+.hq-project-roadmap .completed,
+.hq-project-done{
+  color:#81d4ac!important;
+}
+.hq-project-roadmap .active{
+  color:#fbd18a;
+  font-weight:600;
+}
+.hq-project-stage{
+  background:#17242d;
+  padding:14px;
+  border-radius:6px;
+  margin-top:12px;
+}
+.hq-project-stage h4{
+  margin-top:0;
+  font-size:16px;
+}
+.hq-project-stage p{
+  margin:7px 0;
+}
+.hq-project-option{
+  display:block;
+  width:100%;
+  text-align:left;
+  margin-top:9px;
+  line-height:1.5;
+  white-space:normal;
+}
+.hq-project-option:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+@media(max-width:540px){
+  .hq-project-card,.hq-project-stage{
+    padding:10px;
+  }
+  .hq-project-option{
+    min-height:44px;
+  }
+}
+
+
+/* STEP 566-600: Career management */
+.hq-career-card{
+  margin:12px 0;
+  padding:16px;
+  background:#20313c;
+  border:1px solid #486473;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+.hq-career-card h3{
+  margin:0 0 12px;
+  color:#d5eaf1;
+}
+.hq-career-card progress{
+  display:block;
+  width:100%;
+  height:10px;
+  accent-color:#65bca1;
+}
+.hq-career-card p{
+  margin:8px 0;
+}
+.hq-career-card small{
+  display:block;
+  margin-top:8px;
+}
+.hq-career-tracks{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.hq-career-tracks button[aria-pressed="true"]{
+  background:#285e5c;
+  border-color:#92d1bd;
+  opacity:1;
+}
+@media(max-width:540px){
+  .hq-career-card{padding:12px}
+  .hq-career-tracks button{min-height:44px}
+}

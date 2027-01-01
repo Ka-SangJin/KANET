@@ -6,13 +6,15 @@ import {
   getHQSupervisor,getHQWorkRewarded,grantHQWorkXP,filterHQWorkTickets
 } from './hq-work-system.mjs';
 
+import {renderHQCareerPanel} from './hq-career-ui.mjs';
+
 const STATUS={
   available:'미수락',
   'in-progress':'진행 중',
   completed:'완료'
 };
 
-export function installHQWorkUI({onOpen,onClose,onReported}={}){
+export function installHQWorkUI({onOpen,onClose,onReported,getClock=()=>({})}={}){
   const css=document.createElement('link');
   css.rel='stylesheet';
   css.href=new URL('./hq-work.css',import.meta.url).href;
@@ -30,6 +32,8 @@ export function installHQWorkUI({onOpen,onClose,onReported}={}){
     '<nav class="hq-app-bar">'+
       '<button type="button" data-role="tickets">업무 관리</button>'+
       '<button type="button" data-role="skills">나의 역량</button>'+
+      '<button type="button" data-role="projects">프로젝트 관리</button>'+
+      '<button type="button" data-role="career">커리어 관리</button>'+
       '<span data-role="employee"></span>'+
     '</nav>'+
     '<div data-role="notice" class="hq-work-notice" aria-live="polite"></div>'+
@@ -48,6 +52,12 @@ export function installHQWorkUI({onOpen,onClose,onReported}={}){
     '<section data-role="skill-screen" hidden>'+
       '<h3>부서별 숙련도</h3>'+
       '<div data-role="skill-list"></div>'+
+    '</section>'+
+    '<section data-role="career-screen" hidden></section>'+
+    '<section data-role="project-screen" hidden>'+
+      '<h3>부서 협업 프로젝트</h3>'+
+      '<div data-role="project-summary"></div>'+
+      '<div data-role="project-list"></div>'+
     '</section>'+
     '<section data-role="terminal" hidden>'+
       '<button data-role="back" type="button">← 업무 목록</button>'+
@@ -96,16 +106,24 @@ export function installHQWorkUI({onOpen,onClose,onReported}={}){
   }
 
   function show(name){
-    for(const screen of ['desk','skill-screen','terminal']){
+    for(const screen of ['desk','skill-screen','project-screen','career-screen','terminal']){
       role(screen).hidden=screen!==name;
     }
 
     role('tickets').setAttribute(
-      'aria-pressed',String(name!=='skill-screen')
+      'aria-pressed',String(name==='desk'||name==='terminal')
     );
 
     role('skills').setAttribute(
       'aria-pressed',String(name==='skill-screen')
+    );
+
+    role('projects').setAttribute(
+      'aria-pressed',String(name==='project-screen')
+    );
+
+    role('career').setAttribute(
+      'aria-pressed',String(name==='career-screen')
     );
   }
 
@@ -279,6 +297,185 @@ export function installHQWorkUI({onOpen,onClose,onReported}={}){
     show('skill-screen');
   }
 
+  const PROJECT_MESSAGES={
+    started:'프로젝트 참여가 등록되었습니다.',
+    'already-started':'이미 참여한 프로젝트입니다.',
+    advanced:'단계 검수 완료. 다음 업무를 진행하세요.',
+    completed:'프로젝트 최종 승인 및 경력 기록 완료.',
+    incorrect:'검수 보완이 필요합니다.',
+    'wrong-department':'담당 부서에서 진행하세요.',
+    'supervisor-required':'담당 NPC의 최종 승인이 필요합니다.',
+    'evidence-required':'실습 완료 및 담당자 보고가 필요합니다.',
+    'already-completed':'이미 종료된 프로젝트입니다.',
+    'attempt-limit':'최대 검수 횟수에 도달했습니다.',
+    storage:'저장 데이터를 확인하세요.'
+  };
+
+  function projectNotice(result){
+    notice(
+      (PROJECT_MESSAGES[result?.reason]??'프로젝트 처리 실패')+
+      (result?.feedback?' · '+result.feedback:'')
+    );
+  }
+
+  function renderCareer(){
+    renderHQCareerPanel(role('career-screen'),{
+      progress,
+      clock:getClock()??{},
+      mapId,supervisor,notice,
+      onRefresh:renderCareer
+    });
+
+    show('career-screen');
+  }
+
+  function renderProjects(){
+    const list=role('project-list');
+    const summary=role('project-summary');
+
+    list.replaceChildren();
+    summary.replaceChildren();
+
+    if(!progress){
+      list.append(node('p','저장 데이터에 접근할 수 없습니다.'));
+      show('project-screen');
+      return;
+    }
+
+    const projects=progress.getProjects();
+
+    const completed=projects.filter(p=>p.status==='completed');
+    const active=projects.filter(p=>p.status==='active');
+
+    summary.append(
+      node('p','참여 중 '+active.length+'개 · 경력 기록 '+
+        completed.length+'/'+projects.length+'개')
+    );
+
+    for(const project of projects){
+      const card=node('article',undefined,'hq-project-card');
+
+      const status=project.status==='completed'?'최종 승인':
+        project.status==='active'?'진행 중':'참여 가능';
+
+      const meter=node('progress');
+
+      meter.max=project.total;
+      meter.value=project.finished;
+      meter.setAttribute('aria-label',project.title+' 진행률');
+
+      card.append(
+        node('small',project.client+' · '+status),
+        node('h3',project.title),
+        node('p',project.description),
+        meter,
+        node('p',project.finished+'/'+project.total+
+          ' 단계 완료 · '+project.percent+'%')
+      );
+
+      if(project.status==='available'){
+        const button=node('button','프로젝트 참여');
+        button.type='button';
+
+        button.addEventListener('click',()=>{
+          projectNotice(progress.startProject(project.id));
+          renderProjects();
+        });
+
+        card.append(button);
+      }else{
+        const roadmap=node('ol',undefined,'hq-project-roadmap');
+
+        for(const stage of project.stages){
+          const department=getHQWorkDepartment(stage.mapId);
+
+          const item=node('li',
+            (stage.status==='completed'?'완료 · ':
+              stage.status==='active'?'현재 · ':'대기 · ')+
+            stage.title+' — '+department.floor+'F '+
+            department.title
+          );
+
+          item.className=stage.status;
+          roadmap.append(item);
+        }
+
+        card.append(roadmap);
+
+        if(project.status==='completed'){
+          card.append(
+            node('strong','최초 검수 통과율 '+project.quality+'%'),
+            node('p','총 검수 횟수 '+project.attempts+'회'),
+            node('small','프로젝트 경력 등록 완료 · 별도 XP 중복 지급 없음')
+          );
+        }else{
+          const stage=project.current;
+
+          const department=getHQWorkDepartment(stage.mapId);
+
+          const panel=node('section',undefined,'hq-project-stage');
+
+          panel.append(
+            node('h4',stage.title),
+            node('p','담당 부서: '+department.floor+'F '+department.title),
+            node('strong','필요 업무 및 보고 기록')
+          );
+
+          for(const evidence of stage.evidence){
+            const lab=getHQWorkLab(evidence.id);
+
+            const label=evidence.reported?'보고 완료':
+              evidence.completed?'실습 완료 · 보고 필요':
+              '실습 필요';
+
+            panel.append(node('p',
+              (evidence.reported?'✓ ':'○ ')+lab.title+' · '+label,
+              evidence.reported?'hq-project-done':''
+            ));
+          }
+
+          const allowedDepartment=mapId===stage.mapId;
+          const allowedSupervisor=!stage.final||Boolean(supervisor);
+
+          if(!allowedDepartment){
+            panel.append(node('p','해당 층의 업무용 PC 또는 담당 NPC에게 이동하세요.'));
+          }
+
+          if(stage.final&&!allowedSupervisor){
+            panel.append(node('p','최종 검수는 담당 NPC에게 제출해야 합니다.'));
+          }
+
+          panel.append(node('strong',stage.question));
+
+          stage.options.forEach((option,choice)=>{
+            const button=node('button',option,'hq-project-option');
+
+            button.type='button';
+            button.disabled=!(
+              stage.ready&&allowedDepartment&&allowedSupervisor
+            );
+
+            button.addEventListener('click',()=>{
+              projectNotice(progress.submitProject(project.id,{
+                choice,mapId,npcId:supervisor?.id
+              }));
+
+              renderProjects();
+            });
+
+            panel.append(button);
+          });
+
+          card.append(panel);
+        }
+      }
+
+      list.append(card);
+    }
+
+    show('project-screen');
+  }
+
   function append(message){
     if(!current)return;
 
@@ -402,6 +599,8 @@ export function installHQWorkUI({onOpen,onClose,onReported}={}){
   role('tickets').addEventListener('click',renderDesk);
   role('back').addEventListener('click',renderDesk);
   role('skills').addEventListener('click',renderSkills);
+  role('projects').addEventListener('click',renderProjects);
+  role('career').addEventListener('click',renderCareer);
   role('close').addEventListener('click',()=>dialog.close());
 
   dialog.addEventListener('close',()=>{

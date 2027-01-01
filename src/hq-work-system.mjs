@@ -12,6 +12,15 @@ import {
   gradeExpandedWorkChecks,executeExpandedWork
 } from './hq-expanded-labs.mjs';
 import {HQ_STAFF} from './hq-staff.mjs';
+import {
+  getCareerTrack,makeCareerPath,isValidCareerPath,
+  getNetworkExperience,getCareerPortfolio,
+  makeCareerPlan,makeCareerReview
+} from './hq-career-system.mjs';
+import {
+  isValidProjectRecords,makeProjectRecord,
+  getHQProjectOverview,evaluateProjectSubmission
+} from './hq-project-system.mjs';
 import {normalizeCareerProgress} from './meeting-system.mjs';
 
 const definitions=[
@@ -664,7 +673,9 @@ export function isValidHQWorkProgress(data){
        profile.nickname.length>80||
        names.has(profile.nickname)||
        !validIds(profile.completed)||
-       (profile.started!==undefined&&!validIds(profile.started))){
+       (profile.started!==undefined&&!validIds(profile.started))||
+       (profile.projects!==undefined&&!isValidProjectRecords(profile.projects))||
+       (profile.careerPath!==undefined&&!isValidCareerPath(profile.careerPath))){
       return false;
     }
 
@@ -697,7 +708,9 @@ export function createHQWorkProgress(storage,nickname){
     return {
       nickname:profile,
       completed:normalizeWorkIds(record?.completed),
-      started:normalizeWorkIds(record?.started)
+      started:normalizeWorkIds(record?.started),
+      ...(record?.projects!==undefined?{projects:record.projects}:{}),
+      ...(record?.careerPath!==undefined?{careerPath:record.careerPath}:{})
     };
   }
 
@@ -721,9 +734,205 @@ export function createHQWorkProgress(storage,nickname){
     return readRecord().started;
   }
 
+  function readProjectData(){
+    const raw=storage.getItem(HQ_WORK_STORAGE_KEY);
+
+    const data=raw===null
+      ?{version:1,profiles:[]}
+      :JSON.parse(raw);
+
+    if(!isValidHQWorkProgress(data)){
+      throw Error('Invalid work progress');
+    }
+
+    return data;
+  }
+
+  function getProjects(){
+    const record=readRecord();
+
+    return getHQProjectOverview(
+      record.projects??[],
+      record.completed,
+      getHQWorkRewarded(storage,profile)
+    );
+  }
+
+  function startProject(id){
+    const created=makeProjectRecord(id);
+
+    if(!created)return {success:false,reason:'invalid-project'};
+
+    try{
+      readHQCareer(storage,profile);
+
+      const data=readProjectData();
+      const record=readRecord(data);
+      const projects=record.projects??[];
+
+      if(projects.some(p=>p.id===id)){
+        return {success:true,reason:'already-started'};
+      }
+
+      record.projects=[...projects,created];
+
+      return save(data,record)
+        ?{success:true,reason:'started'}
+        :{success:false,reason:'storage'};
+    }catch{
+      return {success:false,reason:'storage'};
+    }
+  }
+
+  function submitProject(id,{choice,mapId,npcId}={}){
+    try{
+      const {rewards}=readHQCareer(storage,profile);
+      const data=readProjectData();
+      const record=readRecord(data);
+      const projects=record.projects??[];
+
+      const project=projects.find(p=>p.id===id);
+
+      if(!project)return {success:false,reason:'not-started'};
+
+      const result=evaluateProjectSubmission(project,{
+        choice,mapId,
+        supervisorApproved:Boolean(getHQSupervisor(npcId,mapId)),
+        completed:record.completed,
+        rewarded:rewards
+      });
+
+      if(!result.record)return result;
+
+      record.projects=projects.map(p=>
+        p.id===id?result.record:p
+      );
+
+      if(!save(data,record)){
+        return {success:false,reason:'storage'};
+      }
+
+      const {record:updated,...outcome}=result;
+      return outcome;
+    }catch{
+      return {success:false,reason:'storage'};
+    }
+  }
+
+  function careerEvidence(record,career,rewards){
+    const reported=rewards.filter(id=>record.completed.includes(id));
+
+    return {
+      completed:record.completed,
+      reported,
+      projects:getHQProjectOverview(
+        record.projects??[],record.completed,reported
+      ),
+      network:getNetworkExperience(career,storage)
+    };
+  }
+
+  function getPortfolio(clock={}){
+    try{
+      const {career,rewards}=readHQCareer(storage,profile);
+      const data=readProjectData();
+      const record=readRecord(data);
+
+      return getCareerPortfolio(
+        record.careerPath??makeCareerPath(),
+        careerEvidence(record,career,rewards),
+        career.xp,clock
+      );
+    }catch{
+      return null;
+    }
+  }
+
+  function updateCareerPath(action){
+    try{
+      const {career,rewards}=readHQCareer(storage,profile);
+      const data=readProjectData();
+      const record=readRecord(data);
+
+      const careerPath=structuredClone(
+        record.careerPath??makeCareerPath()
+      );
+
+      const evidence=careerEvidence(record,career,rewards);
+
+      const result=action(careerPath,evidence,career);
+
+      if(!result.success)return result;
+
+      if(!isValidCareerPath(careerPath)){
+        return {success:false,reason:'storage'};
+      }
+
+      record.careerPath=careerPath;
+
+      return save(data,record)
+        ?result
+        :{success:false,reason:'storage'};
+    }catch{
+      return {success:false,reason:'storage'};
+    }
+  }
+
+  function selectCareerTrack(id){
+    if(!getCareerTrack(id)){
+      return {success:false,reason:'invalid-track'};
+    }
+
+    return updateCareerPath(careerPath=>{
+      careerPath.track=id;
+      return {success:true,reason:'selected'};
+    });
+  }
+
+  function assignCareerPlan(type,day){
+    return updateCareerPath((careerPath,evidence)=>{
+      const result=makeCareerPlan(careerPath,type,day,evidence);
+
+      if(result.success)careerPath[type]=result.plan;
+
+      return result;
+    });
+  }
+
+  function recordCareerReview({day,mapId,npcId}={}){
+    return updateCareerPath((careerPath,evidence,career)=>{
+      const track=getCareerTrack(careerPath.track);
+
+      if(track.mapId!==mapId||!getHQSupervisor(npcId,mapId)){
+        return {success:false,reason:'wrong-supervisor'};
+      }
+
+      const portfolio=getCareerPortfolio(
+        careerPath,evidence,career.xp,{day}
+      );
+
+      const result=makeCareerReview(careerPath,portfolio,day);
+
+      if(result.success){
+        careerPath.reviews=[
+          ...careerPath.reviews,result.review
+        ].slice(-20);
+      }
+
+      return result;
+    });
+  }
+
   return Object.freeze({
     getCompleted,
     getStarted,
+    getCareerPortfolio:getPortfolio,
+    selectCareerTrack,
+    assignCareerPlan,
+    recordCareerReview,
+    getProjects,
+    startProject,
+    submitProject,
 
     getOverview(mapId){
       return getHQWorkOverview(mapId,readRecord());

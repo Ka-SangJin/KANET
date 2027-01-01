@@ -25,6 +25,19 @@ import {
 } from './life-system.mjs';
 
 
+import {
+  CITY_EVENTS,CITY_ERRANDS,CITY_WEEKDAYS,
+  CITY_ACTIVITY_LOCATIONS,
+  getCityEventStatus,getCityErrandStatus,
+  getCityActivitySummary,getCityMarketPromotion,
+  isCityStationOpen
+} from './city-activity-system.mjs';
+
+import {getShopPrice} from './life-system.mjs';
+import {
+  STORY_CHOICES,getMainStoryProgress
+} from './main-story.mjs';
+
 function effectText(item){
   const effect=CONDITION_ACTIONS[item.action];
 
@@ -35,6 +48,14 @@ function effectText(item){
 }
 
 const errors={
+  'story-completed':'메인 스토리를 이미 완료했습니다.',
+  'story-locked':'이전 챕터부터 완료해 주세요.',
+  'story-incomplete':'현재 챕터의 업무 목표를 완료해 주세요.',
+  'city-event-completed':'이번 주 행사를 이미 완료했습니다.',
+  'city-event-closed':'행사 운영 시간이 아닙니다.',
+  'city-errand-started':'이미 수락한 의뢰입니다.',
+  'city-errand-inactive':'진행 중인 의뢰가 아닙니다.',
+  'city-trust-required':'담당 NPC와 친밀도를 올려 주세요.',
   'passport-already-claimed':'이미 스탬프를 받은 주간이거나 지난 주간입니다.',
   'passport-incomplete':'이번 주 탐방 활동을 모두 완료해 주세요.',
   'seminar-completed':'이번 주 세미나를 완료했습니다.',
@@ -73,7 +94,7 @@ export function installLifeUI({
   getStation,canOpen,getState,getTime,
   getMoney,onOpen,onStudy,onAction,
   getAvatar=()=>avatars[0],getDepartment=()=>null,
-  getRestaurantSeating=()=>null
+  getRestaurantSeating=()=>null,getAffinity=()=>0
 }){
 
   const dialog=document.createElement('dialog');
@@ -232,6 +253,9 @@ export function installLifeUI({
       feedback=result.success
         ?['cartAdd','cartAddMany'].includes(action)?'장바구니에 담았습니다.'
         :action==='checkout'?'결제가 완료되었습니다.'
+        :result.storyMessage?result.storyMessage
+        :result.cityMessage?result.cityMessage+
+          (result.affinityGained?' · 친밀도 +'+result.affinityGained:'')
         :result.passportAwarded?'도시 탐방 스탬프 획득! '+result.passportAwarded
         :result.xpAwarded?'세미나 완료! +'+result.xpAwarded+' XP'
         :'완료되었습니다.'
@@ -344,8 +368,14 @@ export function installLifeUI({
     const shop=getShoppingShop(station);
     const shopping=getShoppingState(s);
     const cart=shopping.carts[shop];
-    const total=getCartTotal(s,shop);
+    const total=getCartTotal(s,shop,t.day);
     const open=isShopOpen(station,t.hour);
+
+    const promotion=getCityMarketPromotion(s,t.day);
+
+    if(shop==='market'&&promotion){
+      el('p','주말 행사 혜택 · 샌드위치, 샐러드, 주스 15% 할인');
+    }
 
     el('p',
       (shop==='market'?'08:00–23:00':'10:00–20:00')+
@@ -387,7 +417,13 @@ export function installLifeUI({
             ?s.outfits.includes(item.id)
             :s.owned.includes(item.id);
 
-        el('h3',item.name+' · '+money(item.price));
+        const price=getShopPrice(s,item,t.day);
+
+        el('h3',item.name+' · '+money(price));
+
+        if(price<item.price){
+          el('small','행사 할인 · 정상가 '+money(item.price));
+        }
 
         if(!groceries)preview(item);
 
@@ -406,7 +442,7 @@ export function installLifeUI({
 
         if(groceries){
           button(
-            '5개 담기 · '+money(item.price*5),
+            '5개 담기 · '+money(price*5),
             ()=>act('cartAddMany',{id:item.id,qty:5}),
             !open||getStockCount(s,item.id)+count+5>99
           );
@@ -423,7 +459,7 @@ export function installLifeUI({
       const item=getShopProduct(line.id);
 
       el('p',item.name+' x'+line.qty+
-        ' · '+money(item.price*line.qty));
+        ' · '+money(getShopPrice(s,item,t.day)*line.qty));
 
       button('수량 줄이기 (-1)',
         ()=>act('cartRemove',line.id));
@@ -586,6 +622,231 @@ export function installLifeUI({
     }
   }
 
+  function paintMainStory(s,t){
+    const progress=getMainStoryProgress(s);
+
+    const current=progress.current;
+
+    const board=station==='inventory'||station==='plaza-info';
+
+    if(!board&&station!==current?.station&&
+      !(progress.ending&&station==='gallery-career')){
+      return;
+    }
+
+    const details=el('details','');
+
+    details.open=!board;
+
+    const heading=document.createElement('summary');
+
+    heading.textContent='메인 스토리 · '+progress.finished+'/'+progress.total;
+
+    details.append(heading);
+
+    function row(tag,text){
+      const element=document.createElement(tag);
+      element.textContent=text;
+      details.append(element);
+      return element;
+    }
+
+    const bar=document.createElement('progress');
+    bar.max=progress.total;
+    bar.value=progress.finished;
+    bar.style.width='100%';
+
+    details.append(bar);
+
+    if(progress.ending){
+      row('h2',progress.ending.title);
+      row('p',progress.ending.text);
+
+      row('p','메인 스토리 완료 이후에도 모든 업무 및 도시 생활을 계속할 수 있습니다.');
+
+      row('h3','최종 경력 기록');
+      row('p','네트워크 미션 '+progress.evidence.network+'개');
+      row('p','본사 업무 보고 '+progress.evidence.reports+'개');
+      row('p','사내 프로젝트 '+progress.evidence.projects+'개');
+      row('p','게임 내 자격증 '+progress.evidence.certificates+'개');
+      row('p','도시 시민 의뢰 '+progress.evidence.errands+'개');
+      row('p','도시 행사 참여 '+progress.evidence.events+'회');
+    }else if(current){
+      row('h3','현재 챕터: '+current.title);
+      row('p',current.story);
+
+      row('p','진행 장소: '+
+        (CITY_ACTIVITY_LOCATIONS[current.station]??
+          STATION_NAMES[current.station]??current.station));
+
+      for(const requirement of current.requirements){
+        const p=row('p',
+          (requirement.complete?'✓ ':'○ ')+
+          requirement.label+' · '+
+          Math.min(requirement.current,requirement.count)+'/'+
+          requirement.count
+        );
+
+        if(requirement.complete)p.style.color='#65d5ab';
+      }
+
+      if(station===current.station){
+        for(const choice of STORY_CHOICES){
+          const button=row('button',choice.text);
+
+          button.type='button';
+          button.disabled=!current.ready||
+            !isCityStationOpen(station,t.hour);
+
+          button.onclick=()=>act('cityStoryAdvance',{
+            chapter:current.id,choice:choice.id
+          });
+        }
+      }else{
+        row('small','목표 완료 후 지정된 장소를 방문하세요.');
+      }
+    }
+
+    row('h3','챕터 진행 기록');
+
+    for(const chapter of progress.chapters){
+      const label=chapter.status==='completed'?'완료':
+        chapter.status==='active'?'현재':'잠금';
+
+      const item=row('p',label+' · '+chapter.title);
+
+      if(chapter.status==='completed'){
+        item.style.color='#65d5ab';
+
+        row('small','DAY '+chapter.record.day+' · '+
+          STORY_CHOICES.find(c=>c.id===chapter.record.choice).text);
+      }
+    }
+  }
+
+  function paintCityActivities(s,t){
+    const board=station==='inventory'||station==='plaza-info';
+
+    const events=CITY_EVENTS.filter(e=>board||e.station===station);
+
+    const errands=CITY_ERRANDS.filter(e=>
+      board||e.start===station||e.steps.some(step=>step.station===station)
+    );
+
+    if(!events.length&&!errands.length)return;
+
+    const summary=getCityActivitySummary(s);
+
+    const details=el('details','');
+
+    details.open=!board;
+
+    const heading=document.createElement('summary');
+    heading.textContent='도시 행사 및 시민 의뢰';
+    details.append(heading);
+
+    function row(tag,text){
+      const element=document.createElement(tag);
+      element.textContent=text;
+      details.append(element);
+      return element;
+    }
+
+    function action(text,callback,disabled=false){
+      const b=row('button',text);
+      b.type='button';
+      b.disabled=disabled;
+      b.onclick=callback;
+      return b;
+    }
+
+    row('h3','주간 도시 행사');
+    row('p','DAY '+t.day+' · '+CITY_WEEKDAYS[(t.day-1)%7]+'요일');
+
+    for(const event of events){
+      const status=getCityEventStatus(s,event,t);
+
+      row('h3',event.title);
+
+      row('p',
+        CITY_WEEKDAYS[event.weekday]+'요일 · '+
+        event.start+':00 ~ '+event.end+':00 · '+
+        CITY_ACTIVITY_LOCATIONS[event.station]
+      );
+
+      row('p',status.claimed?'이번 주 참여 완료':
+        status.available?'현재 운영 중':'참여 대기');
+
+      if(station===event.station&&status.available){
+        row('p',event.description);
+        row('strong',event.question);
+
+        event.options.forEach((option,choice)=>{
+          action(option,()=>act('cityEvent',{id:event.id,choice}));
+        });
+      }
+
+      if(event.id==='saturday-market'){
+        row('small','행사 참여 당일 지정 상품 15% 할인');
+      }
+    }
+
+    row('h3','시민 의뢰');
+    row('p','진행 중 '+summary.active+'개 · 완료 '+summary.completed+'개');
+
+    for(const definition of errands){
+      const quest=getCityErrandStatus(s,definition.id);
+
+      row('h3',definition.title);
+      row('small',definition.requester);
+
+      if(quest.status==='available'){
+        row('p','수락 장소: '+CITY_ACTIVITY_LOCATIONS[definition.start]);
+
+        const trusted=!definition.trust||
+          getAffinity(definition.mentor)>=definition.trust;
+
+        if(!trusted){
+          row('p','친밀도 '+getAffinity(definition.mentor)+
+            '/'+definition.trust+' 필요');
+        }
+
+        if(station===definition.start){
+          action(
+            '의뢰 수락',
+            ()=>act('cityErrandStart',definition.id),
+            !trusted||!isCityStationOpen(station,t.hour)
+          );
+        }
+      }else if(quest.status==='active'){
+        row('p','진행 '+quest.stage+'/'+quest.total);
+        row('p',quest.current.text);
+        row('p','이동 장소: '+CITY_ACTIVITY_LOCATIONS[quest.current.station]);
+
+        if(station===quest.current.station){
+          action(
+            '현재 업무 진행',
+            ()=>act('cityErrandStep',definition.id),
+            !isCityStationOpen(station,t.hour)
+          );
+        }
+      }else{
+        row('p','의뢰 완료');
+      }
+    }
+
+    row('h3','도시 생활 업적');
+    row('p','누적 행사 '+summary.events+'회 / '+summary.eventKinds+'종');
+
+    for(const item of summary.achievements){
+      const badge=row('p',
+        (item.earned?'획득 · ':'미획득 · ')+item.title
+      );
+
+      badge.style.color=item.earned?'#f3cf81':'#a6b5c0';
+    }
+  }
+
   function paintInventory(s,t){
 
     const bank=getBankState(s);
@@ -638,8 +899,8 @@ export function installLifeUI({
 
     el('h3','장바구니');
 
-    el('p','편의점 · '+money(getCartTotal(s,'market')));
-    el('p','생활용품점 · '+money(getCartTotal(s,'shops')));
+    el('p','편의점 · '+money(getCartTotal(s,'market',t.day)));
+    el('p','생활용품점 · '+money(getCartTotal(s,'shops',t.day)));
 
     el('h3','최근 구매 기록');
 
@@ -1003,6 +1264,9 @@ export function installLifeUI({
         !due||getMoney()<due
       );
     }
+
+    paintMainStory(s,t);
+    paintCityActivities(s,t);
 
     button('닫기',close);
   }
