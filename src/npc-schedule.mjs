@@ -1,3 +1,7 @@
+import {
+  HQ_STAFF_SCHEDULES,HQ_ACTIVITY_LABELS,HQ_CAMPUS_SCHEDULES
+} from './hq-staff.mjs';
+import {RESEARCH_GUIDE_SCHEDULES} from './research-district.mjs';
 const schedules = {
   barista: [
     [0, 'cafe', 'cafe-closed'],
@@ -78,6 +82,9 @@ const schedules = {
 };
 
 export const ACTIVITY_LABELS = Object.freeze({
+  ...HQ_ACTIVITY_LABELS,
+  commuting:'출퇴근 이동 중',
+  'research-guidance':'시설 안내 중',
   'barista-service': '음료 제조 및 주문 접수',
   'cafe-closed': '영업 종료',
   executive: '경영 업무 중',
@@ -108,15 +115,36 @@ export const NPC_SCHEDULES = Object.freeze(
   )
 );
 
+function scheduleFor(id,campusLife=false){
+  if(Object.hasOwn(NPC_SCHEDULES,id))return NPC_SCHEDULES[id];
+
+  if(campusLife&&Object.hasOwn(HQ_CAMPUS_SCHEDULES,id)){
+    return HQ_CAMPUS_SCHEDULES[id];
+  }
+
+  if(Object.hasOwn(RESEARCH_GUIDE_SCHEDULES,id)){
+    return RESEARCH_GUIDE_SCHEDULES[id];
+  }
+  if(Object.hasOwn(HQ_STAFF_SCHEDULES,id))return HQ_STAFF_SCHEDULES[id];
+  return null;
+}
+
+function scheduleIds(includeHQ=false,campusLife=false){
+  return [
+    ...Object.keys(NPC_SCHEDULES),
+    ...(includeHQ?Object.keys(HQ_STAFF_SCHEDULES):[]),
+    ...(campusLife?Object.keys(RESEARCH_GUIDE_SCHEDULES):[])
+  ];
+}
+
 export function normalizeHour(hour) {
   if (!Number.isFinite(hour)) return 0;
   return ((hour % 24) + 24) % 24;
 }
 
-export function getNPCSchedule(id, hour) {
-  if (!Object.hasOwn(NPC_SCHEDULES,id)) return null;
-
-  const entries = NPC_SCHEDULES[id];
+export function getNPCSchedule(id, hour, campusLife=false) {
+  const entries=scheduleFor(id,campusLife);
+  if(!entries)return null;
 
   const time = normalizeHour(hour);
   let current = entries[0];
@@ -133,18 +161,18 @@ export function getNPCSchedule(id, hour) {
   };
 }
 
-export function getScheduledNPCs(mapId, hour) {
-  return Object.keys(NPC_SCHEDULES)
-    .map(id => getNPCSchedule(id, hour))
+export function getScheduledNPCs(mapId, hour, includeHQ=false,campusLife=false) {
+  return scheduleIds(includeHQ,campusLife)
+    .map(id => getNPCSchedule(id, hour,campusLife))
     .filter(entry => entry.mapId === mapId);
 }
 
-export function getScheduleChanges(previousHour, currentHour) {
+export function getScheduleChanges(previousHour, currentHour, includeHQ=false,campusLife=false) {
   const changes = [];
 
-  for (const id of Object.keys(NPC_SCHEDULES)) {
-    const previous = getNPCSchedule(id, previousHour);
-    const current = getNPCSchedule(id, currentHour);
+  for (const id of scheduleIds(includeHQ,campusLife)) {
+    const previous = getNPCSchedule(id, previousHour,campusLife);
+    const current = getNPCSchedule(id, currentHour,campusLife);
 
     if (
       previous.mapId !== current.mapId ||
@@ -162,16 +190,17 @@ export function getScheduleChanges(previousHour, currentHour) {
   return changes;
 }
 
-export function getNextNPCSchedule(id,hour){
+export function getNextNPCSchedule(id,hour,campusLife=false){
   if(!Number.isFinite(hour))return null;
 
-  if(!Object.hasOwn(NPC_SCHEDULES,id))return null;
+  const entries=scheduleFor(id,campusLife);
+  if(!entries)return null;
 
   const time=normalizeHour(hour);
-  const current=getNPCSchedule(id,time);
+  const current=getNPCSchedule(id,time,campusLife);
 
   for(let dayOffset=0;dayOffset<=1;dayOffset++){
-    for(const entry of NPC_SCHEDULES[id]){
+    for(const entry of entries){
       const absolute=entry.hour+24*dayOffset;
 
       if(absolute<=time)continue;

@@ -171,10 +171,10 @@ export function drawHQBuilding(ctx,hour=12){
       r(x,36,184,136,'#8799a5');
       r(x+4,40,176,129,'#c7d0d0');
 
-      for(let floor=0;floor<3;floor++){
-        const y=44+floor*35;
+      for(let floor=0;floor<5;floor++){
+        const y=44+floor*21;
 
-        r(x+5,y,174,27,'#354d60');
+        r(x+5,y,174,17,'#354d60');
 
         for(let col=0;col<6;col++){
           const wx=x+9+col*28;
@@ -182,21 +182,21 @@ export function drawHQBuilding(ctx,hour=12){
           const lit=night&&
             (col+floor*3+(x===8?0:2))%4!==0;
 
-          r(wx,y+2,24,22,
+          r(wx,y+2,24,14,
             lit?'#e9c88c':
             night?'#31465c':'#729daf');
 
           r(wx+2,y+3,20,3,
             lit?'#fff0bf':'#b6d3db');
 
-          r(wx+2,y+7,2,14,
+          r(wx+2,y+7,2,8,
             lit?'#d1ae70':'#9ec2ce');
 
-          r(wx+11,y+2,2,22,'#405967');
+          r(wx+11,y+2,2,14,'#405967');
         }
 
-        r(x+4,y+27,176,4,'#e0e4df');
-        r(x+4,y+31,176,2,'#748894');
+        r(x+4,y+17,176,2,'#e0e4df');
+        r(x+4,y+19,176,2,'#748894');
       }
     }
 

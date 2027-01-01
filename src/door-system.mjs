@@ -1,3 +1,9 @@
+import {HQ_DOORS} from './hq-campus.mjs';
+import {
+  RESEARCH_CITY_DOOR,RESEARCH_RETURN_DOOR,
+  RESEARCH_FACILITY_ENTRANCES,RESEARCH_FACILITY_DOORS,
+  isResearchFacility
+} from './research-district.mjs';
 import {COMMUNITY_DOORS,COMMUNITY_OUTSIDE_DOORS} from './community.mjs';
 import {TOWER_DOORS,TOWER_OUTSIDE_DOOR} from './tower.mjs';
 
@@ -57,8 +63,10 @@ export const DOORS = Object.freeze({
   cafeteria: CAFETERIA_DOORS,
   restroom: RESTROOM_DOORS,
   lobby: LOBBY_DOORS,
+  ...HQ_DOORS,
   outside: Object.freeze([
     ...OUTSIDE_DOORS,
+    RESEARCH_CITY_DOOR,
     CAFE_OUTSIDE_DOOR,
     HOME_OUTSIDE_DOOR,
     ...SHOP_OUTSIDE_DOORS,
@@ -68,6 +76,11 @@ export const DOORS = Object.freeze({
     TOWER_OUTSIDE_DOOR,
     ...COMMUNITY_OUTSIDE_DOORS
   ]),
+  'research-district': Object.freeze([
+    RESEARCH_RETURN_DOOR,
+    ...RESEARCH_FACILITY_ENTRANCES
+  ]),
+  ...RESEARCH_FACILITY_DOORS,
   cafe: CAFE_DOORS,
   home: HOME_DOORS,
   market: SHOP_DOORS.market,
@@ -113,6 +126,36 @@ function resolveExteriorDoor(door){
     ...door,
     ...geometry
   });
+}
+
+// Quick travel works for both default and private exterior artwork.
+export function getExteriorWarpSpawn(destination,blocked){
+  if(typeof blocked!=='function')return null;
+
+  const exteriorMap=isResearchFacility(destination)
+    ?'research-district':'outside';
+
+  const door=getDoors(exteriorMap).find(
+    item=>item.destination===destination
+  );
+
+  if(!door)return null;
+
+  for(const dy of [28,24,20,16,12,8,36,4,0]){
+    for(const dx of [0,-8,8,-16,16,-24,24]){
+      const player={
+        x:Math.round(door.interactionX-16+dx),
+        y:Math.round(door.interactionY+dy-44),
+        direction:'up'
+      };
+
+      if(isNearDoor(player,door)&&!blocked(player.x,player.y)){
+        return player;
+      }
+    }
+  }
+
+  return null;
 }
 
 export function getExteriorReturnSpawn(

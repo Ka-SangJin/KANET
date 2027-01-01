@@ -105,7 +105,7 @@ export function installWarpUI({
       </header>
       <div id="warp-list"></div>
       <div class="warp-footer">
-        직접 방문한 장소가 자동으로 해금됩니다.
+        방문한 장소가 자동으로 해금됩니다. 외부 건물은 정문 앞으로 이동합니다.
       </div>
     </div>
   `;
@@ -131,7 +131,7 @@ export function installWarpUI({
       const status=document.createElement('small');
       status.textContent=map.current
         ?'현재 위치'
-        :map.unlocked?'이동 가능':'미방문 · 잠김';
+        :map.unlocked?(map.exterior?'건물 정문으로 이동':'이동 가능'):'미방문 · 잠김';
 
       item.append(name,status);
       item.disabled=map.current||!map.unlocked;

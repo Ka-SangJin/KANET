@@ -1,3 +1,7 @@
+import {HQ_MAP_IDS,HQ_MAP_INFO} from './hq-campus.mjs';
+import {
+  RESEARCH_FACILITY_MAP_IDS,RESEARCH_FACILITY_NAMES
+} from './research-district.mjs';
 export const MAP_VERSION = 1;
 
 export const DEFAULT_MAP_ID = 'office';
@@ -11,8 +15,17 @@ export const MAP_IDS = Object.freeze({
   CAFETERIA: 'cafeteria',
   RESTROOM: 'restroom',
   LOBBY: 'lobby',
+  HQ_ELEVATOR: 'hq-elevator',
+  HQ_CLOUD: 'hq-cloud',
+  HQ_DEVELOPMENT: 'hq-development',
+  HQ_DATA: 'hq-data',
+  HQ_SECURITY: 'hq-security',
   CEO_OFFICE: 'ceo-office',
   OUTSIDE: 'outside',
+  RESEARCH_DISTRICT: 'research-district',
+  RESEARCH_CENTER: 'research-center',
+  EDUCATION_CENTER: 'education-center',
+  TECH_LIBRARY: 'tech-library',
   CAFE: 'cafe',
   HOME: 'home',
   MARKET: 'market',
@@ -100,7 +113,7 @@ export const MAPS = Object.freeze({
     'lobby',
     '회사 로비',
     'COMPANY LOBBY',
-    ['hallway', 'outside']
+    ['hallway', 'outside','hq-elevator']
   ),
 
   'ceo-office': defineMap(
@@ -110,12 +123,31 @@ export const MAPS = Object.freeze({
     ['hallway']
   ),
 
+  ...Object.fromEntries(HQ_MAP_IDS.map(id=>[
+    id,defineMap(id,HQ_MAP_INFO[id].name,
+      HQ_MAP_INFO[id].englishName,HQ_MAP_INFO[id].connections)
+  ])),
+
   outside: defineMap(
     'outside',
     '회사 외부',
     'OUTSIDE',
-    ['lobby','cafe','home','market','shops','restaurant','finance','hotel','tower-lobby','plaza','gallery']
+    ['lobby','cafe','home','market','shops','restaurant','finance','hotel','tower-lobby','plaza','gallery','research-district']
   ),
+
+  'research-district': defineMap(
+    'research-district','연구·교육 지구','RESEARCH DISTRICT',
+    ['outside',...RESEARCH_FACILITY_MAP_IDS]
+  ),
+
+  ...Object.fromEntries(RESEARCH_FACILITY_MAP_IDS.map(id=>[
+    id,defineMap(
+      id,
+      RESEARCH_FACILITY_NAMES[id],
+      id.toUpperCase().replaceAll('-',' '),
+      ['research-district']
+    )
+  ])),
 
   cafe: defineMap(
     'cafe',

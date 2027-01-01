@@ -1,10 +1,16 @@
 import {
+  HQ_ACTIVITY_DIALOGUES,HQ_STAFF_TIPS,
+  HQ_STAFF_CASUAL,HQ_STAFF_DAILY,HQ_STAFF_TRUSTED,
+  HQ_SCHEDULE_PLACES
+} from './hq-staff.mjs';
+import {
   getNPCSchedule,
   getNextNPCSchedule,
   formatScheduleTime
 } from './npc-schedule.mjs';
 
 const activityDialogues = {
+  ...HQ_ACTIVITY_DIALOGUES,
   'barista-service': [
     '어서 오세요! 어떤 음료를 드릴까요?',
     '커피와 디저트 메뉴를 준비해 두었습니다.'
@@ -96,6 +102,7 @@ const activityDialogues = {
 };
 
 const technicalTips = {
+  ...HQ_STAFF_TIPS,
   ceo: [
     '좋은 엔지니어는 명령어보다 문제의 원리를 먼저 이해합니다.',
     '안정적인 네트워크를 위해서는 장애 예방과 복구 계획이 중요합니다.',
@@ -207,6 +214,7 @@ export function createContextualDialogue({
 }
 
 const casualDialogues = Object.freeze({
+  ...HQ_STAFF_CASUAL,
   barista: [
     '근처 KANET 직원분들이 자주 찾아오세요.',
     '바쁜 하루에도 커피 한잔의 여유를 가져 보세요.'
@@ -269,7 +277,8 @@ export function getDialogueChoices(npc) {
   ) {
     choices.push({
       id: 'advice',
-      label: '네트워크 조언 구하기'
+      label: Object.hasOwn(HQ_STAFF_TIPS,npc.id)
+        ?'실무 조언 구하기':'네트워크 조언 구하기'
     });
   }
 
@@ -358,6 +367,7 @@ export function resolveDialogueChoice({
 }
 
 const dailyTopics=Object.freeze({
+  ...HQ_STAFF_DAILY,
   barista:[
     '오늘은 원두의 향을 비교해 봤어요.',
     '단골 손님의 취향을 기억하면 주문 준비가 편해져요.',
@@ -409,6 +419,7 @@ const dailyTopics=Object.freeze({
 });
 
 const trustedTopics=Object.freeze({
+  ...HQ_STAFF_TRUSTED,
   barista:'다음에 시간이 되면 커피 취향에 대해서도 이야기해요.',
   ceo:'앞으로 어떤 엔지니어가 되고 싶은지 궁금하군요.',
   infra_engineer:'복잡한 장애라도 함께 원인부터 분석해 봅시다.',
@@ -451,6 +462,7 @@ const extraTips=Object.freeze({
 });
 
 const schedulePlaces=Object.freeze({
+  ...HQ_SCHEDULE_PLACES,
   cafe:'카페',
   'ceo-office':'대표이사실',
   'server-room':'서버실',
@@ -477,13 +489,13 @@ export function getNPCScheduleDialogue(npc,hour){
 
   if(!Number.isFinite(hour))return null;
 
-  const current=getNPCSchedule(npc.id,hour);
+  const current=getNPCSchedule(npc.id,hour,npc.campusSchedule===true);
 
   if(!current||current.activity!==npc.activity)return null;
 
   if(npc.mapId&&npc.mapId!==current.mapId)return null;
 
-  const next=getNextNPCSchedule(npc.id,hour);
+  const next=getNextNPCSchedule(npc.id,hour,npc.campusSchedule===true);
 
   if(!next)return null;
 

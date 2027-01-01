@@ -1,3 +1,65 @@
+import {HQ_ELEVATOR_ID,getHQLiftFloor} from './hq-campus.mjs';
+import {installHQLiftUI} from './hq-lift-ui.mjs';
+import {getQuickTravelTarget,isExteriorWarpDestination} from './warp-system.mjs';
+import {getExteriorWarpSpawn} from './door-system.mjs';
+
+const hqLiftUI=installHQLiftUI({
+  onOpen(){
+    keys.clear();
+    player.moving=false;
+    player.walkFrame=0;
+  },
+  onClose(){keys.clear();},
+  onTravel(destination){
+    if(!startMapTravel(destination,enterHallwayMap)){
+      showDoorNotice('지금은 층 이동이 불가능합니다.');
+    }
+  }
+});
+import {findNearbyHQWork,getHQWorkstationAt,getHQSupervisor} from './hq-work-system.mjs';
+import {installHQWorkUI} from './hq-work-ui.mjs';
+let hqPendingPromotion=null;
+
+const hqWorkUI=installHQWorkUI({
+  onOpen(){
+    keys.clear();player.moving=false;player.walkFrame=0;
+  },
+
+  onReported(){
+    const oldRank=getRank(career.xp);
+
+    loadCareer();
+
+    const newRank=getRank(career.xp);
+
+    if(newRank.xp>oldRank.xp){
+      hqPendingPromotion={
+        oldRank:hqPendingPromotion?.oldRank??oldRank,
+        newRank
+      };
+    }
+
+    drawHUD();
+  },
+
+  onClose(){
+    keys.clear();
+
+    if(hqPendingPromotion){
+      const {oldRank,newRank}=hqPendingPromotion;
+      hqPendingPromotion=null;
+      showPromotion(oldRank,newRank);
+    }
+  }
+});
+import {HQ_MAP_IDS,isHQMap,getHQMapSize,getHQMovementRoom,getHQCamera,getHQSpawn,getHQTravelSpawn,checkHQCollision,drawHQCampus} from './hq-campus.mjs';
+import {
+  RESEARCH_MAP_ID,RESEARCH_SPAWN,
+  checkResearchCollision,getResearchTravelSpawn,drawResearchDistrict,
+  RESEARCH_FACILITY_MAP_IDS,RESEARCH_FACILITY_SPAWN,
+  isResearchFacility,checkResearchFacilityCollision,
+  getResearchStudyStation,drawResearchFacility
+} from './research-district.mjs';
 
 import {
   readOfficeSnapshot,
@@ -146,6 +208,8 @@ import {
 } from './office-expansion.mjs';
 
 function getWorldCamera() {
+  const id=officeMapManager.getCurrentMapId();
+  if(isHQMap(id))return getHQCamera(id,player);
   return chooseWorldCamera({
     player,
     isHomeMap,
@@ -158,6 +222,8 @@ function getWorldCamera() {
 }
 
 function getMovementRoom() {
+  const room=getHQMovementRoom(officeMapManager.getCurrentMapId());
+  if(room)return room;
   return chooseMovementRoom(
     isHomeMap,isOutsideOfficeMap,
     HOME_ROOM,OFFICE_ROOM
@@ -207,27 +273,43 @@ function canOpenWarp() {
 }
 
 function requestWarp(destination) {
-  if(!canOpenWarp() ||
-     !warpStore.canWarp(
-       officeMapManager,destination
-     )) return false;
+  if(!canOpenWarp()||
+    !warpStore.canWarp(officeMapManager,destination))return false;
+
+  const target=getQuickTravelTarget(destination);
+  const exterior=isExteriorWarpDestination(destination);
+
+  const exteriorCollision=target==='research-district'
+    ?(x,y)=>checkResearchCollision(x,y)||
+      roomNPCStore.collides('research-district',x,y)
+    :checkOutsideCollision;
+
+  if(exterior&&!getExteriorWarpSpawn(destination,exteriorCollision)){
+    showDoorNotice('건물 정문에 안전한 이동 위치가 없습니다.');
+    return false;
+  }
 
   return startMapTravel(
-    destination,
+    target,
     ()=>{
       serverSignalCache.invalidate();
 
-      const spawn=findWarpSpawn(
-        getCurrentMapSafeSpawn(),
-        checkCollision,
-        destination==='outside'?CITY_WIDTH:destination==='office'?OFFICE_WIDTH:destination==='home'?HOME_WIDTH:640,
-        destination==='outside'?CITY_HEIGHT:destination==='office'?OFFICE_HEIGHT:destination==='home'?HOME_HEIGHT:360
-      );
+      const spawn=exterior
+        ?getExteriorWarpSpawn(destination,exteriorCollision)
+        :findWarpSpawn(
+          getCurrentMapSafeSpawn(),
+          checkCollision,
+          (target==='outside'||target===RESEARCH_MAP_ID)
+            ?CITY_WIDTH:target==='office'?OFFICE_WIDTH
+            :target==='home'?HOME_WIDTH:(getHQMapSize(target)?.width??640),
+          (target==='outside'||target===RESEARCH_MAP_ID)
+            ?CITY_HEIGHT:target==='office'?OFFICE_HEIGHT
+            :target==='home'?HOME_HEIGHT:(getHQMapSize(target)?.height??360)
+        );
 
-      if(!spawn) return false;
+      if(!spawn)return false;
 
       Object.assign(player,spawn);
-
       player.moving=false;
       player.walkFrame=0;
       player.walkTime=0;
@@ -237,7 +319,7 @@ function requestWarp(destination) {
 
       return true;
     },
-    true
+    true,destination
   );
 }
 
@@ -249,6 +331,12 @@ import {installAcademy} from './academy-ui.mjs';
 import {findAcademyDesk} from './office-expansion.mjs';
 
 function nearbyAcademyDesk(){
+  const mapId=officeMapManager.getCurrentMapId();
+
+  if(isResearchFacility(mapId)){
+    return getResearchStudyStation(mapId,player);
+  }
+
   return findAcademyDesk(
     officeMapManager.getCurrentMapId(),
     player
@@ -269,6 +357,9 @@ const academyUI=installAcademy({
   canOpen:()=>canOpenWarp()&&
     !warpUI.isOpen()&&(
       !isOutsideOfficeMap()||
+      Boolean(getResearchStudyStation(
+        officeMapManager.getCurrentMapId(),player
+      ))||
       getLifeStation(
         officeMapManager.getCurrentMapId(),player
       )==='study'
@@ -412,7 +503,7 @@ import {
   drawRoomNPC
 } from './room-npcs.mjs';
 
-const roomNPCStore = createRoomNPCStore();
+const roomNPCStore = createRoomNPCStore({includeHQ:true,campusLife:true});
 
 import {
   LOBBY_SPAWN,
@@ -573,6 +664,9 @@ import {
 
 const officeMapManager = createMapManager({
   availableMaps: [
+    ...HQ_MAP_IDS,
+    RESEARCH_MAP_ID,
+    ...RESEARCH_FACILITY_MAP_IDS,
     ...TOWER_MAP_IDS,
     ...COMMUNITY_MAPS,
     'office',
@@ -895,6 +989,15 @@ function render() {
     );
   }
 
+  if(isResearchFacility(officeMapManager.getCurrentMapId())){
+    drawResearchFacility(
+      ctx,officeMapManager.getCurrentMapId(),
+      player,drawRoomCharacters,
+      ()=>drawRoomCharacters(true)
+    );
+    return;
+  }
+
   if(isCommunityMap(officeMapManager.getCurrentMapId())){
     drawCommunity(
       ctx,officeMapManager.getCurrentMapId(),
@@ -980,6 +1083,31 @@ function render() {
                           character,drawPlayer
                         )
                       : drawHallway;
+
+    if(isHQMap(officeMapManager.getCurrentMapId())){
+      const id=officeMapManager.getCurrentMapId();
+      const camera=getHQCamera(id,player);
+      ctx.save();
+      try{
+        ctx.translate(-camera.x,-camera.y);
+        drawHQCampus(ctx,id,player,drawRoomCharacters,
+          getHQLiftFloor(officeMapManager.getPreviousMapId()),
+          ()=>drawRoomCharacters(true));
+      }finally{ctx.restore();}
+      return;
+    }
+
+    if(isResearchDistrict()){
+      const camera=getCityCamera(player);
+      ctx.save();
+      try{
+        ctx.translate(-camera.x,-camera.y);
+        drawResearchDistrict(ctx,player,drawRoomCharacters,
+          gameTime.hour+gameTime.minute/60,camera,
+          ()=>drawRoomCharacters(true));
+      }finally{ctx.restore();}
+      return;
+    }
 
     if (isOutdoorMap()) {
       const camera = getCityCamera(player);
@@ -1337,6 +1465,16 @@ function checkMovementCollision(x,y) {
 
 
 function checkCollision(x,y) {
+  const mapId=officeMapManager.getCurrentMapId();
+  if(isHQMap(mapId))return checkHQCollision(mapId,x,y)||
+    roomNPCStore.collides(mapId,x,y);
+  if(isResearchDistrict())return checkResearchCollision(x,y)||
+    roomNPCStore.collides(RESEARCH_MAP_ID,x,y);
+
+  if(isResearchFacility(mapId)){
+    return checkResearchFacilityCollision(mapId,x,y)||
+      roomNPCStore.collides(mapId,x,y);
+  }
 
   if(isCommunityMap(officeMapManager.getCurrentMapId())){
     return checkCommunityCollision(
@@ -1424,6 +1562,14 @@ function checkCollision(x,y) {
 }
 
 function updatePlayer(dt, impactDt = dt) {
+  if(hqLiftUI.isOpen()){
+    keys.clear();player.moving=false;player.walkFrame=0;
+    return;
+  }
+  if(hqWorkUI.isOpen()){
+    keys.clear();player.moving=false;player.walkFrame=0;
+    return;
+  }
 
   restaurantSession.sync(
     titleScreen.hidden
@@ -1466,7 +1612,7 @@ function updatePlayer(dt, impactDt = dt) {
 
   resolvePlayerCollision();
 
-  if (isOutdoorMap()) {
+  if (officeMapManager.getCurrentMapId()==='outside') {
     const vehicles = getSignalControlledVehicles(
       getLiveTrafficTime()
     );
@@ -2595,6 +2741,8 @@ function formatEconomyMoney(amount) {
 }
 
 function canOpenEconomy() {
+  if(hqLiftUI.isOpen())return false;
+  if(hqWorkUI.isOpen())return false;
   if(homeSleepUI.isOpen()||lifeUI.isOpen()) return false;
   return (
     titleScreen.hidden &&
@@ -3925,6 +4073,15 @@ function buyCafeMenuItem(id) {
 function showDialogueChoices() {
   const choices = [...getDialogueChoices(currentNPC)];
 
+  if(currentNPC?.id?.startsWith('hq-')&&getHQSupervisor(
+    currentNPC.id,officeMapManager.getCurrentMapId()
+  )){
+    choices.unshift({
+      id:'hq-work-orders',
+      label:'업무 배정 및 보고'
+    });
+  }
+
   if (
     currentNPC?.id === 'barista' &&
     officeMapManager.getCurrentMapId() === 'cafe'
@@ -4194,6 +4351,21 @@ function showExecutiveOffers() {
 
 function selectDialogueChoice(choice) {
   if (!isTalking || !dialogueChoiceOpen || !currentNPC) {
+    return;
+  }
+
+  if(choice==='hq-work-orders'){
+    const npc=currentNPC;
+    const mapId=officeMapManager.getCurrentMapId();
+
+    if(!getHQSupervisor(npc.id,mapId))return;
+
+    endDialogue();
+
+    hqWorkUI.openSupervisor(
+      npc,mapId,playerProfile.nickname
+    );
+
     return;
   }
 
@@ -5602,6 +5774,13 @@ function loadOffice() {
 }
 
 function getCurrentMapSafeSpawn() {
+  const hqSpawn=getHQSpawn(officeMapManager.getCurrentMapId());
+  if(hqSpawn)return hqSpawn;
+  if(isResearchDistrict())return {...RESEARCH_SPAWN};
+
+  if(['research-center','education-center','tech-library'].includes(
+    officeMapManager.getCurrentMapId()
+  ))return {...RESEARCH_FACILITY_SPAWN};
   if(isCommunityMap(officeMapManager.getCurrentMapId()))
     return {...COMMUNITY_SPAWN};
 
@@ -5967,6 +6146,8 @@ function resetGameProgress() {
 let doorNoticeTimer = null;
 
 function getDoorInteractionState() {
+  if(hqLiftUI.isOpen())return {isTalking:true};
+  if(hqWorkUI.isOpen())return {isTalking:true};
   if(homeSleepUI.isOpen()||lifeUI.isOpen()) return {isTalking:true};
   if(warpUI.isOpen()||networkManual.isOpen()||academyUI.isOpen()) {
     return {isTalking:true};
@@ -5987,7 +6168,17 @@ function getDoorInteractionState() {
   };
 }
 
+function canOpenHQLift(){
+  return officeMapManager.getCurrentMapId()===HQ_ELEVATOR_ID&&
+    Boolean(playerProfile)&&canOpenEconomy()&&
+    minigamePanel.hidden&&
+    canInteractWithDoor(getDoorInteractionState());
+}
+
 function getNearbyOfficeDoor() {
+  if(officeMapManager.getCurrentMapId()===HQ_ELEVATOR_ID){
+    return null;
+  }
   if (
     !canInteractWithDoor(
       getDoorInteractionState()
@@ -6001,6 +6192,37 @@ function getNearbyOfficeDoor() {
     officeMapManager.getCurrentMapId()
   );
 }
+
+function getNearbyHQWorkStation(){
+  if(!playerProfile||!canOpenEconomy()||!minigamePanel.hidden||
+    !canInteractWithDoor(getDoorInteractionState()))return null;
+  return findNearbyHQWork(officeMapManager.getCurrentMapId(),player);
+}
+
+canvas.addEventListener('click',event=>{
+  const station=getNearbyHQWorkStation();
+  if(!station)return;
+
+  const bounds=canvas.getBoundingClientRect();
+  if(bounds.width<=0||bounds.height<=0)return;
+
+  const camera=getWorldCamera();
+
+  const x=camera.x+
+    (event.clientX-bounds.left)*WORLD_WIDTH/bounds.width;
+
+  const y=camera.y+
+    (event.clientY-bounds.top)*WORLD_HEIGHT/bounds.height;
+
+  const selected=getHQWorkstationAt(
+    officeMapManager.getCurrentMapId(),x,y
+  );
+
+  if(selected?.id!==station.id)return;
+
+  event.preventDefault();
+  hqWorkUI.open(station,playerProfile.nickname);
+});
 
 function getNearbyActivityStation() {
   if (
@@ -6054,9 +6276,33 @@ function updateDoorInteraction() {
     return false;
   }
 
+  if(officeMapManager.getCurrentMapId()===HQ_ELEVATOR_ID){
+    if(canOpenHQLift()){
+      return renderActivityPrompt(
+        panel,label,{label:'엘리베이터 층 선택'}
+      );
+    }
+
+    panel.hidden=true;
+    return false;
+  }
+
   const door = getNearbyOfficeDoor();
 
   if (!door) {
+    if(['research-center','education-center','tech-library'].includes(
+      officeMapManager.getCurrentMapId()
+    )&&canInteractWithDoor(getDoorInteractionState())){
+      const study=getResearchStudyStation(
+        officeMapManager.getCurrentMapId(),player
+      );
+
+      if(study)return renderActivityPrompt(panel,label,study);
+    }
+
+    const work=getNearbyHQWorkStation();
+    if(work)return renderActivityPrompt(panel,label,work);
+
     const towerStation=nearbyTowerStation();
 
     if(towerStation){
@@ -6166,6 +6412,8 @@ function showDoorNotice(message) {
 }
 
 function handleDoorInteraction(event) {
+  if(hqLiftUI.isOpen())return;
+  if(hqWorkUI.isOpen())return;
   if (serverDevicePanel.isOpen()) {
     return;
   }
@@ -6199,9 +6447,39 @@ function handleDoorInteraction(event) {
 
   if (isTalking) return;
 
+  if(officeMapManager.getCurrentMapId()===HQ_ELEVATOR_ID){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if(!event.repeat&&canOpenHQLift()){
+      hqLiftUI.open(
+        getHQLiftFloor(officeMapManager.getPreviousMapId())
+      );
+    }
+
+    return;
+  }
+
   const door = getNearbyOfficeDoor();
 
   if (!door) {
+    if(['research-center','education-center','tech-library'].includes(
+      officeMapManager.getCurrentMapId()
+    )&&!event.repeat&&
+      canInteractWithDoor(getDoorInteractionState())&&
+      nearbyAcademyDesk()&&academyUI.open()){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+
+    const work=getNearbyHQWorkStation();
+    if(work){
+      event.preventDefault();event.stopImmediatePropagation();
+      if(!event.repeat)hqWorkUI.open(work,playerProfile.nickname);
+      return;
+    }
+
     if(isTowerMap(officeMapManager.getCurrentMapId())){
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -6417,7 +6695,7 @@ function stopPlayerForTransition() {
 // 실제 공간의 렌더링과 진입 위치는
 // STEP 44-5에서 연결한다.
 
-function startMapTravel(destination, placePlayer, warp=false) {
+function startMapTravel(destination, placePlayer, warp=false, warpSelection=destination) {
   if(
     destination==='hotel-room'&&
     !hasHotelBooking(lifeStore.serialize(),gameTime)
@@ -6434,11 +6712,16 @@ function startMapTravel(destination, placePlayer, warp=false) {
     return false;
   }
 
-  if(warp&&!warpStore.canWarp(
-    officeMapManager,destination
-  )) return false;
+  if(warp&&(
+    !warpStore.canWarp(officeMapManager,warpSelection)||
+    getQuickTravelTarget(warpSelection)!==destination
+  ))return false;
 
-  const accepted=warp
+  const sameExterior=warp&&
+    officeMapManager.getCurrentMapId()===destination&&
+    isExteriorWarpDestination(warpSelection);
+
+  const accepted=sameExterior?true:warp
     ?officeMapManager.beginWarp(destination)
     :officeMapManager.beginTransition(destination);
 
@@ -6460,7 +6743,7 @@ function startMapTravel(destination, placePlayer, warp=false) {
     target: destination,
 
     switchMap(target) {
-      if (!officeMapManager.finishTransition()) {
+      if (!sameExterior&&!officeMapManager.finishTransition()) {
         return false;
       }
 
@@ -6584,7 +6867,12 @@ function enterHallwayMap(destination, previousMap) {
     ?getExteriorReturnSpawn(previousMap,checkOutsideCollision)
     :null;
 
-  if(exteriorReturn){
+  const hqTravel=getHQTravelSpawn(destination,previousMap);
+  if(hqTravel){
+    spawn=hqTravel;
+  }else if(getResearchTravelSpawn(destination,previousMap)){
+    spawn=getResearchTravelSpawn(destination,previousMap);
+  }else if(exteriorReturn){
     spawn=exteriorReturn;
 
   }else if(isCommunityMap(destination)){
@@ -6940,8 +7228,12 @@ function isCafeMap() {
   return officeMapManager.getCurrentMapId() === 'cafe';
 }
 
+function isResearchDistrict(){
+  return officeMapManager.getCurrentMapId()===RESEARCH_MAP_ID;
+}
+
 function isOutdoorMap() {
-  return officeMapManager.getCurrentMapId() === 'outside';
+  return isResearchDistrict()||officeMapManager.getCurrentMapId()==='outside';
 }
 
 function isCEOOfficeMap() {

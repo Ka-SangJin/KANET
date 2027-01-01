@@ -1,3 +1,4 @@
+import {HQ_LOBBY_DOOR,drawHQLobbyLift} from './hq-campus.mjs';
 import {
   drawCompanyFloor,
   drawCompanyFurniture
@@ -33,7 +34,8 @@ export const LOBBY_DOORS = Object.freeze([
     interactionX: 320,
     interactionY: 330,
     range: 42
-  })
+  }),
+  HQ_LOBBY_DOOR
 ]);
 
 export const LOBBY_FURNITURE = Object.freeze([
@@ -289,6 +291,8 @@ export function drawLobby(ctx, player, drawPlayer) {
       rect(x - 3, 34, 6, 20, '#a5bbc6');
       rect(x - 2, 36, 4, 16, '#f2f4df');
     }
+
+    drawHQLobbyLift(ctx);
 
     // Visitor waiting area
     shadow(396, 295, 184, 9);

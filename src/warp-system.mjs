@@ -1,4 +1,19 @@
 import { isValidMap } from './map-manager.mjs';
+import {isResearchFacility} from './research-district.mjs';
+
+export const EXTERIOR_WARP_DESTINATIONS=Object.freeze([
+  'cafe','home','market','shops','restaurant',
+  'finance','hotel','tower-lobby','plaza','gallery'
+]);
+
+export function isExteriorWarpDestination(id){
+  return EXTERIOR_WARP_DESTINATIONS.includes(id)||isResearchFacility(id);
+}
+
+export function getQuickTravelTarget(id){
+  if(isResearchFacility(id))return 'research-district';
+  return isExteriorWarpDestination(id)?'outside':id;
+}
 
 export function createWarpStore() {
   const visited=new Set(['office']);
@@ -42,15 +57,19 @@ export function createWarpStore() {
 
       return manager.getAvailableMaps().map(map=>({
         ...map,
-        current:map.id===current,
-        unlocked:visited.has(map.id)
+        exterior:isExteriorWarpDestination(map.id),
+        current:map.id===current&&!isExteriorWarpDestination(map.id),
+        unlocked:visited.has(map.id)&&
+          manager.isAvailable(getQuickTravelTarget(map.id))
       }));
     },
 
     canWarp(manager,id) {
       return visited.has(id) &&
         manager.isAvailable(id) &&
-        manager.getCurrentMapId()!==id &&
+        manager.isAvailable(getQuickTravelTarget(id)) &&
+        (isExteriorWarpDestination(id)||
+          manager.getCurrentMapId()!==id) &&
         !manager.isTransitioning();
     }
   });

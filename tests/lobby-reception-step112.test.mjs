@@ -1,3 +1,5 @@
+import {HQ_ELEVATOR_ID as elevatorMapId} from '../src/hq-campus.mjs';
+import {findNearbyHQWork as findLobbyHQWork} from '../src/hq-work-system.mjs';
 import {getNPCDisplayName} from '../src/office-npc-interaction.mjs';
 import * as towerRegression302 from '../src/tower.mjs';
 import * as communityRegression302 from '../src/community.mjs';
@@ -107,6 +109,10 @@ function interactionFixture() {
   const interactionUI={hidden:true,style:{}};
   const context=vm.createContext({
     roomNPCStore:store,
+    HQ_ELEVATOR_ID:elevatorMapId,
+    hqLiftUI:{isOpen:()=>false,open:()=>assert.fail("Unexpected elevator UI")},
+    hqWorkUI:{isOpen:()=>false,open:()=>assert.fail("Unexpected work UI")},
+    getNearbyHQWorkStation:()=>findLobbyHQWork("lobby",visitor),
     officeMapManager:{getCurrentMapId:()=> 'lobby'},
     player:{...visitor},
     nearbyNPC:null, nearbyComputer:null, interactionUI,
@@ -150,4 +156,14 @@ test('Actual E-key handler opens receptionist conversation from visitor side', (
   const {context,called}=interactionFixture();
   vm.runInContext('handleDoorInteraction(event)',context);
   assert.deepEqual(called,['receptionist']);
+});
+
+test('Open elevator UI blocks receptionist interaction',()=>{
+  const {context,called}=interactionFixture();
+
+  context.hqLiftUI={isOpen:()=>true};
+
+  vm.runInContext('handleDoorInteraction(event)',context);
+
+  assert.deepEqual(called,[]);
 });

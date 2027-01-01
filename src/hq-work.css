@@ -1,0 +1,307 @@
+
+.hq-work-dialog{
+  box-sizing:border-box;
+  width:min(760px,94vw);
+  max-height:90vh;
+  max-height:90dvh;
+  overflow:auto;
+  color:#dce7ec;
+  background:#15232e;
+  border:1px solid #537083;
+  border-radius:12px;
+  padding:20px;
+  font:14px system-ui,sans-serif;
+}
+
+.hq-work-dialog::backdrop{
+  background:#071018b8;
+}
+
+.hq-work-dialog header,
+.hq-work-dialog form,
+.hq-work-dialog footer{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+
+.hq-work-dialog header{
+  justify-content:space-between;
+}
+
+.hq-work-dialog h2{
+  margin:5px 0;
+  font-size:18px;
+}
+
+.hq-work-dialog small{
+  color:#86bac9;
+}
+
+.hq-work-dialog p{
+  line-height:1.6;
+  color:#bacbd6;
+}
+
+.hq-work-dialog pre{
+  height:240px;
+  overflow:auto;
+  padding:12px;
+  background:#0b151b;
+  border:1px solid #354b57;
+  border-radius:6px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font:13px/1.6 monospace;
+  color:#96d5b9;
+}
+
+.hq-work-dialog input{
+  flex:1;
+  min-width:80px;
+  padding:10px;
+  background:#0b151b;
+  color:#e5f2f7;
+  border:1px solid #547184;
+  border-radius:5px;
+  font:16px monospace;
+}
+
+.hq-work-dialog button{
+  padding:9px 13px;
+  background:#2f4b5e;
+  color:#e1edf1;
+  border:1px solid #668192;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+.hq-work-dialog footer{
+  margin-top:12px;
+}
+
+.hq-work-dialog [data-role="grade"]{
+  background:#376d59;
+}
+
+.hq-work-dialog [data-role="result"]{
+  white-space:pre-line;
+  line-height:1.7;
+  margin-top:10px;
+}
+
+@media(max-height:540px){
+  .hq-work-dialog pre{height:110px}
+  .hq-work-dialog{padding:12px}
+}
+
+
+/* STEP 466-475 */
+.hq-desktop{
+  width:min(900px,95vw);
+  background:#17222b;
+  border-color:#56717f;
+}
+
+.hq-desktop [hidden]{
+  display:none!important;
+}
+
+.hq-desktop-header{
+  padding-bottom:14px;
+  border-bottom:1px solid #3b4d59;
+}
+
+.hq-app-bar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:14px 0;
+}
+
+.hq-app-bar span{
+  margin-left:auto;
+  color:#a8c0cd;
+  overflow-wrap:anywhere;
+}
+
+.hq-app-bar button[aria-pressed="true"]{
+  background:#326a72;
+  border-color:#82b6b7;
+}
+
+.hq-dashboard{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.hq-stat{
+  background:#23333e;
+  border:1px solid #415663;
+  padding:12px;
+  border-radius:7px;
+}
+
+.hq-stat strong{
+  display:block;
+  font-size:24px;
+  margin-top:5px;
+}
+
+.hq-ticket-list{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+
+.hq-ticket,.hq-skill-card{
+  padding:14px;
+  background:#202f39;
+  border:1px solid #445c69;
+  border-radius:8px;
+}
+
+.hq-current-station{
+  border-color:#78bdb0;
+}
+
+.hq-ticket-meta{
+  display:flex;
+  justify-content:space-between;
+  gap:6px;
+  font-size:12px;
+  color:#a6b7c4;
+}
+
+.hq-status{
+  padding:3px 8px;
+  border-radius:4px;
+  background:#394853;
+}
+
+.hq-status.in-progress{
+  color:#f6cb81;
+  background:#55452e;
+}
+
+.hq-status.completed{
+  color:#a1e9bd;
+  background:#294e3b;
+}
+
+.hq-ticket h3,.hq-skill-card h3{
+  font-size:15px;
+  margin:12px 0 4px;
+}
+
+.hq-ticket p{
+  font-size:13px;
+  margin:8px 0 14px;
+}
+
+.hq-ticket small{
+  display:block;
+  margin-bottom:9px;
+}
+
+.hq-ticket button{
+  width:100%;
+}
+
+.hq-skill-card{
+  margin-bottom:10px;
+}
+
+.hq-skill-card progress{
+  width:100%;
+  height:12px;
+  accent-color:#68b89e;
+}
+
+.hq-console{
+  background:#0b151b;
+  border:1px solid #435762;
+  border-radius:7px;
+  margin-bottom:10px;
+  overflow:hidden;
+}
+
+.hq-console-bar{
+  padding:8px 12px;
+  font:12px monospace;
+  color:#bbcbd4;
+  background:#293c47;
+}
+
+.hq-console pre{
+  margin:0;
+  border:none;
+  border-radius:0;
+}
+
+.hq-desktop-note{
+  margin:15px 0 0;
+  font-size:11px;
+  opacity:.8;
+}
+
+@media(max-width:580px){
+  .hq-dashboard{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .hq-ticket-list{
+    grid-template-columns:1fr;
+  }
+  .hq-desktop{
+    padding:12px;
+  }
+  .hq-stat strong{
+    font-size:20px;
+  }
+}
+
+
+/* STEP 476-485 */
+.hq-work-notice:not(:empty){
+  margin-bottom:14px;
+  padding:10px 12px;
+  border:1px solid #60887c;
+  border-radius:6px;
+  background:#263e39;
+  color:#bee3cf;
+  line-height:1.5;
+}
+
+.hq-ticket button:disabled{
+  opacity:.55;
+  cursor:default;
+}
+
+.hq-ticket small:empty{
+  display:none;
+}
+
+
+/* STEP 506-535 */
+.hq-ticket-filter{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0 0 12px;
+  font-size:13px;
+  color:#bdced7;
+}
+
+.hq-ticket-filter select{
+  min-width:150px;
+  padding:8px;
+  color:#e5eef2;
+  background:#263945;
+  border:1px solid #607b89;
+  border-radius:5px;
+  font:14px system-ui,sans-serif;
+}

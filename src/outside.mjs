@@ -1,3 +1,4 @@
+import {drawResearchGateway} from './research-district.mjs';
 import {getExteriorCollisionRects} from './city-art.mjs';
 import {
   HQ_BUILDING,
@@ -1261,6 +1262,7 @@ export function drawOutside(ctx, player, drawPlayer, time=performance.now()) {
 
 
 
+    drawResearchGateway(ctx,'outside');
     drawOutsideLandscape(ctx, player, drawPlayer);
 
   } finally {

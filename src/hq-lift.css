@@ -1,0 +1,120 @@
+
+.hq-lift-dialog{
+  box-sizing:border-box;
+  width:min(360px,92vw);
+  max-height:90dvh;
+  overflow:auto;
+  padding:18px;
+  background:#263741;
+  color:#e3ebee;
+  border:2px solid #81929a;
+  border-radius:12px;
+  font:14px system-ui,sans-serif;
+  box-shadow:0 18px 70px #0009;
+}
+
+.hq-lift-dialog::backdrop{
+  background:#09131bd0;
+}
+
+.hq-lift-dialog header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:12px;
+}
+
+.hq-lift-dialog button{
+  cursor:pointer;
+  color:#e7eef0;
+  background:#40545f;
+  border:1px solid #7a9099;
+  border-radius:6px;
+  padding:8px;
+}
+
+.hq-lift-display{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:12px;
+  background:#10221e;
+  color:#89e8ae;
+  border:1px solid #698b7c;
+  border-radius:5px;
+}
+
+.hq-lift-display strong{
+  font: bold 32px monospace;
+}
+
+.hq-lift-doorframe{
+  height:100px;
+  margin:12px 0;
+  position:relative;
+  overflow:hidden;
+  background:#101d26;
+  border:4px solid #84959d;
+}
+
+.hq-lift-doorframe div{
+  position:absolute;
+  width:50%;
+  height:100%;
+  background:linear-gradient(90deg,#919fa5,#d0d9da,#87969c);
+  transition:transform .3s ease;
+}
+
+.hq-lift-doorframe div:first-child{
+  left:0;
+  transform:translateX(-85%);
+}
+
+.hq-lift-doorframe div:last-child{
+  right:0;
+  transform:translateX(85%);
+}
+
+.hq-lift-doorframe.closed div{
+  transform:translateX(0);
+}
+
+.hq-lift-buttons{
+  display:grid;
+  gap:8px;
+}
+
+.hq-lift-buttons button{
+  display:flex;
+  align-items:center;
+  text-align:left;
+  gap:12px;
+  min-height:44px;
+}
+
+.hq-lift-buttons strong{
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border:2px solid #9caeb3;
+  border-radius:50%;
+  background:#263640;
+  font-size:16px;
+}
+
+.hq-lift-buttons button.current strong{
+  background:#72c99c;
+  color:#153b2b;
+  border-color:#a4e5ba;
+}
+
+.hq-lift-dialog button:disabled{
+  opacity:.65;
+  cursor:default;
+}
+
+@media(max-height:540px){
+  .hq-lift-doorframe{height:60px}
+  .hq-lift-buttons{grid-template-columns:1fr 1fr}
+}

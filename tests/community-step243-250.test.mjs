@@ -59,7 +59,7 @@ function seminar(env,extra={}){
 }
 
 test('23 registered maps',()=>{
-  assert.equal(getAllMaps().length,23);
+  assert.equal(getAllMaps().length,32);
 });
 
 for(const id of COMMUNITY_MAPS){

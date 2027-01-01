@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {isCommunityMap} from '../src/community.mjs';
 import {isTowerMap} from '../src/tower.mjs';
+import {isResearchFacility} from '../src/research-district.mjs';
 
 function extract(source, name) {
   const match = source.match(new RegExp(`^function ${name}\\(`, 'm'));
@@ -78,6 +79,7 @@ export function renderOfficeFrame(source) {
     officeMapManager: { getCurrentMapId: () => 'office' },
     isCommunityMap,
     isTowerMap,
+    isResearchFacility,
     isOutsideOfficeMap: () => false,
     player: { x: 304, y: 82 },
     getOfficeCamera: () => ({ x: 0, y: 0 }),

@@ -36,7 +36,7 @@ function memory(){
 const player=(x,y)=>({x,y,width:32,height:48});
 
 test('23 registered maps',()=>{
-  assert.equal(getAllMaps().length,23);
+  assert.equal(getAllMaps().length,32);
 });
 
 test('Tower map connections',()=>{
